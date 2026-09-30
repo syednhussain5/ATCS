@@ -1,0 +1,12 @@
+{
+  "scenario_id": "green_wave_120s",
+  "scenario_name": "Coordinated 120 s plan with green wave Mohd Rafi -> Ladies Club -> Ahinsa",
+  "demand": {"global_scale": 1.0},
+  "signal_plan": {
+    "mode": "plan",
+    "common_cycle_time_s": 120,
+    "green_splits": "webster",
+    "coordination": {"route": ["Mohd Rafi Square", "Ladies Club Square", "Ahinsa Chowk"]}
+  },
+  "simulation": {"warmup_s": 120, "duration_s": 480, "random_seed": 42}
+}

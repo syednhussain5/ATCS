@@ -1,0 +1,22 @@
+{
+  "rabbitmq": {
+    "host": "10.11.50.111",
+    "port": 5672,
+    "virtual_host": "/",
+    "username": "atcs",
+    "_password_comment": "the password is not kept here: RABBITMQ_PASS in .env (see .env.example) or the environment",
+    "heartbeat": 60,
+    "blocked_connection_timeout": 300,
+    "queues": {
+      "simulation_scenario_input": "simulation_scenario",
+      "simulation_scenario_response": "simulation_scenario_response",
+      "simulation_data_input": "simulation_data",
+      "simulation_forecast_input": "simulation-forecast",
+      "simulation_forecast_output": "forecast-response",
+      "vissim_request_input": "vissim_simulation_request",
+      "vissim_response_output": "vissim_simulation_response",
+      "periodic_response_output": "vissim_simulation_response"
+    },
+    "_queues_comment": "vissim_queue_worker.py consumes simulation_data (5-minute data), simulation_scenario, simulation-forecast and vissim_simulation_request; results go to vissim_simulation_response (5-minute data and direct requests), simulation_scenario_response and forecast-response"
+  }
+}

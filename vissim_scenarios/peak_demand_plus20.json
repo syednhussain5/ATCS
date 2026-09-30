@@ -1,0 +1,7 @@
+{
+  "scenario_id": "peak_plus20_observed_plan",
+  "scenario_name": "Evening peak +20% demand, observed (averaged) signal plan",
+  "demand": {"global_scale": 1.2, "junction_scale": {"GPO Square": 1.1}},
+  "signal_plan": {"mode": "plan", "green_splits": "observed"},
+  "simulation": {"warmup_s": 120, "duration_s": 480, "random_seed": 7}
+}

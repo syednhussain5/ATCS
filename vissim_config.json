@@ -1,0 +1,223 @@
+{
+  "description": "Nagpur ATCS <-> PTV Vissim file-based integration settings (works with Student licenses: no COM needed)",
+  "vissim_exe": "C:/Program Files/PTV Vision/PTV Vissim 2026 (Student)/Exe/Vissim260.exe",
+  "vissim_defaults_inpx": "C:/Program Files/PTV Vision/PTV Vissim 2026 (Student)/Exe/defaults.inpx",
+  "output_root": "vissim_models",
+  "junction_info": "junction_info.json",
+  "use_osm_enrichment": true,
+  "license": {
+    "type": "student",
+    "student_max_extent_m": 990.0,
+    "student_max_sim_period_s": 600,
+    "student_max_signal_controllers": 10
+  },
+  "network": {
+    "external_arm_length_m": 100.0,
+    "min_external_arm_length_m": 40.0,
+    "max_external_arm_length_m": 300.0,
+    "use_osm_geometry": true,
+    "satellite_background": false,
+    "use_osm_bearings": true,
+    "model_free_left": true,
+    "free_left_setback_m": 25.0,
+    "full_license_external_arm_length_m": 250.0,
+    "excluded_connections": [
+      {
+        "from": "Mohd Rafi Square",
+        "to": "Raja Rani Square",
+        "reason": "1440 m Sadar link cannot fit inside the Student 1 km x 1 km limit; both ends are modelled as external arms"
+      }
+    ],
+    "min_lane_width_m": 3.0,
+    "max_lane_width_m": 4.5,
+    "min_arm_separation_deg": 55.0,
+    "left_hand_traffic": true,
+    "stopline_setback_m": 7.0,
+    "handover_after_junction_m": 45.0
+  },
+  "demand": {
+    "input_interval_s": 60,
+    "default_turning_ratios": {
+      "left": 0.18,
+      "through": 0.65,
+      "right": 0.17
+    },
+    "turning_ratio_bounds": [
+      0.03,
+      0.9
+    ],
+    "fit_internal_flows": true,
+    "fallback_approach_volume_vph": 600,
+    "exact_interval_s": 1,
+    "_modes": "continuous (default replay): every recorded vehicle enters at its external approach at its recorded time, traffic flows from junction to junction; exact: every approach incl. internal ones gets exactly its recorded vehicles (roads split at a hand-over point); flow: hourly stochastic flows",
+    "continuous_max_warmup_s": 160,
+    "turning_ratio_bounds_by_turn": {
+      "left": [
+        0.05,
+        0.4
+      ],
+      "through": [
+        0.3,
+        0.85
+      ],
+      "right": [
+        0.05,
+        0.4
+      ]
+    },
+    "_turning_ratio_comment": "the ATCS feed has no turning counts: shares start from default_turning_ratios and are fitted so the next junction receives its recorded count, but only within these realistic ranges per movement; whatever the fit cannot deliver enters mid-block"
+  },
+  "signals": {
+    "amber_s": 3,
+    "red_amber_s": 1,
+    "min_green_s": 7,
+    "default_cycle_s": 100,
+    "irc_saturation_pcu_per_m_width": 525.0
+  },
+  "simulation": {
+    "warmup_s": 60,
+    "plan_eval_s": 480,
+    "random_seed": 42,
+    "sim_resolution": 10,
+    "align_junction_windows": true,
+    "exact_tail_s": "max",
+    "exact_tail_max_s": 300,
+    "phase_preserving_alignment": true,
+    "_alignment_comment": "junction capture windows recorded minutes apart are shifted by whole signal cycles so that the real offsets between junction signals are kept"
+  },
+  "driving_behavior": {
+    "_comment": "Vissim driving behaviour 10 used on all generated links. Calibrate so Vissim discharge matches observed ATCS stop-line flows (Wiedemann 74: lower ax/bx = shorter headways).",
+    "carFollowModType": "WIEDEMANN74",
+    "w74ax": 1.0,
+    "w74bxAdd": 1.0,
+    "w74bxMult": 1.5,
+    "desLatPos": "ANY",
+    "ovtLDef": true,
+    "ovtRDef": true,
+    "latDistStandDef": 0.2,
+    "latDistDrivDef": 0.4,
+    "minFrontRearClear": 0.3,
+    "standDist": 0.3
+  },
+  "pcu_factors": {
+    "two_wheeler": 0.4,
+    "car": 1.0,
+    "auto": 0.5,
+    "bus": 1.6,
+    "truck": 1.6
+  },
+  "pcu_source": "Indo-HCM 2017 (CSIR-CRRI), urban signalised intersections, dynamic PCU: two-wheeler 0.4, three-wheeler (auto) 0.5, car 1.0, LCV 1.1, bus 1.6, HCV 1.6 (valid while heavy vehicles are at most 15% of the flow)",
+  "vehicle_types": {
+    "car": {
+      "no": 100,
+      "des_speed_kmh": 50
+    },
+    "truck": {
+      "no": 200,
+      "des_speed_kmh": 40
+    },
+    "bus": {
+      "no": 300,
+      "des_speed_kmh": 40
+    },
+    "two_wheeler": {
+      "no": 700,
+      "des_speed_kmh": 50
+    },
+    "auto": {
+      "no": 710,
+      "des_speed_kmh": 40
+    }
+  },
+  "arrival_detector_distance_m": 60.0,
+  "movement_tt_start_distance_m": 80.0,
+  "movement_tt_internal_start_m": 60.0,
+  "queue_interval_s": 10,
+  "corridors": {
+    "ahinsa_mohd_rafi": {
+      "name": "West High Court Road: Ahinsa Chowk - Ladies Club Square - Mohd Rafi Square",
+      "junctions": [
+        "Ahinsa Chowk",
+        "Ladies Club Square",
+        "Mohd Rafi Square"
+      ],
+      "atcs_corridor_ids": ["847e19e5-9202-4786-b599-535e634c47e7", "mohd_rafi_ahinsa_corridor"]
+    },
+    "ladies_gpo": {
+      "name": "VIP Road: Ladies Club Square - GPO Square",
+      "junctions": [
+        "Ladies Club Square",
+        "GPO Square"
+      ],
+      "atcs_corridor_ids": ["e2239407-5868-4973-9427-a00019902875", "ladies_gpo_corridor"]
+    },
+    "raja_rani_gpo": {
+      "name": "Residency Road: Raja Rani Square - GPO Square",
+      "junctions": [
+        "Raja Rani Square",
+        "GPO Square"
+      ],
+      "atcs_corridor_ids": ["4e2b50ab-51f5-4a5c-be35-b32816d52cf1", "raja_rani_gpo_corridor"]
+    }
+  },
+  "atcs_junction_ids": {
+    "_comment": "ATCS junction / controller id prefixes -> junction name in junction_info.json (used when a queue request names a junction by id)",
+    "fc687dac": "Ladies Club Square",
+    "50a24db2": "Ladies Club Square",
+    "0346232c": "GPO Square",
+    "4067624e": "GPO Square",
+    "a68d9958": "Raja Rani Square",
+    "204d02f4": "Mohd Rafi Square",
+    "226b07b1": "Ahinsa Chowk"
+  },
+  "queue_worker": {
+    "_comment": "vissim_queue_worker.py: every ATCS input from RabbitMQ (5-minute data, scenarios, forecasts, direct requests) -> Vissim -> results JSON + 3D visualization (HTML) back over RabbitMQ",
+    "feeds": {"periodic": true, "scenario": true, "forecast": true, "request": true},
+    "default_demand_mode": "continuous",
+    "demand_mode_by_feed": {"periodic": "continuous", "scenario": "continuous", "forecast": "flow", "request": "continuous"},
+    "_demand_mode_comment": "periodic / scenario: the recorded vehicles enter at their recorded times; forecast: the forecast has counts only, so Vissim generates the arrivals from the hourly volumes (flow)",
+    "collect_network": "all",
+    "collect_wait_s": {"periodic": 300, "forecast": 120},
+    "_collect_comment": "periodic and forecast messages arrive one junction at a time: a batch is simulated when every junction of collect_network has sent its data, when a junction sends its next window, or collect_wait_s after the first message",
+    "run_timeout_s": 1200,
+    "max_message_mb": 15,
+    "send_report_html": true,
+    "keep_runs_days": 3,
+    "_keep_runs_comment": "run folders made by the worker (vissim_models/5min_..., scenario_..., forecast_..., rmq_...) and its request folders (vissim_models/_queue/<request id>) older than this are deleted, checked hourly: a 5-minute network run leaves ~37 MB (~11 GB a day). 0 = keep every run",
+    "log_max_mb": 20,
+    "log_files_kept": 5,
+    "_log_comment": "start_worker_background.bat: vissim_models/_queue/worker.log is rolled over to worker.log.1 .. .5 at 20 MB"
+  },
+  "visuals": {
+    "enabled": true,
+    "footpath_width_m": 2.5,
+    "zebra_length_m": 4.0,
+    "signal3d_rotation_offset_deg": 0.0,
+    "layout_zoom2D": 0.0
+  },
+  "capacity": {
+    "method": "indo_hcm_2017",
+    "_comment": "Saturation flow from the approach width only: S = w x USF0(w) x f_bb x f_br x f_is, USF0 = 630 PCU/h/m (w < 7 m), 1140 - 60 w (7-10.5 m), 500 (w > 10.5 m). w = usable approach width at the stop line = (stopline_flare_width_m - median or centre-line width) / 2. Capacity = S x g / C with g and C measured from the Vissim signal output (effective green = displayed green: HCM default start-up lost time 2 s = green extension into amber 2 s).",
+    "median_width_m": 1.0,
+    "centre_line_width_m": 0.3,
+    "bus_blockage_factor": 1.0,
+    "right_turn_blockage_factor": 1.0,
+    "initial_surge_factor": 1.0,
+    "startup_lost_time_s": 2.0,
+    "green_extension_s": 2.0,
+    "source": "Indo-HCM 2017 (Indian Highway Capacity Manual, CSIR-CRRI), Chapter: Urban Signalised Intersections; cross-check IRC:SP:41-1994 S = 525 w PCU/h (5.5-18 m)"
+  },
+  "pedestrians": {
+    "enabled": false,
+    "mode": "concurrent",
+    "_comment": "switched off (29 Sep 2026): the ATCS feed has no pedestrian counts, so pedestrians are not simulated and not shown. Set enabled=true to simulate them again (walk while the approach is red, vehicles give way at the zebra); the crossing data stays in junction_info.json.",
+    "default_volume_pph": 100,
+    "volume_note": "no pedestrian counts in the ATCS feed: default_volume_pph (both directions, per crossing) is an assumption unless pedestrian_crossing.volume_pph is filled in junction_info.json",
+    "design_crossing_speed_mps": 0.95,
+    "design_speed_source": "IRC:103-2012 Guidelines for Pedestrian Facilities, cl. 6.7.4: design with the 15th percentile crossing speed (about 0.95 m/s; 0.79 m/s where elderly pedestrians are many)",
+    "min_walk_s": 7,
+    "all_red_s": 2,
+    "walk_speed_distribution": 1007,
+    "zebra_width_m": 3.0
+  }
+}

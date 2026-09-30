@@ -1,0 +1,4 @@
+pika>=1.3.0,<2
+# optional: only for the true-scale satellite background (vissim_config.json network.satellite_background)
+# numpy
+# pillow

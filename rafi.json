@@ -1,0 +1,2244 @@
+{
+    "type": "simulation-data",
+    "simulation_id": "9ed417bc-35bc-4b95-a6ce-af4104708ded",
+    "simulation_no": 212,
+    "junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+    "junction": "Mohd Rafi Square",
+    "window_start": 1789628684106,
+    "window_end": 1789629004216,
+    "window_sec": 320.11,
+    "cycles": 4,
+    "vehicles": 540,
+    "stage_timing": {
+        "810": {
+            "S4": {
+                "start_time": 1789628684107,
+                "end_time": 1789628704218
+            }
+        },
+        "811": {
+            "S1": {
+                "start_time": 1789628704219,
+                "end_time": 1789628730157
+            },
+            "S2": {
+                "start_time": 1789628730158,
+                "end_time": 1789628754084
+            },
+            "S3": {
+                "start_time": 1789628754085,
+                "end_time": 1789628781635
+            },
+            "S4": {
+                "start_time": 1789628781636,
+                "end_time": 1789628804158
+            }
+        },
+        "812": {
+            "S1": {
+                "start_time": 1789628804159,
+                "end_time": 1789628829079
+            },
+            "S2": {
+                "start_time": 1789628829079,
+                "end_time": 1789628855219
+            },
+            "S3": {
+                "start_time": 1789628855220,
+                "end_time": 1789628884175
+            },
+            "S4": {
+                "start_time": 1789628884176,
+                "end_time": 1789628904073
+            }
+        },
+        "813": {
+            "S1": {
+                "start_time": 1789628904074,
+                "end_time": 1789628928193
+            },
+            "S2": {
+                "start_time": 1789628928194,
+                "end_time": 1789628955136
+            },
+            "S3": {
+                "start_time": 1789628955137,
+                "end_time": 1789628981689
+            },
+            "S4": {
+                "start_time": 1789628981689,
+                "end_time": 1789629004216
+            }
+        }
+    },
+    "vehicle_count": {
+        "S1": {
+            "156289": {
+                "zone_entry_time": 1789628697621,
+                "class": "truck"
+            },
+            "156313": {
+                "zone_entry_time": 1789628700775,
+                "class": "bus"
+            },
+            "156318": {
+                "zone_entry_time": 1789628703373,
+                "class": "car"
+            },
+            "156321": {
+                "zone_entry_time": 1789628704373,
+                "class": "bus"
+            },
+            "156330": {
+                "zone_entry_time": 1789628706818,
+                "class": "two_wheeler"
+            },
+            "156331": {
+                "zone_entry_time": 1789628706977,
+                "class": "car"
+            },
+            "156333": {
+                "zone_entry_time": 1789628707175,
+                "class": "car"
+            },
+            "156336": {
+                "zone_entry_time": 1789628708021,
+                "class": "car"
+            },
+            "156340": {
+                "zone_entry_time": 1789628708816,
+                "class": "two_wheeler"
+            },
+            "156368": {
+                "zone_entry_time": 1789628715377,
+                "class": "bus"
+            },
+            "156388": {
+                "zone_entry_time": 1789628716816,
+                "class": "car"
+            },
+            "156337": {
+                "zone_entry_time": 1789628717417,
+                "class": "car"
+            },
+            "156398": {
+                "zone_entry_time": 1789628717817,
+                "class": "truck"
+            },
+            "156409": {
+                "zone_entry_time": 1789628718776,
+                "class": "car"
+            },
+            "156411": {
+                "zone_entry_time": 1789628718777,
+                "class": "car"
+            },
+            "156434": {
+                "zone_entry_time": 1789628720775,
+                "class": "car"
+            },
+            "156437": {
+                "zone_entry_time": 1789628721019,
+                "class": "car"
+            },
+            "156457": {
+                "zone_entry_time": 1789628722573,
+                "class": "car"
+            },
+            "156469": {
+                "zone_entry_time": 1789628723175,
+                "class": "car"
+            },
+            "156478": {
+                "zone_entry_time": 1789628723573,
+                "class": "car"
+            },
+            "156486": {
+                "zone_entry_time": 1789628724819,
+                "class": "car"
+            },
+            "156490": {
+                "zone_entry_time": 1789628724972,
+                "class": "car"
+            },
+            "156447": {
+                "zone_entry_time": 1789628725773,
+                "class": "two_wheeler"
+            },
+            "156508": {
+                "zone_entry_time": 1789628728974,
+                "class": "car"
+            },
+            "156554": {
+                "zone_entry_time": 1789628733213,
+                "class": "car"
+            },
+            "156583": {
+                "zone_entry_time": 1789628735376,
+                "class": "car"
+            },
+            "156593": {
+                "zone_entry_time": 1789628737210,
+                "class": "truck"
+            },
+            "156658": {
+                "zone_entry_time": 1789628741411,
+                "class": "car"
+            },
+            "156670": {
+                "zone_entry_time": 1789628742610,
+                "class": "two_wheeler"
+            },
+            "156686": {
+                "zone_entry_time": 1789628745414,
+                "class": "two_wheeler"
+            },
+            "156691": {
+                "zone_entry_time": 1789628746575,
+                "class": "two_wheeler"
+            },
+            "156713": {
+                "zone_entry_time": 1789628750216,
+                "class": "truck"
+            },
+            "156719": {
+                "zone_entry_time": 1789628751371,
+                "class": "car"
+            },
+            "156722": {
+                "zone_entry_time": 1789628751775,
+                "class": "car"
+            },
+            "156766": {
+                "zone_entry_time": 1789628755772,
+                "class": "car"
+            },
+            "156785": {
+                "zone_entry_time": 1789628757974,
+                "class": "car"
+            },
+            "156787": {
+                "zone_entry_time": 1789628758220,
+                "class": "car"
+            },
+            "156808": {
+                "zone_entry_time": 1789628761777,
+                "class": "car"
+            },
+            "156815": {
+                "zone_entry_time": 1789628763416,
+                "class": "car"
+            },
+            "156873": {
+                "zone_entry_time": 1789628772576,
+                "class": "car"
+            },
+            "156892": {
+                "zone_entry_time": 1789628779584,
+                "class": "car"
+            },
+            "156893": {
+                "zone_entry_time": 1789628780172,
+                "class": "car"
+            },
+            "156924": {
+                "zone_entry_time": 1789628787177,
+                "class": "truck"
+            },
+            "156930": {
+                "zone_entry_time": 1789628788372,
+                "class": "car"
+            },
+            "156933": {
+                "zone_entry_time": 1789628788971,
+                "class": "car"
+            },
+            "156952": {
+                "zone_entry_time": 1789628790570,
+                "class": "truck"
+            },
+            "156973": {
+                "zone_entry_time": 1789628793774,
+                "class": "car"
+            },
+            "156993": {
+                "zone_entry_time": 1789628796373,
+                "class": "car"
+            },
+            "157013": {
+                "zone_entry_time": 1789628799769,
+                "class": "two_wheeler"
+            },
+            "157018": {
+                "zone_entry_time": 1789628800169,
+                "class": "car"
+            },
+            "157029": {
+                "zone_entry_time": 1789628803172,
+                "class": "car"
+            },
+            "157033": {
+                "zone_entry_time": 1789628803580,
+                "class": "car"
+            },
+            "157035": {
+                "zone_entry_time": 1789628804181,
+                "class": "car"
+            },
+            "157039": {
+                "zone_entry_time": 1789628804973,
+                "class": "car"
+            },
+            "157042": {
+                "zone_entry_time": 1789628805615,
+                "class": "car"
+            },
+            "157043": {
+                "zone_entry_time": 1789628805615,
+                "class": "car"
+            },
+            "157059": {
+                "zone_entry_time": 1789628807375,
+                "class": "two_wheeler"
+            },
+            "157062": {
+                "zone_entry_time": 1789628807614,
+                "class": "car"
+            },
+            "157107": {
+                "zone_entry_time": 1789628810574,
+                "class": "car"
+            },
+            "157113": {
+                "zone_entry_time": 1789628810972,
+                "class": "car"
+            },
+            "157145": {
+                "zone_entry_time": 1789628813978,
+                "class": "car"
+            },
+            "157152": {
+                "zone_entry_time": 1789628815973,
+                "class": "car"
+            },
+            "157165": {
+                "zone_entry_time": 1789628817815,
+                "class": "car"
+            },
+            "157166": {
+                "zone_entry_time": 1789628817971,
+                "class": "car"
+            },
+            "157185": {
+                "zone_entry_time": 1789628819815,
+                "class": "car"
+            },
+            "157213": {
+                "zone_entry_time": 1789628821214,
+                "class": "bus"
+            },
+            "157231": {
+                "zone_entry_time": 1789628821977,
+                "class": "car"
+            },
+            "157254": {
+                "zone_entry_time": 1789628823971,
+                "class": "car"
+            },
+            "157263": {
+                "zone_entry_time": 1789628824572,
+                "class": "car"
+            },
+            "157264": {
+                "zone_entry_time": 1789628824773,
+                "class": "car"
+            },
+            "157273": {
+                "zone_entry_time": 1789628825571,
+                "class": "car"
+            },
+            "157333": {
+                "zone_entry_time": 1789628832409,
+                "class": "car"
+            },
+            "157352": {
+                "zone_entry_time": 1789628834608,
+                "class": "truck"
+            },
+            "157365": {
+                "zone_entry_time": 1789628837575,
+                "class": "car"
+            },
+            "157375": {
+                "zone_entry_time": 1789628838612,
+                "class": "car"
+            },
+            "157383": {
+                "zone_entry_time": 1789628839211,
+                "class": "car"
+            },
+            "157424": {
+                "zone_entry_time": 1789628843008,
+                "class": "car"
+            },
+            "157435": {
+                "zone_entry_time": 1789628844210,
+                "class": "car"
+            },
+            "157481": {
+                "zone_entry_time": 1789628849412,
+                "class": "car"
+            },
+            "157496": {
+                "zone_entry_time": 1789628851016,
+                "class": "car"
+            },
+            "157498": {
+                "zone_entry_time": 1789628851571,
+                "class": "car"
+            },
+            "157522": {
+                "zone_entry_time": 1789628855973,
+                "class": "car"
+            },
+            "157543": {
+                "zone_entry_time": 1789628858217,
+                "class": "truck"
+            },
+            "157564": {
+                "zone_entry_time": 1789628860174,
+                "class": "car"
+            },
+            "157646": {
+                "zone_entry_time": 1789628864972,
+                "class": "car"
+            },
+            "157674": {
+                "zone_entry_time": 1789628867816,
+                "class": "car"
+            },
+            "157761": {
+                "zone_entry_time": 1789628876574,
+                "class": "car"
+            },
+            "157795": {
+                "zone_entry_time": 1789628884974,
+                "class": "car"
+            },
+            "157796": {
+                "zone_entry_time": 1789628884975,
+                "class": "car"
+            },
+            "157798": {
+                "zone_entry_time": 1789628886167,
+                "class": "car"
+            },
+            "157800": {
+                "zone_entry_time": 1789628886968,
+                "class": "car"
+            },
+            "157821": {
+                "zone_entry_time": 1789628889969,
+                "class": "car"
+            },
+            "157841": {
+                "zone_entry_time": 1789628891566,
+                "class": "truck"
+            },
+            "157867": {
+                "zone_entry_time": 1789628893371,
+                "class": "car"
+            },
+            "158033": {
+                "zone_entry_time": 1789628908211,
+                "class": "car"
+            },
+            "158036": {
+                "zone_entry_time": 1789628908970,
+                "class": "car"
+            },
+            "158118": {
+                "zone_entry_time": 1789628917012,
+                "class": "truck"
+            },
+            "158147": {
+                "zone_entry_time": 1789628920370,
+                "class": "car"
+            },
+            "158159": {
+                "zone_entry_time": 1789628921370,
+                "class": "truck"
+            },
+            "158176": {
+                "zone_entry_time": 1789628923012,
+                "class": "car"
+            },
+            "158182": {
+                "zone_entry_time": 1789628923172,
+                "class": "car"
+            },
+            "158185": {
+                "zone_entry_time": 1789628923377,
+                "class": "car"
+            },
+            "158233": {
+                "zone_entry_time": 1789628929814,
+                "class": "car"
+            },
+            "158236": {
+                "zone_entry_time": 1789628930210,
+                "class": "car"
+            },
+            "158237": {
+                "zone_entry_time": 1789628930210,
+                "class": "car"
+            },
+            "158255": {
+                "zone_entry_time": 1789628932972,
+                "class": "car"
+            },
+            "158316": {
+                "zone_entry_time": 1789628941206,
+                "class": "car"
+            },
+            "158336": {
+                "zone_entry_time": 1789628942971,
+                "class": "car"
+            },
+            "158349": {
+                "zone_entry_time": 1789628944169,
+                "class": "truck"
+            },
+            "158393": {
+                "zone_entry_time": 1789628949369,
+                "class": "car"
+            },
+            "158408": {
+                "zone_entry_time": 1789628951013,
+                "class": "car"
+            },
+            "158470": {
+                "zone_entry_time": 1789628962772,
+                "class": "car"
+            },
+            "158491": {
+                "zone_entry_time": 1789628966372,
+                "class": "car"
+            },
+            "158503": {
+                "zone_entry_time": 1789628967770,
+                "class": "car"
+            },
+            "158539": {
+                "zone_entry_time": 1789628976971,
+                "class": "car"
+            },
+            "158540": {
+                "zone_entry_time": 1789628977572,
+                "class": "car"
+            },
+            "158609": {
+                "zone_entry_time": 1789628987968,
+                "class": "car"
+            },
+            "158621": {
+                "zone_entry_time": 1789628988771,
+                "class": "car"
+            },
+            "158703": {
+                "zone_entry_time": 1789628999574,
+                "class": "car"
+            }
+        },
+        "S2": {
+            "156203": {
+                "zone_entry_time": 1789628685095,
+                "class": "car"
+            },
+            "156214": {
+                "zone_entry_time": 1789628687895,
+                "class": "car"
+            },
+            "156227": {
+                "zone_entry_time": 1789628689290,
+                "class": "two_wheeler"
+            },
+            "156234": {
+                "zone_entry_time": 1789628690297,
+                "class": "car"
+            },
+            "156261": {
+                "zone_entry_time": 1789628693096,
+                "class": "car"
+            },
+            "156265": {
+                "zone_entry_time": 1789628693697,
+                "class": "two_wheeler"
+            },
+            "156267": {
+                "zone_entry_time": 1789628693698,
+                "class": "two_wheeler"
+            },
+            "156270": {
+                "zone_entry_time": 1789628694099,
+                "class": "car"
+            },
+            "156274": {
+                "zone_entry_time": 1789628694498,
+                "class": "car"
+            },
+            "156275": {
+                "zone_entry_time": 1789628694499,
+                "class": "car"
+            },
+            "156280": {
+                "zone_entry_time": 1789628695697,
+                "class": "car"
+            },
+            "156304": {
+                "zone_entry_time": 1789628699298,
+                "class": "car"
+            },
+            "156316": {
+                "zone_entry_time": 1789628702505,
+                "class": "car"
+            },
+            "156329": {
+                "zone_entry_time": 1789628706702,
+                "class": "car"
+            },
+            "156335": {
+                "zone_entry_time": 1789628707898,
+                "class": "car"
+            },
+            "156351": {
+                "zone_entry_time": 1789628712298,
+                "class": "car"
+            },
+            "156352": {
+                "zone_entry_time": 1789628712299,
+                "class": "car"
+            },
+            "156359": {
+                "zone_entry_time": 1789628714100,
+                "class": "car"
+            },
+            "156376": {
+                "zone_entry_time": 1789628715898,
+                "class": "car"
+            },
+            "156405": {
+                "zone_entry_time": 1789628718294,
+                "class": "two_wheeler"
+            },
+            "156406": {
+                "zone_entry_time": 1789628718294,
+                "class": "two_wheeler"
+            },
+            "156414": {
+                "zone_entry_time": 1789628719093,
+                "class": "car"
+            },
+            "156421": {
+                "zone_entry_time": 1789628719298,
+                "class": "car"
+            },
+            "156433": {
+                "zone_entry_time": 1789628720696,
+                "class": "two_wheeler"
+            },
+            "156436": {
+                "zone_entry_time": 1789628720897,
+                "class": "car"
+            },
+            "156442": {
+                "zone_entry_time": 1789628721498,
+                "class": "two_wheeler"
+            },
+            "156446": {
+                "zone_entry_time": 1789628721894,
+                "class": "car"
+            },
+            "156456": {
+                "zone_entry_time": 1789628722495,
+                "class": "car"
+            },
+            "156460": {
+                "zone_entry_time": 1789628722697,
+                "class": "car"
+            },
+            "156476": {
+                "zone_entry_time": 1789628723499,
+                "class": "two_wheeler"
+            },
+            "156483": {
+                "zone_entry_time": 1789628724299,
+                "class": "two_wheeler"
+            },
+            "156497": {
+                "zone_entry_time": 1789628727094,
+                "class": "car"
+            },
+            "156500": {
+                "zone_entry_time": 1789628727697,
+                "class": "car"
+            },
+            "156472": {
+                "zone_entry_time": 1789628728493,
+                "class": "car"
+            },
+            "156506": {
+                "zone_entry_time": 1789628728698,
+                "class": "car"
+            },
+            "156507": {
+                "zone_entry_time": 1789628728901,
+                "class": "car"
+            },
+            "156511": {
+                "zone_entry_time": 1789628729296,
+                "class": "two_wheeler"
+            },
+            "156526": {
+                "zone_entry_time": 1789628730890,
+                "class": "car"
+            },
+            "156533": {
+                "zone_entry_time": 1789628731496,
+                "class": "two_wheeler"
+            },
+            "156588": {
+                "zone_entry_time": 1789628736090,
+                "class": "car"
+            },
+            "156592": {
+                "zone_entry_time": 1789628736895,
+                "class": "two_wheeler"
+            },
+            "156617": {
+                "zone_entry_time": 1789628738693,
+                "class": "two_wheeler"
+            },
+            "156629": {
+                "zone_entry_time": 1789628739495,
+                "class": "two_wheeler"
+            },
+            "156651": {
+                "zone_entry_time": 1789628740899,
+                "class": "two_wheeler"
+            },
+            "156667": {
+                "zone_entry_time": 1789628742094,
+                "class": "car"
+            },
+            "156672": {
+                "zone_entry_time": 1789628742895,
+                "class": "car"
+            },
+            "156678": {
+                "zone_entry_time": 1789628743507,
+                "class": "car"
+            },
+            "156680": {
+                "zone_entry_time": 1789628744495,
+                "class": "two_wheeler"
+            },
+            "156689": {
+                "zone_entry_time": 1789628745696,
+                "class": "car"
+            },
+            "156703": {
+                "zone_entry_time": 1789628749103,
+                "class": "car"
+            },
+            "156712": {
+                "zone_entry_time": 1789628750099,
+                "class": "two_wheeler"
+            },
+            "156751": {
+                "zone_entry_time": 1789628754495,
+                "class": "car"
+            },
+            "156790": {
+                "zone_entry_time": 1789628758696,
+                "class": "car"
+            },
+            "156796": {
+                "zone_entry_time": 1789628759697,
+                "class": "car"
+            },
+            "156802": {
+                "zone_entry_time": 1789628761094,
+                "class": "two_wheeler"
+            },
+            "156809": {
+                "zone_entry_time": 1789628761898,
+                "class": "truck"
+            },
+            "156811": {
+                "zone_entry_time": 1789628762895,
+                "class": "car"
+            },
+            "156820": {
+                "zone_entry_time": 1789628764098,
+                "class": "car"
+            },
+            "156823": {
+                "zone_entry_time": 1789628764897,
+                "class": "two_wheeler"
+            },
+            "156824": {
+                "zone_entry_time": 1789628764897,
+                "class": "truck"
+            },
+            "156831": {
+                "zone_entry_time": 1789628766501,
+                "class": "two_wheeler"
+            },
+            "156833": {
+                "zone_entry_time": 1789628766696,
+                "class": "car"
+            },
+            "156838": {
+                "zone_entry_time": 1789628767895,
+                "class": "two_wheeler"
+            },
+            "156854": {
+                "zone_entry_time": 1789628769498,
+                "class": "two_wheeler"
+            },
+            "156862": {
+                "zone_entry_time": 1789628770698,
+                "class": "two_wheeler"
+            },
+            "156864": {
+                "zone_entry_time": 1789628771097,
+                "class": "car"
+            },
+            "156865": {
+                "zone_entry_time": 1789628771097,
+                "class": "two_wheeler"
+            },
+            "156870": {
+                "zone_entry_time": 1789628772093,
+                "class": "car"
+            },
+            "156881": {
+                "zone_entry_time": 1789628775095,
+                "class": "car"
+            },
+            "156887": {
+                "zone_entry_time": 1789628776698,
+                "class": "car"
+            },
+            "156891": {
+                "zone_entry_time": 1789628778292,
+                "class": "car"
+            },
+            "156895": {
+                "zone_entry_time": 1789628780292,
+                "class": "car"
+            },
+            "156908": {
+                "zone_entry_time": 1789628783696,
+                "class": "two_wheeler"
+            },
+            "156916": {
+                "zone_entry_time": 1789628785091,
+                "class": "car"
+            },
+            "156921": {
+                "zone_entry_time": 1789628786094,
+                "class": "two_wheeler"
+            },
+            "156923": {
+                "zone_entry_time": 1789628786494,
+                "class": "two_wheeler"
+            },
+            "156928": {
+                "zone_entry_time": 1789628788093,
+                "class": "two_wheeler"
+            },
+            "156938": {
+                "zone_entry_time": 1789628789489,
+                "class": "car"
+            },
+            "156954": {
+                "zone_entry_time": 1789628790894,
+                "class": "car"
+            },
+            "156957": {
+                "zone_entry_time": 1789628791296,
+                "class": "two_wheeler"
+            },
+            "156971": {
+                "zone_entry_time": 1789628793694,
+                "class": "car"
+            },
+            "157007": {
+                "zone_entry_time": 1789628799097,
+                "class": "two_wheeler"
+            },
+            "157027": {
+                "zone_entry_time": 1789628802492,
+                "class": "car"
+            },
+            "157074": {
+                "zone_entry_time": 1789628808297,
+                "class": "car"
+            },
+            "157099": {
+                "zone_entry_time": 1789628810095,
+                "class": "car"
+            },
+            "157100": {
+                "zone_entry_time": 1789628810095,
+                "class": "two_wheeler"
+            },
+            "157114": {
+                "zone_entry_time": 1789628811095,
+                "class": "two_wheeler"
+            },
+            "157123": {
+                "zone_entry_time": 1789628812299,
+                "class": "car"
+            },
+            "157134": {
+                "zone_entry_time": 1789628813095,
+                "class": "car"
+            },
+            "157141": {
+                "zone_entry_time": 1789628813698,
+                "class": "car"
+            },
+            "157149": {
+                "zone_entry_time": 1789628814693,
+                "class": "car"
+            },
+            "157150": {
+                "zone_entry_time": 1789628815496,
+                "class": "two_wheeler"
+            },
+            "157154": {
+                "zone_entry_time": 1789628816496,
+                "class": "car"
+            },
+            "157155": {
+                "zone_entry_time": 1789628816693,
+                "class": "two_wheeler"
+            },
+            "157170": {
+                "zone_entry_time": 1789628818298,
+                "class": "car"
+            },
+            "157204": {
+                "zone_entry_time": 1789628820694,
+                "class": "two_wheeler"
+            },
+            "157226": {
+                "zone_entry_time": 1789628821694,
+                "class": "car"
+            },
+            "157236": {
+                "zone_entry_time": 1789628822295,
+                "class": "car"
+            },
+            "157237": {
+                "zone_entry_time": 1789628822495,
+                "class": "two_wheeler"
+            },
+            "157240": {
+                "zone_entry_time": 1789628822697,
+                "class": "two_wheeler"
+            },
+            "157242": {
+                "zone_entry_time": 1789628822900,
+                "class": "two_wheeler"
+            },
+            "157246": {
+                "zone_entry_time": 1789628823093,
+                "class": "two_wheeler"
+            },
+            "157251": {
+                "zone_entry_time": 1789628823499,
+                "class": "two_wheeler"
+            },
+            "157252": {
+                "zone_entry_time": 1789628823499,
+                "class": "two_wheeler"
+            },
+            "157253": {
+                "zone_entry_time": 1789628823895,
+                "class": "car"
+            },
+            "157255": {
+                "zone_entry_time": 1789628824093,
+                "class": "car"
+            },
+            "157268": {
+                "zone_entry_time": 1789628825297,
+                "class": "two_wheeler"
+            },
+            "157271": {
+                "zone_entry_time": 1789628825501,
+                "class": "car"
+            },
+            "157171": {
+                "zone_entry_time": 1789628825696,
+                "class": "two_wheeler"
+            },
+            "157286": {
+                "zone_entry_time": 1789628826096,
+                "class": "two_wheeler"
+            },
+            "157295": {
+                "zone_entry_time": 1789628826697,
+                "class": "car"
+            },
+            "157300": {
+                "zone_entry_time": 1789628827096,
+                "class": "two_wheeler"
+            },
+            "157309": {
+                "zone_entry_time": 1789628828896,
+                "class": "car"
+            },
+            "157310": {
+                "zone_entry_time": 1789628829096,
+                "class": "car"
+            },
+            "157312": {
+                "zone_entry_time": 1789628829894,
+                "class": "truck"
+            },
+            "157318": {
+                "zone_entry_time": 1789628830896,
+                "class": "car"
+            },
+            "157324": {
+                "zone_entry_time": 1789628831295,
+                "class": "truck"
+            },
+            "157340": {
+                "zone_entry_time": 1789628832892,
+                "class": "car"
+            },
+            "157350": {
+                "zone_entry_time": 1789628833893,
+                "class": "car"
+            },
+            "157355": {
+                "zone_entry_time": 1789628835692,
+                "class": "car"
+            },
+            "157356": {
+                "zone_entry_time": 1789628835890,
+                "class": "car"
+            },
+            "157368": {
+                "zone_entry_time": 1789628837892,
+                "class": "two_wheeler"
+            },
+            "157390": {
+                "zone_entry_time": 1789628839693,
+                "class": "two_wheeler"
+            },
+            "157417": {
+                "zone_entry_time": 1789628842289,
+                "class": "two_wheeler"
+            },
+            "157473": {
+                "zone_entry_time": 1789628846899,
+                "class": "two_wheeler"
+            },
+            "157532": {
+                "zone_entry_time": 1789628857299,
+                "class": "car"
+            },
+            "157574": {
+                "zone_entry_time": 1789628860698,
+                "class": "car"
+            },
+            "157575": {
+                "zone_entry_time": 1789628860698,
+                "class": "truck"
+            },
+            "157608": {
+                "zone_entry_time": 1789628862496,
+                "class": "car"
+            },
+            "157625": {
+                "zone_entry_time": 1789628863693,
+                "class": "two_wheeler"
+            },
+            "157662": {
+                "zone_entry_time": 1789628866699,
+                "class": "two_wheeler"
+            },
+            "157678": {
+                "zone_entry_time": 1789628868695,
+                "class": "car"
+            },
+            "157679": {
+                "zone_entry_time": 1789628868695,
+                "class": "car"
+            },
+            "157680": {
+                "zone_entry_time": 1789628869102,
+                "class": "two_wheeler"
+            },
+            "157700": {
+                "zone_entry_time": 1789628871693,
+                "class": "car"
+            },
+            "157702": {
+                "zone_entry_time": 1789628871898,
+                "class": "car"
+            },
+            "157743": {
+                "zone_entry_time": 1789628875293,
+                "class": "two_wheeler"
+            },
+            "157755": {
+                "zone_entry_time": 1789628875894,
+                "class": "car"
+            },
+            "157767": {
+                "zone_entry_time": 1789628877894,
+                "class": "car"
+            },
+            "157769": {
+                "zone_entry_time": 1789628878096,
+                "class": "car"
+            },
+            "157778": {
+                "zone_entry_time": 1789628881097,
+                "class": "car"
+            },
+            "157782": {
+                "zone_entry_time": 1789628881894,
+                "class": "car"
+            },
+            "157785": {
+                "zone_entry_time": 1789628882695,
+                "class": "car"
+            },
+            "157792": {
+                "zone_entry_time": 1789628884094,
+                "class": "car"
+            },
+            "157797": {
+                "zone_entry_time": 1789628885690,
+                "class": "car"
+            },
+            "157802": {
+                "zone_entry_time": 1789628887091,
+                "class": "two_wheeler"
+            },
+            "157805": {
+                "zone_entry_time": 1789628887895,
+                "class": "two_wheeler"
+            },
+            "157810": {
+                "zone_entry_time": 1789628889088,
+                "class": "two_wheeler"
+            },
+            "157828": {
+                "zone_entry_time": 1789628890496,
+                "class": "two_wheeler"
+            },
+            "157840": {
+                "zone_entry_time": 1789628891498,
+                "class": "truck"
+            },
+            "157849": {
+                "zone_entry_time": 1789628892088,
+                "class": "car"
+            },
+            "157854": {
+                "zone_entry_time": 1789628892495,
+                "class": "car"
+            },
+            "157890": {
+                "zone_entry_time": 1789628894892,
+                "class": "two_wheeler"
+            },
+            "157907": {
+                "zone_entry_time": 1789628895694,
+                "class": "truck"
+            },
+            "157915": {
+                "zone_entry_time": 1789628896293,
+                "class": "car"
+            },
+            "157920": {
+                "zone_entry_time": 1789628897292,
+                "class": "car"
+            },
+            "157921": {
+                "zone_entry_time": 1789628897292,
+                "class": "car"
+            },
+            "157939": {
+                "zone_entry_time": 1789628899897,
+                "class": "car"
+            },
+            "157945": {
+                "zone_entry_time": 1789628900495,
+                "class": "two_wheeler"
+            },
+            "157946": {
+                "zone_entry_time": 1789628900495,
+                "class": "car"
+            },
+            "157959": {
+                "zone_entry_time": 1789628901499,
+                "class": "car"
+            },
+            "157977": {
+                "zone_entry_time": 1789628902892,
+                "class": "two_wheeler"
+            },
+            "157999": {
+                "zone_entry_time": 1789628905094,
+                "class": "car"
+            },
+            "158003": {
+                "zone_entry_time": 1789628905299,
+                "class": "two_wheeler"
+            },
+            "158015": {
+                "zone_entry_time": 1789628905894,
+                "class": "two_wheeler"
+            },
+            "158027": {
+                "zone_entry_time": 1789628907303,
+                "class": "car"
+            },
+            "158046": {
+                "zone_entry_time": 1789628910894,
+                "class": "car"
+            },
+            "158053": {
+                "zone_entry_time": 1789628912310,
+                "class": "two_wheeler"
+            },
+            "158068": {
+                "zone_entry_time": 1789628914696,
+                "class": "two_wheeler"
+            },
+            "158105": {
+                "zone_entry_time": 1789628916496,
+                "class": "car"
+            },
+            "158108": {
+                "zone_entry_time": 1789628916496,
+                "class": "car"
+            },
+            "158117": {
+                "zone_entry_time": 1789628916895,
+                "class": "two_wheeler"
+            },
+            "158148": {
+                "zone_entry_time": 1789628920492,
+                "class": "car"
+            },
+            "158152": {
+                "zone_entry_time": 1789628920898,
+                "class": "car"
+            },
+            "158156": {
+                "zone_entry_time": 1789628921092,
+                "class": "truck"
+            },
+            "158162": {
+                "zone_entry_time": 1789628921494,
+                "class": "car"
+            },
+            "158179": {
+                "zone_entry_time": 1789628923095,
+                "class": "two_wheeler"
+            },
+            "158193": {
+                "zone_entry_time": 1789628924898,
+                "class": "two_wheeler"
+            },
+            "158197": {
+                "zone_entry_time": 1789628925297,
+                "class": "two_wheeler"
+            },
+            "158200": {
+                "zone_entry_time": 1789628925495,
+                "class": "car"
+            },
+            "158210": {
+                "zone_entry_time": 1789628926696,
+                "class": "truck"
+            },
+            "158231": {
+                "zone_entry_time": 1789628929293,
+                "class": "two_wheeler"
+            },
+            "158239": {
+                "zone_entry_time": 1789628930291,
+                "class": "car"
+            },
+            "158247": {
+                "zone_entry_time": 1789628931891,
+                "class": "two_wheeler"
+            },
+            "158251": {
+                "zone_entry_time": 1789628932494,
+                "class": "two_wheeler"
+            },
+            "158259": {
+                "zone_entry_time": 1789628934491,
+                "class": "two_wheeler"
+            },
+            "158264": {
+                "zone_entry_time": 1789628935092,
+                "class": "car"
+            },
+            "158267": {
+                "zone_entry_time": 1789628935487,
+                "class": "two_wheeler"
+            },
+            "158268": {
+                "zone_entry_time": 1789628935687,
+                "class": "car"
+            },
+            "158270": {
+                "zone_entry_time": 1789628936895,
+                "class": "car"
+            },
+            "158278": {
+                "zone_entry_time": 1789628937891,
+                "class": "two_wheeler"
+            },
+            "158285": {
+                "zone_entry_time": 1789628938290,
+                "class": "car"
+            },
+            "158290": {
+                "zone_entry_time": 1789628938889,
+                "class": "two_wheeler"
+            },
+            "158299": {
+                "zone_entry_time": 1789628940089,
+                "class": "two_wheeler"
+            },
+            "158307": {
+                "zone_entry_time": 1789628940496,
+                "class": "car"
+            },
+            "158325": {
+                "zone_entry_time": 1789628942292,
+                "class": "two_wheeler"
+            },
+            "158344": {
+                "zone_entry_time": 1789628943691,
+                "class": "car"
+            },
+            "158362": {
+                "zone_entry_time": 1789628945293,
+                "class": "car"
+            },
+            "158366": {
+                "zone_entry_time": 1789628945496,
+                "class": "car"
+            },
+            "158385": {
+                "zone_entry_time": 1789628947695,
+                "class": "car"
+            },
+            "158407": {
+                "zone_entry_time": 1789628950892,
+                "class": "two_wheeler"
+            },
+            "158410": {
+                "zone_entry_time": 1789628951497,
+                "class": "car"
+            },
+            "158417": {
+                "zone_entry_time": 1789628953097,
+                "class": "two_wheeler"
+            },
+            "158418": {
+                "zone_entry_time": 1789628954095,
+                "class": "two_wheeler"
+            },
+            "158423": {
+                "zone_entry_time": 1789628956896,
+                "class": "car"
+            },
+            "158433": {
+                "zone_entry_time": 1789628958093,
+                "class": "two_wheeler"
+            },
+            "158449": {
+                "zone_entry_time": 1789628959296,
+                "class": "two_wheeler"
+            },
+            "158457": {
+                "zone_entry_time": 1789628960098,
+                "class": "two_wheeler"
+            },
+            "158462": {
+                "zone_entry_time": 1789628960492,
+                "class": "two_wheeler"
+            },
+            "158465": {
+                "zone_entry_time": 1789628962497,
+                "class": "two_wheeler"
+            },
+            "158488": {
+                "zone_entry_time": 1789628966091,
+                "class": "car"
+            },
+            "158498": {
+                "zone_entry_time": 1789628966897,
+                "class": "two_wheeler"
+            },
+            "158507": {
+                "zone_entry_time": 1789628968092,
+                "class": "car"
+            },
+            "158512": {
+                "zone_entry_time": 1789628968894,
+                "class": "car"
+            },
+            "158513": {
+                "zone_entry_time": 1789628969693,
+                "class": "car"
+            },
+            "158525": {
+                "zone_entry_time": 1789628972893,
+                "class": "car"
+            },
+            "158531": {
+                "zone_entry_time": 1789628975291,
+                "class": "two_wheeler"
+            },
+            "158542": {
+                "zone_entry_time": 1789628978296,
+                "class": "car"
+            },
+            "158544": {
+                "zone_entry_time": 1789628978695,
+                "class": "car"
+            },
+            "158546": {
+                "zone_entry_time": 1789628979104,
+                "class": "car"
+            },
+            "158547": {
+                "zone_entry_time": 1789628979894,
+                "class": "car"
+            },
+            "158553": {
+                "zone_entry_time": 1789628982295,
+                "class": "two_wheeler"
+            },
+            "158563": {
+                "zone_entry_time": 1789628983489,
+                "class": "two_wheeler"
+            },
+            "158583": {
+                "zone_entry_time": 1789628985893,
+                "class": "car"
+            },
+            "158594": {
+                "zone_entry_time": 1789628987090,
+                "class": "car"
+            },
+            "158614": {
+                "zone_entry_time": 1789628988298,
+                "class": "two_wheeler"
+            },
+            "158628": {
+                "zone_entry_time": 1789628988894,
+                "class": "car"
+            },
+            "158633": {
+                "zone_entry_time": 1789628989493,
+                "class": "car"
+            },
+            "158637": {
+                "zone_entry_time": 1789628990089,
+                "class": "car"
+            },
+            "158639": {
+                "zone_entry_time": 1789628990892,
+                "class": "car"
+            },
+            "158647": {
+                "zone_entry_time": 1789628991491,
+                "class": "car"
+            },
+            "158650": {
+                "zone_entry_time": 1789628991896,
+                "class": "car"
+            },
+            "158662": {
+                "zone_entry_time": 1789628993692,
+                "class": "car"
+            },
+            "158666": {
+                "zone_entry_time": 1789628993891,
+                "class": "car"
+            },
+            "158672": {
+                "zone_entry_time": 1789628994489,
+                "class": "car"
+            },
+            "158677": {
+                "zone_entry_time": 1789628996292,
+                "class": "two_wheeler"
+            },
+            "158684": {
+                "zone_entry_time": 1789628997686,
+                "class": "two_wheeler"
+            },
+            "158685": {
+                "zone_entry_time": 1789628997686,
+                "class": "two_wheeler"
+            },
+            "158688": {
+                "zone_entry_time": 1789628997894,
+                "class": "two_wheeler"
+            },
+            "158719": {
+                "zone_entry_time": 1789629000494,
+                "class": "car"
+            },
+            "158737": {
+                "zone_entry_time": 1789629001492,
+                "class": "two_wheeler"
+            },
+            "158758": {
+                "zone_entry_time": 1789629002889,
+                "class": "car"
+            }
+        },
+        "S3": {
+            "156200": {
+                "zone_entry_time": 1789628684211,
+                "class": "two_wheeler"
+            },
+            "156210": {
+                "zone_entry_time": 1789628687412,
+                "class": "two_wheeler"
+            },
+            "156222": {
+                "zone_entry_time": 1789628688812,
+                "class": "two_wheeler"
+            },
+            "156257": {
+                "zone_entry_time": 1789628693016,
+                "class": "two_wheeler"
+            },
+            "156323": {
+                "zone_entry_time": 1789628704775,
+                "class": "two_wheeler"
+            },
+            "156355": {
+                "zone_entry_time": 1789628713010,
+                "class": "two_wheeler"
+            },
+            "156378": {
+                "zone_entry_time": 1789628716017,
+                "class": "two_wheeler"
+            },
+            "156390": {
+                "zone_entry_time": 1789628716776,
+                "class": "car"
+            },
+            "156401": {
+                "zone_entry_time": 1789628717984,
+                "class": "two_wheeler"
+            },
+            "156404": {
+                "zone_entry_time": 1789628718212,
+                "class": "two_wheeler"
+            },
+            "156438": {
+                "zone_entry_time": 1789628720977,
+                "class": "two_wheeler"
+            },
+            "156512": {
+                "zone_entry_time": 1789628729413,
+                "class": "two_wheeler"
+            },
+            "156534": {
+                "zone_entry_time": 1789628731573,
+                "class": "car"
+            },
+            "156582": {
+                "zone_entry_time": 1789628735417,
+                "class": "car"
+            },
+            "156619": {
+                "zone_entry_time": 1789628738771,
+                "class": "two_wheeler"
+            },
+            "156681": {
+                "zone_entry_time": 1789628744625,
+                "class": "two_wheeler"
+            },
+            "156687": {
+                "zone_entry_time": 1789628745575,
+                "class": "two_wheeler"
+            },
+            "156693": {
+                "zone_entry_time": 1789628746972,
+                "class": "car"
+            },
+            "156694": {
+                "zone_entry_time": 1789628746972,
+                "class": "two_wheeler"
+            },
+            "156700": {
+                "zone_entry_time": 1789628748586,
+                "class": "car"
+            },
+            "156705": {
+                "zone_entry_time": 1789628749180,
+                "class": "two_wheeler"
+            },
+            "156720": {
+                "zone_entry_time": 1789628751414,
+                "class": "car"
+            },
+            "156727": {
+                "zone_entry_time": 1789628752181,
+                "class": "car"
+            },
+            "156756": {
+                "zone_entry_time": 1789628754777,
+                "class": "two_wheeler"
+            },
+            "156757": {
+                "zone_entry_time": 1789628754777,
+                "class": "two_wheeler"
+            },
+            "156770": {
+                "zone_entry_time": 1789628756217,
+                "class": "car"
+            },
+            "156771": {
+                "zone_entry_time": 1789628756419,
+                "class": "car"
+            },
+            "156774": {
+                "zone_entry_time": 1789628756814,
+                "class": "car"
+            },
+            "156792": {
+                "zone_entry_time": 1789628759017,
+                "class": "two_wheeler"
+            },
+            "156794": {
+                "zone_entry_time": 1789628759017,
+                "class": "two_wheeler"
+            },
+            "156795": {
+                "zone_entry_time": 1789628759578,
+                "class": "two_wheeler"
+            },
+            "156797": {
+                "zone_entry_time": 1789628759814,
+                "class": "car"
+            },
+            "156798": {
+                "zone_entry_time": 1789628759814,
+                "class": "two_wheeler"
+            },
+            "156801": {
+                "zone_entry_time": 1789628760819,
+                "class": "car"
+            },
+            "156807": {
+                "zone_entry_time": 1789628762015,
+                "class": "car"
+            },
+            "156813": {
+                "zone_entry_time": 1789628763015,
+                "class": "two_wheeler"
+            },
+            "156814": {
+                "zone_entry_time": 1789628763218,
+                "class": "two_wheeler"
+            },
+            "156816": {
+                "zone_entry_time": 1789628763377,
+                "class": "car"
+            },
+            "156827": {
+                "zone_entry_time": 1789628765178,
+                "class": "two_wheeler"
+            },
+            "156830": {
+                "zone_entry_time": 1789628765812,
+                "class": "two_wheeler"
+            },
+            "156837": {
+                "zone_entry_time": 1789628767814,
+                "class": "car"
+            },
+            "156840": {
+                "zone_entry_time": 1789628768016,
+                "class": "two_wheeler"
+            },
+            "156846": {
+                "zone_entry_time": 1789628768581,
+                "class": "two_wheeler"
+            },
+            "156856": {
+                "zone_entry_time": 1789628769814,
+                "class": "two_wheeler"
+            },
+            "156883": {
+                "zone_entry_time": 1789628775216,
+                "class": "two_wheeler"
+            },
+            "156897": {
+                "zone_entry_time": 1789628781219,
+                "class": "two_wheeler"
+            },
+            "157015": {
+                "zone_entry_time": 1789628800015,
+                "class": "two_wheeler"
+            },
+            "157011": {
+                "zone_entry_time": 1789628801177,
+                "class": "truck"
+            },
+            "157069": {
+                "zone_entry_time": 1789628807976,
+                "class": "two_wheeler"
+            },
+            "157071": {
+                "zone_entry_time": 1789628808214,
+                "class": "two_wheeler"
+            },
+            "157228": {
+                "zone_entry_time": 1789628821816,
+                "class": "two_wheeler"
+            },
+            "157327": {
+                "zone_entry_time": 1789628831815,
+                "class": "two_wheeler"
+            },
+            "157552": {
+                "zone_entry_time": 1789628859009,
+                "class": "two_wheeler"
+            },
+            "157606": {
+                "zone_entry_time": 1789628862414,
+                "class": "two_wheeler"
+            },
+            "157642": {
+                "zone_entry_time": 1789628864615,
+                "class": "two_wheeler"
+            },
+            "157651": {
+                "zone_entry_time": 1789628865212,
+                "class": "two_wheeler"
+            },
+            "157654": {
+                "zone_entry_time": 1789628865414,
+                "class": "two_wheeler"
+            },
+            "157666": {
+                "zone_entry_time": 1789628867014,
+                "class": "car"
+            },
+            "157667": {
+                "zone_entry_time": 1789628867014,
+                "class": "car"
+            },
+            "157668": {
+                "zone_entry_time": 1789628867014,
+                "class": "two_wheeler"
+            },
+            "157675": {
+                "zone_entry_time": 1789628867779,
+                "class": "two_wheeler"
+            },
+            "157677": {
+                "zone_entry_time": 1789628868215,
+                "class": "two_wheeler"
+            },
+            "157683": {
+                "zone_entry_time": 1789628869814,
+                "class": "car"
+            },
+            "157691": {
+                "zone_entry_time": 1789628870974,
+                "class": "car"
+            },
+            "157692": {
+                "zone_entry_time": 1789628870974,
+                "class": "two_wheeler"
+            },
+            "157693": {
+                "zone_entry_time": 1789628870974,
+                "class": "two_wheeler"
+            },
+            "157694": {
+                "zone_entry_time": 1789628870974,
+                "class": "two_wheeler"
+            },
+            "157714": {
+                "zone_entry_time": 1789628872815,
+                "class": "car"
+            },
+            "157722": {
+                "zone_entry_time": 1789628873176,
+                "class": "two_wheeler"
+            },
+            "157736": {
+                "zone_entry_time": 1789628874817,
+                "class": "two_wheeler"
+            },
+            "157757": {
+                "zone_entry_time": 1789628876414,
+                "class": "car"
+            },
+            "157765": {
+                "zone_entry_time": 1789628877214,
+                "class": "car"
+            },
+            "157773": {
+                "zone_entry_time": 1789628879973,
+                "class": "two_wheeler"
+            },
+            "157774": {
+                "zone_entry_time": 1789628879973,
+                "class": "two_wheeler"
+            },
+            "157776": {
+                "zone_entry_time": 1789628880218,
+                "class": "two_wheeler"
+            },
+            "157801": {
+                "zone_entry_time": 1789628887008,
+                "class": "two_wheeler"
+            },
+            "157811": {
+                "zone_entry_time": 1789628889215,
+                "class": "car"
+            },
+            "157817": {
+                "zone_entry_time": 1789628889607,
+                "class": "two_wheeler"
+            },
+            "157819": {
+                "zone_entry_time": 1789628889813,
+                "class": "car"
+            },
+            "157820": {
+                "zone_entry_time": 1789628889813,
+                "class": "car"
+            },
+            "157822": {
+                "zone_entry_time": 1789628890013,
+                "class": "car"
+            },
+            "157823": {
+                "zone_entry_time": 1789628890013,
+                "class": "car"
+            },
+            "157827": {
+                "zone_entry_time": 1789628890417,
+                "class": "two_wheeler"
+            },
+            "157851": {
+                "zone_entry_time": 1789628892218,
+                "class": "car"
+            },
+            "157887": {
+                "zone_entry_time": 1789628894810,
+                "class": "truck"
+            },
+            "157905": {
+                "zone_entry_time": 1789628895612,
+                "class": "two_wheeler"
+            },
+            "157918": {
+                "zone_entry_time": 1789628896810,
+                "class": "car"
+            },
+            "157919": {
+                "zone_entry_time": 1789628896811,
+                "class": "car"
+            },
+            "157941": {
+                "zone_entry_time": 1789628900210,
+                "class": "car"
+            },
+            "157969": {
+                "zone_entry_time": 1789628902211,
+                "class": "two_wheeler"
+            },
+            "157985": {
+                "zone_entry_time": 1789628903612,
+                "class": "two_wheeler"
+            },
+            "157992": {
+                "zone_entry_time": 1789628904578,
+                "class": "two_wheeler"
+            },
+            "158000": {
+                "zone_entry_time": 1789628905216,
+                "class": "two_wheeler"
+            },
+            "158001": {
+                "zone_entry_time": 1789628905216,
+                "class": "two_wheeler"
+            },
+            "158021": {
+                "zone_entry_time": 1789628906415,
+                "class": "two_wheeler"
+            },
+            "158024": {
+                "zone_entry_time": 1789628906615,
+                "class": "two_wheeler"
+            },
+            "158032": {
+                "zone_entry_time": 1789628907818,
+                "class": "two_wheeler"
+            },
+            "158174": {
+                "zone_entry_time": 1789628922812,
+                "class": "two_wheeler"
+            },
+            "158256": {
+                "zone_entry_time": 1789628933168,
+                "class": "two_wheeler"
+            },
+            "158261": {
+                "zone_entry_time": 1789628934765,
+                "class": "two_wheeler"
+            },
+            "158263": {
+                "zone_entry_time": 1789628934971,
+                "class": "two_wheeler"
+            },
+            "158339": {
+                "zone_entry_time": 1789628943210,
+                "class": "two_wheeler"
+            },
+            "158373": {
+                "zone_entry_time": 1789628945972,
+                "class": "two_wheeler"
+            },
+            "158461": {
+                "zone_entry_time": 1789628960411,
+                "class": "two_wheeler"
+            },
+            "158474": {
+                "zone_entry_time": 1789628963772,
+                "class": "car"
+            },
+            "158515": {
+                "zone_entry_time": 1789628970013,
+                "class": "two_wheeler"
+            },
+            "158520": {
+                "zone_entry_time": 1789628971217,
+                "class": "two_wheeler"
+            },
+            "158521": {
+                "zone_entry_time": 1789628971217,
+                "class": "car"
+            },
+            "158550": {
+                "zone_entry_time": 1789628981416,
+                "class": "car"
+            },
+            "158591": {
+                "zone_entry_time": 1789628986613,
+                "class": "two_wheeler"
+            },
+            "158595": {
+                "zone_entry_time": 1789628987212,
+                "class": "two_wheeler"
+            },
+            "158596": {
+                "zone_entry_time": 1789628987212,
+                "class": "two_wheeler"
+            },
+            "158601": {
+                "zone_entry_time": 1789628987605,
+                "class": "two_wheeler"
+            },
+            "158623": {
+                "zone_entry_time": 1789628988814,
+                "class": "two_wheeler"
+            },
+            "158626": {
+                "zone_entry_time": 1789628988814,
+                "class": "two_wheeler"
+            },
+            "158629": {
+                "zone_entry_time": 1789628989008,
+                "class": "car"
+            },
+            "158641": {
+                "zone_entry_time": 1789628991007,
+                "class": "two_wheeler"
+            },
+            "158644": {
+                "zone_entry_time": 1789628991209,
+                "class": "car"
+            },
+            "158648": {
+                "zone_entry_time": 1789628991607,
+                "class": "car"
+            },
+            "158653": {
+                "zone_entry_time": 1789628992413,
+                "class": "car"
+            },
+            "158656": {
+                "zone_entry_time": 1789628993212,
+                "class": "two_wheeler"
+            },
+            "158659": {
+                "zone_entry_time": 1789628993409,
+                "class": "two_wheeler"
+            },
+            "158661": {
+                "zone_entry_time": 1789628993610,
+                "class": "two_wheeler"
+            },
+            "158670": {
+                "zone_entry_time": 1789628994209,
+                "class": "two_wheeler"
+            },
+            "158671": {
+                "zone_entry_time": 1789628994409,
+                "class": "two_wheeler"
+            },
+            "158676": {
+                "zone_entry_time": 1789628995206,
+                "class": "two_wheeler"
+            },
+            "158678": {
+                "zone_entry_time": 1789628996612,
+                "class": "car"
+            },
+            "158679": {
+                "zone_entry_time": 1789628997008,
+                "class": "car"
+            },
+            "158692": {
+                "zone_entry_time": 1789628998407,
+                "class": "two_wheeler"
+            },
+            "158693": {
+                "zone_entry_time": 1789628998618,
+                "class": "two_wheeler"
+            },
+            "158695": {
+                "zone_entry_time": 1789628998815,
+                "class": "car"
+            },
+            "158728": {
+                "zone_entry_time": 1789629000814,
+                "class": "two_wheeler"
+            },
+            "158740": {
+                "zone_entry_time": 1789629001814,
+                "class": "two_wheeler"
+            },
+            "158742": {
+                "zone_entry_time": 1789629002011,
+                "class": "two_wheeler"
+            },
+            "158743": {
+                "zone_entry_time": 1789629002011,
+                "class": "two_wheeler"
+            },
+            "158762": {
+                "zone_entry_time": 1789629003214,
+                "class": "two_wheeler"
+            },
+            "158766": {
+                "zone_entry_time": 1789629003775,
+                "class": "car"
+            },
+            "158767": {
+                "zone_entry_time": 1789629003775,
+                "class": "two_wheeler"
+            }
+        },
+        "S4": {
+            "156207": {
+                "zone_entry_time": 1789628687048,
+                "class": "two_wheeler"
+            },
+            "156326": {
+                "zone_entry_time": 1789628705653,
+                "class": "two_wheeler"
+            },
+            "156474": {
+                "zone_entry_time": 1789628723853,
+                "class": "car"
+            },
+            "156509": {
+                "zone_entry_time": 1789628729253,
+                "class": "car"
+            },
+            "156612": {
+                "zone_entry_time": 1789628738449,
+                "class": "car"
+            },
+            "156640": {
+                "zone_entry_time": 1789628740652,
+                "class": "car"
+            },
+            "156832": {
+                "zone_entry_time": 1789628766654,
+                "class": "two_wheeler"
+            },
+            "156844": {
+                "zone_entry_time": 1789628768452,
+                "class": "two_wheeler"
+            },
+            "156902": {
+                "zone_entry_time": 1789628782846,
+                "class": "two_wheeler"
+            },
+            "156990": {
+                "zone_entry_time": 1789628796052,
+                "class": "car"
+            },
+            "157034": {
+                "zone_entry_time": 1789628803661,
+                "class": "two_wheeler"
+            },
+            "157330": {
+                "zone_entry_time": 1789628832048,
+                "class": "two_wheeler"
+            },
+            "157345": {
+                "zone_entry_time": 1789628833248,
+                "class": "car"
+            },
+            "157392": {
+                "zone_entry_time": 1789628839848,
+                "class": "two_wheeler"
+            },
+            "157400": {
+                "zone_entry_time": 1789628840447,
+                "class": "two_wheeler"
+            },
+            "157458": {
+                "zone_entry_time": 1789628845850,
+                "class": "two_wheeler"
+            },
+            "157477": {
+                "zone_entry_time": 1789628848050,
+                "class": "two_wheeler"
+            },
+            "157523": {
+                "zone_entry_time": 1789628856054,
+                "class": "two_wheeler"
+            },
+            "157633": {
+                "zone_entry_time": 1789628864059,
+                "class": "two_wheeler"
+            },
+            "157661": {
+                "zone_entry_time": 1789628868253,
+                "class": "car"
+            },
+            "157703": {
+                "zone_entry_time": 1789628872052,
+                "class": "two_wheeler"
+            },
+            "157832": {
+                "zone_entry_time": 1789628890854,
+                "class": "two_wheeler"
+            },
+            "157983": {
+                "zone_entry_time": 1789628903460,
+                "class": "two_wheeler"
+            },
+            "158018": {
+                "zone_entry_time": 1789628906056,
+                "class": "two_wheeler"
+            },
+            "158078": {
+                "zone_entry_time": 1789628915250,
+                "class": "two_wheeler"
+            },
+            "158310": {
+                "zone_entry_time": 1789628941053,
+                "class": "car"
+            },
+            "158331": {
+                "zone_entry_time": 1789628942653,
+                "class": "two_wheeler"
+            },
+            "158370": {
+                "zone_entry_time": 1789628945854,
+                "class": "two_wheeler"
+            },
+            "158371": {
+                "zone_entry_time": 1789628945854,
+                "class": "car"
+            },
+            "158376": {
+                "zone_entry_time": 1789628946851,
+                "class": "car"
+            },
+            "158384": {
+                "zone_entry_time": 1789628947453,
+                "class": "car"
+            },
+            "158414": {
+                "zone_entry_time": 1789628952858,
+                "class": "two_wheeler"
+            },
+            "158468": {
+                "zone_entry_time": 1789628962656,
+                "class": "two_wheeler"
+            },
+            "158472": {
+                "zone_entry_time": 1789628963250,
+                "class": "car"
+            },
+            "158494": {
+                "zone_entry_time": 1789628966453,
+                "class": "car"
+            },
+            "158511": {
+                "zone_entry_time": 1789628968252,
+                "class": "two_wheeler"
+            },
+            "158518": {
+                "zone_entry_time": 1789628971054,
+                "class": "two_wheeler"
+            },
+            "158568": {
+                "zone_entry_time": 1789628984651,
+                "class": "car"
+            },
+            "158607": {
+                "zone_entry_time": 1789628987848,
+                "class": "two_wheeler"
+            },
+            "158643": {
+                "zone_entry_time": 1789628991048,
+                "class": "two_wheeler"
+            },
+            "158674": {
+                "zone_entry_time": 1789628994850,
+                "class": "car"
+            }
+        }
+    }
+}

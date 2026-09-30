@@ -1,0 +1,21 @@
+{
+  "scenario_id": "c5f9b075-8888-4444-9999-111122223333",
+  "scenario_name": "Evening Peak Corridor Scenario A (RabbitMQ request format)",
+  "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+  "from_time": "17:00",
+  "to_time": "18:00",
+  "demand_source": "historical",
+  "common_cycle_time_s": 120,
+  "junctions": [
+    {"junction": "Ladies Club Square", "payload_path": "lcs.json"},
+    {"junction": "GPO Square", "payload_path": "gpo.json"},
+    {"junction": "Raja Rani Square", "payload_path": "rajrani.json"},
+    {"junction": "Mohd Rafi Square", "payload_path": "rafi.json"},
+    {"junction": "Ahinsa Chowk", "payload_path": "ahinsa.json"}
+  ],
+  "junction_strategies": [
+    {"name": "Ladies Club Square", "offset_s": 0},
+    {"name": "GPO Square", "offset_s": 32},
+    {"name": "Raja Rani Square", "offset_s": 65}
+  ]
+}

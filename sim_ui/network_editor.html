@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATCS Network Editor</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{
+  --chrome:#f3f3f3; --chrome2:#e9e9e9; --panel:#ffffff; --border:#c9c9c9; --text:#1e1e1e; --muted:#6a6a6a;
+  --title:#fbe3a4; --title-text:#3b2f10; --sel:#fde7a8; --accent:#1f5fbf; --bg-plain:#d7d7d7;
+  --los-a:#1a9850; --los-b:#66bd63; --los-c:#c9d84a; --los-d:#fdb94e; --los-e:#f46d43; --los-f:#d73027;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--chrome);color:var(--text);
+  font:12px/1.35 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button,select,input{font:inherit}
+#app{display:grid;height:100vh;grid-template-rows:22px 34px 1fr 26px;grid-template-columns:290px 1fr}
+/* menu + toolbar */
+#menubar{grid-column:1/3;display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--chrome);border-bottom:1px solid var(--border)}
+.menu{position:relative}
+.menu>span{padding:2px 8px;border-radius:2px;cursor:default;display:inline-block}
+.menu:hover>span{background:#dfe8f7}
+.menu .dd{display:none;position:absolute;left:0;top:20px;background:#fff;border:1px solid var(--border);min-width:250px;z-index:30;
+  box-shadow:0 3px 10px rgba(0,0,0,.15);padding:3px 0}
+.menu:hover .dd{display:block}
+.dd div{padding:4px 14px;cursor:pointer;white-space:nowrap}.dd div:hover{background:#dfe8f7}.dd hr{border:0;border-top:1px solid #e3e3e3;margin:3px 0}
+.dd div.off{color:#aaa;cursor:default}.dd div.off:hover{background:none}
+#toolbar{grid-column:1/3;display:flex;align-items:center;gap:6px;padding:3px 6px;background:var(--chrome2);border-bottom:1px solid var(--border);overflow-x:auto;white-space:nowrap}
+#toolbar .sep{width:1px;height:22px;background:var(--border);margin:0 3px;flex:none}
+.tb{height:26px;min-width:28px;padding:0 7px;border:1px solid transparent;border-radius:3px;background:transparent;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--text)}
+.tb:hover{border-color:#b9c7de;background:#e8eefa}.tb.on{background:#d4e2fb;border-color:#9fb6de}
+.tb svg{width:16px;height:16px}
+.tb.primary{background:#1f5fbf;color:#fff;border-color:#1a4f9f}.tb.primary:hover{background:#2a6fd6}
+.tb:disabled{opacity:.45;cursor:default}
+select.tbsel{height:24px;border:1px solid var(--border);border-radius:2px;background:#fff;padding:0 4px;max-width:330px}
+.lbl{color:var(--muted);flex:none}
+/* docks */
+#left{grid-row:3;grid-column:1;display:grid;grid-template-rows:minmax(160px,55%) 1fr;border-right:1px solid var(--border);min-height:0}
+.dock{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-bottom:1px solid var(--border)}
+.dock>.dt{flex:none;background:var(--title);color:var(--title-text);padding:3px 7px;font-weight:600;display:flex;justify-content:space-between}
+.dock>.db{flex:1;overflow:auto;min-height:0}
+.objrow{display:grid;grid-template-columns:20px 1fr auto 18px;align-items:center;gap:6px;padding:2px 6px;cursor:pointer;border-bottom:1px solid #f1f1f1}
+.objrow:hover{background:#f3f6fc}.objrow.sel{background:var(--sel);font-weight:600}
+.objrow .ic{width:18px;height:14px;border-radius:2px}
+.objrow .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.objrow input{margin:0}
+.qv{width:100%;border-collapse:collapse}
+.qv td{padding:2px 6px;border-bottom:1px solid #eee;vertical-align:top}
+.qv td:first-child{color:#444;width:46%;background:#fafafa}
+.qv tr.h td{background:#eef2f8;font-weight:600;color:#223}
+#main{grid-row:3;grid-column:2;display:grid;grid-template-rows:1fr 230px;min-width:0;min-height:0}
+#editor{position:relative;min-height:0;display:flex;flex-direction:column}
+#editor>.dt{flex:none;background:var(--title);color:var(--title-text);padding:3px 7px;font-weight:600;display:flex;gap:10px;align-items:center}
+#map{flex:1;min-height:0;background:#eeeae2}
+#simclock{position:absolute;left:8px;top:28px;z-index:5;background:rgba(255,255,255,.92);border:1px solid #bbb;border-radius:2px;
+  padding:3px 8px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+#legend{position:absolute;right:8px;bottom:8px;z-index:5;background:rgba(255,255,255,.93);border:1px solid #bbb;border-radius:3px;padding:5px 8px;font-size:11px}
+#legend i{display:inline-block;width:12px;height:8px;margin:0 4px 0 8px;vertical-align:middle;border-radius:1px}
+#legend i:first-child{margin-left:0}
+/* junction markers: every original Nagpur junction, in or out of the current run */
+.jmark{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.jlabel{background:rgba(255,255,255,.95);border:1px solid #555;border-radius:3px;padding:2px 7px;font-weight:700;font-size:11.5px;white-space:nowrap;
+  box-shadow:0 1px 4px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px}
+.jlabel small{font-weight:400;color:#555}
+.jlabel .chip{display:inline-block;min-width:18px;text-align:center;border-radius:2px;color:#fff;font-weight:700;font-size:11px;padding:0 3px}
+.jpin{width:2px;height:10px;background:#555}
+.jdot{width:10px;height:10px;border-radius:50%;background:#1f5fbf;border:2px solid #fff;box-shadow:0 0 0 1px #1f5fbf}
+.jmark.off .jlabel{background:rgba(245,245,245,.9);border-style:dashed;color:#555}
+.jmark.off .jdot{background:#8a8a8a;box-shadow:0 0 0 1px #8a8a8a}
+.jmark.sel .jlabel{border-color:#1f5fbf;box-shadow:0 0 0 2px #9fb6de}
+/* free-left slip labels */
+.fltag{background:#8e24aa;color:#fff;border-radius:3px;padding:1px 6px;font-size:10.5px;font-weight:700;white-space:nowrap;cursor:pointer;
+  box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.fltag small{font-weight:400;opacity:.9}
+/* lists */
+#lists{display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--border);background:var(--panel)}
+#tabs{flex:none;display:flex;gap:0;background:var(--chrome2);border-bottom:1px solid var(--border)}
+#tabs div{padding:4px 12px;cursor:pointer;border-right:1px solid var(--border)}
+#tabs div.on{background:#fff;font-weight:600}
+#listbody{flex:1;overflow:auto;min-height:0}
+table.list{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+table.list th{position:sticky;top:0;background:#eef0f3;border-bottom:1px solid var(--border);border-right:1px solid #ddd;padding:3px 6px;text-align:right;font-weight:600;white-space:nowrap}
+table.list td{border-bottom:1px solid #eee;border-right:1px solid #f0f0f0;padding:2px 6px;text-align:right;white-space:nowrap}
+table.list .l{text-align:left}
+table.list tr.grp td{background:#f6f7f9;font-weight:600}
+table.list tr:hover td{background:#f3f6fc}
+.los{display:inline-block;min-width:18px;text-align:center;border-radius:2px;color:#fff;font-weight:700}
+.muted{color:var(--muted)}
+#log{font:11px/1.4 Consolas,monospace;white-space:pre-wrap;padding:6px 8px;margin:0}
+/* status bar */
+#status{grid-column:1/3;display:flex;gap:18px;align-items:center;padding:0 8px;background:var(--chrome2);border-top:1px solid var(--border);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+#status b{font-weight:600}
+#timeline{flex:1;min-width:120px}
+#runbanner{display:none;position:absolute;left:50%;top:40px;transform:translateX(-50%);z-index:8;background:#fff8e1;border:1px solid #e2b54a;
+  border-radius:3px;padding:6px 12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+@media (max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:22px auto 40vh 1fr 26px}#left{grid-row:4;grid-column:1}
+  #main{grid-row:3;grid-column:1;grid-template-rows:1fr}#lists{display:none}#toolbar{flex-wrap:nowrap}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="menubar">
+    <div class="menu"><span>File</span><div class="dd">
+      <div data-act="reload">Reload run</div><div data-act="report">Open report (HTML)</div><div data-act="json">Open results JSON</div>
+      <hr><div data-act="vissim">Open model in PTV Vissim</div></div></div>
+    <div class="menu"><span>View</span><div class="dd">
+      <div data-act="v2d">2D view</div><div data-act="v3d">3D view</div><hr>
+      <div data-act="bg-map">Background: Nagpur map (3D buildings)</div><div data-act="bg-street">Background: street map</div>
+      <div data-act="bg-sat">Background: satellite + road names</div><div data-act="bg-plain">Background: plain (Vissim)</div>
+      <hr><div data-act="fit-all">Zoom to all Nagpur junctions</div><div data-act="fit">Zoom to the simulated network</div></div></div>
+    <div class="menu"><span>Lists</span><div class="dd">
+      <div data-act="tab-junctions">Junction results</div><div data-act="tab-stages">Stage results</div>
+      <div data-act="tab-corridors">Corridor results</div><div data-act="tab-freeleft">Free-left turns</div><div data-act="tab-inputs">Inputs &amp; model</div><div data-act="tab-log">Messages</div></div></div>
+    <div class="menu"><span>Simulation</span><div class="dd">
+      <div data-act="play">Continuous (F5)</div><div data-act="step">Single step (F6)</div><div data-act="stop">Stop (Esc)</div>
+      <hr><div data-act="run" id="mRun">Run the selected network in Vissim</div></div></div>
+    <div class="menu"><span>Evaluation</span><div class="dd">
+      <div data-act="report">Run report</div><div data-act="json">simulation_results.json</div><div data-act="kpis">vissim_kpis.json (all metrics)</div></div></div>
+    <div class="menu"><span>Help</span><div class="dd"><div data-act="help">About this view</div></div></div>
+  </div>
+  <div id="toolbar">
+    <span class="lbl">Network</span>
+    <select id="netSel" class="tbsel" title="Corridor / network to simulate (highlighted on the map)"></select>
+    <select id="demandSel" class="tbsel" title="Demand mode">
+      <option value="continuous">Continuous traffic</option><option value="exact">Exact per-junction replay</option></select>
+    <button class="tb primary" id="btnRun" title="Build the model, run PTV Vissim, compute the results">&#9654; Run in Vissim</button>
+    <span class="sep"></span>
+    <span class="lbl">Run</span><select id="runSel" class="tbsel" title="Simulation runs"></select>
+    <span class="sep"></span>
+    <button class="tb" id="btnStart" title="Back to start"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z" fill="currentColor"/></svg></button>
+    <button class="tb" id="btnPlay" title="Continuous (F5)"><svg viewBox="0 0 16 16"><path d="M4 2v12l10-6z" fill="#2c8d2c"/></svg></button>
+    <button class="tb" id="btnStep" title="Single step 1 s (F6)"><svg viewBox="0 0 16 16"><path d="M2 2v12l8-6zM11 2h3v12h-3z" fill="#1f5fbf"/></svg></button>
+    <button class="tb" id="btnStop" title="Stop (Esc)"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" fill="#1f5fbf"/></svg></button>
+    <select id="speedSel" class="tbsel" title="Simulation speed"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select><span class="lbl">×</span>
+    <span class="sep"></span>
+    <button class="tb" id="b2d">2D</button><button class="tb on" id="b3d">3D</button>
+    <select id="bgSel" class="tbsel" title="Background">
+      <option value="map">Nagpur map (3D buildings)</option><option value="street">Street map</option>
+      <option value="sat">Satellite + road names</option><option value="plain">Plain (Vissim)</option></select>
+    <select id="camSel" class="tbsel" title="Camera position"></select>
+    <span class="sep"></span>
+    <button class="tb" id="btnVissim" title="Open this model in the PTV Vissim GUI">Open in PTV Vissim</button>
+    <button class="tb" id="btnReport">Report</button><button class="tb" id="btnJson">JSON</button>
+  </div>
+  <div id="left">
+    <div class="dock"><div class="dt"><span>Network Objects</span><span class="muted" id="objTotal"></span></div><div class="db" id="objects"></div></div>
+    <div class="dock"><div class="dt"><span id="qvTitle">Quick View</span></div><div class="db"><table class="qv" id="qv"></table></div></div>
+  </div>
+  <div id="main">
+    <div id="editor">
+      <div class="dt"><span>Network Editor</span><span class="muted" id="netTitle" style="font-weight:400"></span></div>
+      <div id="map"></div>
+      <div id="simclock">–</div>
+      <div id="runbanner"></div>
+      <div id="legend"><i style="background:#e02020"></i>red<i style="background:#ffb000"></i>amber<i style="background:#2bb33a"></i>green
+        <i style="background:#8e24aa"></i>free-left slip / vehicle taking it
+        <i style="background:#1f5fbf;opacity:.55"></i>selected corridor</div>
+    </div>
+    <div id="lists"><div id="tabs"></div><div id="listbody"></div></div>
+  </div>
+  <div id="status">
+    <span>Sim time <b id="stT">–</b> s</span><span id="stClock"></span><span>Vehicles <b id="stV">0</b></span>
+    <span style="color:#8e24aa">Free left: <b id="stFL">0</b> on a slip now · <b id="stFLu">0</b> so far</span>
+    <input id="timeline" type="range" min="0" max="600" step="0.1" value="0"><span id="stFps"></span>
+  </div>
+</div>
+<!--EMBEDDED_DATA-->
+<!--EMBEDDED_EXTRA-->
+<script>
+"use strict";
+const SERVER = !window.SIM;           // served by atcs_sim_server.py (can run new simulations) or a standalone file
+// set when the page is delivered to another system (vissim_queue_worker.py -> RabbitMQ): viewer only, report embedded
+const EMBED = window.SIM_EMBED || {};
+const STYLES = ["https://tiles.openfreemap.org/styles/liberty", "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"];
+const RUN_LAYERS = ["roads", "conns", "lanes", "marks-dash", "marks-edge", "fl-glow", "stops", "dcp", "queue", "input", "route", "tt", "veh"];
+const FL = "#8e24aa", FL_LIGHT = "#d9a7e6";
+let flTags = [];
+const NAGPUR = [79.0658, 21.1540];
+let SIM = window.SIM || null, NET = null, RUN = null, map = null, mapReady = null, playing = false, speed = 4, simT = 0;
+let lastFrame = 0, fpsN = 0, fpsT = 0, geo = null, sgState = {}, stopIds = {}, jmarks = {}, vis = {}, currentTab = "junctions";
+let jobTimer = null, BG = "map", baseFill = [], baseSym = [], firstSymbol = undefined, baseKind = "vector";
+const $ = (id) => document.getElementById(id);
+const esc = (v) => v === null || v === undefined ? "" : String(v).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const fmt = (v, d = 0) => (v === null || v === undefined || v === "") ? "–" : (typeof v === "number" ? v.toFixed(d) : esc(v));
+const LOSC = {A: "var(--los-a)", B: "var(--los-b)", C: "var(--los-c)", D: "var(--los-d)", E: "var(--los-e)", F: "var(--los-f)"};
+const los = (l) => l ? `<span class="los" style="background:${LOSC[l]};color:${"CD".includes(l) ? "#222" : "#fff"}">${l}</span>` : "–";
+const SIGC = {g: "#2bb33a", a: "#ffb000", ra: "#ff7a00", r: "#e02020"};
+const CAR_COLORS = ["#1b1b1b", "#e9e9e9", "#b9bdc3", "#8b1a1a", "#c0392b", "#27406b", "#4d4d4d", "#f7f7f7", "#1f4e79", "#767676", "#5b6b3a"];
+
+// ---------------------------------------------------------------- geometry: model metres -> lon/lat
+function makeGeo(g) {
+  const rot = -g.rot * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot), R = g.R, k = R * Math.cos(g.lat0 * Math.PI / 180);
+  return {ll: (x, y) => { const xr = x * c - y * s, yr = x * s + y * c; return [g.lon0 + xr / k * 180 / Math.PI, g.lat0 + yr / R * 180 / Math.PI]; }};
+}
+const ring = (r) => r.map((p) => geo.ll(p[0], p[1]));
+function fc(features) { return {type: "FeatureCollection", features}; }
+
+// ---------------------------------------------------------------- start-up
+async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+async function init() {
+  // an app that shows this page with <iframe srcdoc>: MapLibre's tile workers ignore an about:srcdoc page (its
+  // origin reads "null"), so the page re-opens itself from a Blob URL, which behaves like a normal page
+  if (location.protocol === "about:" && window.SIM) {
+    try {
+      location.replace(URL.createObjectURL(new Blob(["<!doctype html>\n" + document.documentElement.outerHTML], {type: "text/html"})));
+      await new Promise((r) => setTimeout(r, 2500));      // still here: blocked (sandboxed frame), carry on
+    } catch (e) { /* carry on: the lists work, the map may not */ }
+  }
+  $("speedSel").value = "4";
+  if (SERVER) {
+    let opt = null;
+    try {
+      opt = await api("/api/options");
+      NET = opt.context;
+      $("netSel").innerHTML = opt.networks.map((n) => `<option value="${esc(n.id)}">${esc(n.label)}</option>`).join("");
+    } catch (e) { logMsg("Server not reachable: " + e.message); }
+    await initMap();
+    highlightNetwork($("netSel").value, true);
+    try { await refreshRuns(true); } catch (e) { logMsg("No runs: " + e.message); }
+    if (!SIM) { qvNetworkOverview(); renderTab(); }
+  } else {
+    NET = SIM.context || {junctions: [], corridors: []};
+    $("netSel").innerHTML = `<option value="${esc(SIM.meta.network || "all")}">${esc(SIM.meta.title)}</option>`;
+    ["netSel", "demandSel", "btnRun", "runSel"].forEach((id) => $(id).disabled = true);
+    $("btnRun").title = "Start atcs_sim_server.py to run new simulations from this page";
+    $("mRun").classList.add("off");
+    $("runSel").innerHTML = `<option>${esc(SIM.meta.run)}</option>`;
+    if (EMBED.remote) viewerOnly();
+    if (!window.maplibregl) return noMap();
+    await initMap();
+    await start(SIM);
+  }
+}
+// delivered page: the simulation ran on the Vissim machine, so the controls that need Vissim are removed
+function viewerOnly() {
+  ["btnRun", "demandSel", "btnVissim"].forEach((id) => $(id).style.display = "none");
+  document.querySelectorAll('[data-act="run"], [data-act="vissim"], [data-act="kpis"]').forEach((el) => el.style.display = "none");
+}
+// no map library (no internet access to unpkg.com): the result lists still work
+function noMap() {
+  $("netTitle").textContent = `${SIM.meta.title} · ${SIM.meta.run}` + (EMBED.request_id && !SIM.meta.title.includes(EMBED.request_id) ? ` · request ${EMBED.request_id}` : "");
+  $("map").innerHTML = `<p style="padding:14px;max-width:560px">The map could not be loaded: this page needs internet access to
+    unpkg.com (MapLibre GL) and to the map tiles (tiles.openfreemap.org, basemaps.cartocdn.com).
+    The simulation results are complete in the lists below and in the report.</p>`;
+  qvNetworkOverview(); renderTab();
+}
+async function refreshRuns(loadLatest) {
+  const runs = await api("/api/runs");
+  $("runSel").innerHTML = runs.map((r) => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join("") || "<option value=''>(no runs yet – choose a network and press Run)</option>";
+  if (loadLatest && runs.length) { $("runSel").value = runs[0].id; await loadRun(runs[0].id); }
+  return runs;
+}
+async function loadRun(id) {
+  if (!id) return;
+  banner("Loading " + id + " …");
+  try { const d = await api(`/runs/${encodeURIComponent(id)}/results/viewer_data.json`); RUN = id; await start(d); banner(""); }
+  catch (e) { banner(""); logMsg("Could not load run " + id + ": " + e.message); }
+}
+const blobUrls = {};
+function fileUrl(name) {
+  if (SERVER) return `/runs/${encodeURIComponent(RUN)}/results/${name}`;
+  const f = (EMBED.files || {})[name];
+  if (!blobUrls[name] && f) blobUrls[name] = URL.createObjectURL(new Blob([f.text], {type: f.type}));
+  if (!blobUrls[name] && EMBED.remote && name === "simulation_results.json" && SIM && SIM.results)
+    blobUrls[name] = URL.createObjectURL(new Blob([JSON.stringify(SIM.results, null, 2)], {type: "application/json"}));
+  return blobUrls[name] || name;
+}
+
+// ---------------------------------------------------------------- base map: the real Nagpur (OpenStreetMap)
+async function loadBaseStyle() {
+  for (const url of STYLES) {
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(url, {signal: ctl.signal}); clearTimeout(tm);
+      if (r.ok) { const s = await r.json(); if (s.layers && s.sources) return s; }
+    } catch (e) { /* next style */ }
+  }
+  baseKind = "raster";
+  return {version: 8, sources: {}, layers: [{id: "base-bg", type: "background", paint: {"background-color": "#eeeae2"}}]};
+}
+function extendStyle(s) {
+  baseFill = s.layers.filter((l) => l.type !== "symbol").map((l) => l.id);
+  baseSym = s.layers.filter((l) => l.type === "symbol").map((l) => l.id);
+  // our roads go above every map fill / line / 3D building and below the label block at the top of the style
+  // (some styles put a few symbol layers, e.g. one-way arrows, between the road layers)
+  let lastFill = -1;
+  s.layers.forEach((l, i) => { if (l.type !== "symbol") lastFill = i; });
+  firstSymbol = (s.layers.slice(lastFill + 1).find((l) => l.type === "symbol") || {}).id;
+  s.sources.carto = {type: "raster", tileSize: 256, maxzoom: 20, attribution: "© OpenStreetMap contributors © CARTO",
+                     tiles: ["a", "b", "c"].map((x) => `https://${x}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png`)};
+  s.sources.esri = {type: "raster", tileSize: 256, maxzoom: 19, attribution: "Imagery: Esri, Maxar, Earthstar Geographics",
+                    tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"]};
+  const extra = [{id: "plain-bg", type: "background", layout: {visibility: "none"}, paint: {"background-color": "#d7d7d7"}},
+                 {id: "carto", type: "raster", source: "carto", layout: {visibility: "none"}},
+                 {id: "esri", type: "raster", source: "esri", layout: {visibility: "none"}}];
+  const idx = firstSymbol ? s.layers.findIndex((l) => l.id === firstSymbol) : s.layers.length;
+  s.layers.splice(idx, 0, ...extra);
+  return s;
+}
+async function initMap() {
+  if (map) return mapReady;
+  const style = extendStyle(await loadBaseStyle());
+  map = new maplibregl.Map({container: "map", style, center: NAGPUR, zoom: 15.2, pitch: 45, bearing: 0, antialias: true,
+                            maxPitch: 75, attributionControl: {compact: true}});
+  map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), "top-right");
+  map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-left");
+  map.on("click", onMapClick);
+  map.on("zoom", () => updateFlTags());
+  mapReady = new Promise((res) => map.on("load", () => { addContextLayers(); setBg(baseKind === "raster" ? "street" : "map"); fitAll(0); res(); }));
+  return mapReady;
+}
+// every original junction and every corridor route (from junction_info.json + OpenStreetMap), with or without a run
+function addContextLayers() {
+  const corr = (NET && NET.corridors) || [];
+  map.addSource("corr", {type: "geojson", data: fc(corr.map((c) => ({type: "Feature", properties: {id: c.id, name: c.name},
+    geometry: {type: "LineString", coordinates: c.path}})))});
+  map.addLayer({id: "corr-hl", type: "line", source: "corr", filter: ["in", ["get", "id"], ["literal", []]],
+    layout: {"line-cap": "round", "line-join": "round"},
+    paint: {"line-color": "#1f5fbf", "line-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0.5, 17, 0.3, 18.5, 0.12],
+            "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 6, 16, 16, 19, 60]}}, firstSymbol);
+  for (const j of (NET && NET.junctions) || []) {
+    const el = document.createElement("div"); el.className = "jmark off";
+    el.innerHTML = `<div class="jlabel"><span>${esc(j.name)}</span><small>${esc(j.code || "")}</small><span class="chip" style="display:none"></span></div><div class="jpin"></div><div class="jdot"></div>`;
+    el.onclick = (e) => { e.stopPropagation(); showJunction(j.name); flyJunction(j.name); };
+    jmarks[j.name] = new maplibregl.Marker({element: el, anchor: "bottom"}).setLngLat([j.lon, j.lat]).addTo(map);
+  }
+}
+function refreshJunctionMarkers() {
+  const inRun = new Set(SIM ? SIM.junctions.map((j) => j.name) : []);
+  const res = {};
+  for (const j of ((SIM && SIM.results && SIM.results.junctions) || [])) res[j.junction_name] = j.metrics;
+  for (const [name, mk] of Object.entries(jmarks)) {
+    const el = mk.getElement(), on = inRun.has(name), chip = el.querySelector(".chip"), r = res[name];
+    el.classList.toggle("off", !on);
+    el.title = on ? `${name}: in this run` : `${name}: not in this run`;
+    const sj = SIM && SIM.junctions.find((x) => x.name === name);
+    el.querySelector("small").textContent = on && sj ? `${sj.code || ""} · SC ${sj.sc}` : ((NET.junctions.find((x) => x.name === name) || {}).code || "");
+    if (on && r && r.los) { chip.style.display = ""; chip.textContent = r.los; chip.style.background = LOSC[r.los]; chip.style.color = "CD".includes(r.los) ? "#222" : "#fff"; }
+    else chip.style.display = "none";
+  }
+}
+function highlightNetwork(id, preview) {
+  if (!map || !map.getLayer("corr-hl") || !NET) return;
+  const all = NET.corridors.map((c) => c.id);
+  const ids = id === "all" ? all : all.includes(id) ? [id] : [];
+  map.setFilter("corr-hl", ["in", ["get", "id"], ["literal", ids]]);
+  const names = id === "all" ? NET.junctions.map((j) => j.name) : (NET.corridors.find((c) => c.id === id) || {}).junctions || [];
+  for (const [n, mk] of Object.entries(jmarks)) mk.getElement().classList.toggle("sel", names.includes(n));
+  if (preview && names.length) fitJunctions(names, 700);
+}
+function fitJunctions(names, duration = 600) {
+  const js = NET.junctions.filter((j) => names.includes(j.name)); if (!js.length) return;
+  const pad = 0.0022;
+  const xs = js.map((j) => j.lon), ys = js.map((j) => j.lat);
+  map.fitBounds([[Math.min(...xs) - pad, Math.min(...ys) - pad], [Math.max(...xs) + pad, Math.max(...ys) + pad]],
+                {padding: 30, pitch: map.getPitch(), bearing: map.getBearing(), duration});
+}
+function fitAll(duration = 600) { if (NET && NET.junctions.length) fitJunctions(NET.junctions.map((j) => j.name), duration); }
+function fit() {
+  if (!SIM) return fitAll();
+  const xs = [], ys = [];
+  for (const l of SIM.lanes) for (const p of l.r) { const q = geo.ll(p[0], p[1]); xs.push(q[0]); ys.push(q[1]); }
+  if (!xs.length) return;
+  map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+                {padding: {top: 40, bottom: 20, left: 30, right: 30}, pitch: map.getPitch(), bearing: map.getBearing(), duration: 600});
+}
+function setBg(v) {
+  if (!map) return;
+  if (v === "map" && baseKind === "raster") v = "street";
+  const show = (id, on) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); };
+  baseFill.forEach((id) => show(id, v === "map"));
+  baseSym.forEach((id) => show(id, v === "map" || v === "sat"));
+  show("carto", v === "street"); show("esri", v === "sat"); show("plain-bg", v === "plain");
+  if (map.getLayer("lanes")) {
+    map.setPaintProperty("lanes", "fill-opacity", v === "sat" ? 0.62 : 0.97);
+    map.setPaintProperty("conns", "fill-opacity", v === "sat" ? 0.55 : 0.95);
+  }
+  BG = v; $("bgSel").value = v;
+}
+function setView3d(on) {
+  $("b3d").classList.toggle("on", on); $("b2d").classList.toggle("on", !on);
+  map.easeTo({pitch: on ? 55 : 0, bearing: on ? map.getBearing() : 0, duration: 600});
+}
+function flyJunction(name) {
+  const j = NET.junctions.find((x) => x.name === name); if (!j || !map) return;
+  map.flyTo({center: [j.lon, j.lat], zoom: 18.2, pitch: map.getPitch() > 5 ? 58 : 0, bearing: map.getBearing(), speed: 1.4});
+}
+function buildCams() {
+  $("camSel").innerHTML = `<option value="*">Camera: all Nagpur junctions</option>` + (SIM ? `<option value="">Camera: simulated network</option>` : "") +
+    NET.junctions.map((j) => `<option value="${esc(j.name)}">Camera: ${esc(j.code || "")} ${esc(j.name)}</option>`).join("");
+}
+
+// ---------------------------------------------------------------- a run on top of the map
+async function start(d) {
+  await mapReady;
+  SIM = d; geo = makeGeo(d.meta.geo); simT = d.meta.warm; playing = false; $("btnPlay").classList.remove("on");
+  sgState = {};
+  $("netTitle").textContent = `${d.meta.title} · ${d.meta.run}` + (EMBED.request_id && !d.meta.title.includes(EMBED.request_id) ? ` · request ${EMBED.request_id}` : "");
+  document.title = "ATCS Network Editor – " + d.meta.title;
+  $("timeline").max = d.meta.simEnd; $("timeline").value = simT;
+  for (const id of RUN_LAYERS) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
+  if (map.getSource("marks")) map.removeSource("marks");
+  flTags.forEach((m) => m.remove()); flTags = [];
+  buildLayers();
+  setBg(BG);
+  refreshJunctionMarkers();
+  highlightNetwork(d.meta.network || "all", false);
+  if (SERVER && d.meta.network && [...$("netSel").options].some((o) => o.value === d.meta.network)) $("netSel").value = d.meta.network;
+  buildObjectsPanel(); buildCams(); fit(); renderTab(); frame(true);
+}
+function addFill(id, data, color, before) {
+  map.addSource(id, {type: "geojson", data});
+  map.addLayer({id, type: "fill", source: id, paint: {"fill-color": color, "fill-antialias": true}}, before);
+}
+function buildLayers() {
+  const d = SIM, B = firstSymbol;     // roads under the map's labels, signals / vehicles on top
+  const lanes = d.lanes.map((l, i) => ({type: "Feature", id: i, properties: {id: l.id, ln: l.ln, k: l.k, n: l.n}, geometry: {type: "Polygon", coordinates: [ring(l.r)]}}));
+  const conns = d.conns.map((c, i) => ({type: "Feature", id: i, properties: {id: c.id, n: c.n, fl: c.fl ? 1 : 0}, geometry: {type: "Polygon", coordinates: [ring(c.r)]}}));
+  map.addSource("roads", {type: "geojson", data: fc((d.roads || []).map((r) => ({type: "Feature", properties: {id: r.id},
+    geometry: {type: "LineString", coordinates: r.p.map((p) => geo.ll(p[0], p[1]))}})))});
+  map.addLayer({id: "roads", type: "line", source: "roads", layout: {"line-cap": "round", "line-join": "round"},
+    paint: {"line-color": "#7d7d7d", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2, 15, 3.5, 17, 5],
+            "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.2, 1, 17.2, 0]}}, B);
+  addFill("conns", fc(conns), ["case", ["==", ["get", "fl"], 1], vis.fl !== false ? FL : "#9a9a9a", "#9a9a9a"], B);
+  addFill("lanes", fc(lanes), ["case", ["==", ["get", "k"], "exit_stub"], "#999", "#8c8c8c"], B);
+  map.addSource("marks", {type: "geojson", data: fc(d.marks.map((m) => ({type: "Feature", properties: {k: m.k},
+    geometry: {type: "LineString", coordinates: m.p.map((p) => geo.ll(p[0], p[1]))}})))});
+  const lw = ["interpolate", ["exponential", 2], ["zoom"], 14, 0.3, 17, 1, 20, 7];
+  map.addLayer({id: "marks-dash", type: "line", source: "marks", filter: ["==", ["get", "k"], "dash"],
+    paint: {"line-color": "#f4f4f4", "line-width": lw, "line-dasharray": [4, 5]}}, B);
+  map.addLayer({id: "marks-edge", type: "line", source: "marks", filter: ["==", ["get", "k"], "edge"],
+    paint: {"line-color": "#ededed", "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.2, 17, 0.6, 20, 4]}}, B);
+  // free-left slip lanes: violet band along the slip (visible at every zoom) + label with the turn it serves
+  map.addSource("fl-glow", {type: "geojson", data: fc((d.slips || []).map((s, i) => ({type: "Feature", id: i, properties: {i},
+    geometry: {type: "LineString", coordinates: s.line.map((p) => geo.ll(p[0], p[1]))}})))});
+  map.addLayer({id: "fl-glow", type: "line", source: "fl-glow", layout: {"line-cap": "round", "line-join": "round", visibility: vis.fl !== false ? "visible" : "none"},
+    paint: {"line-color": FL, "line-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17.5, 0.55, 19, 0.35],
+            "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 3, 16, 6, 18, 14, 20, 40]}}, B);
+  for (const s of d.slips || []) {
+    const el = document.createElement("div"); el.className = "fltag";
+    el.innerHTML = `FREE LEFT ${esc(s.from)}→${esc(s.to)} <small>${s.k && s.k.share_pct != null ? fmt(s.k.share_pct, 0) + "%" : ""}</small>`;
+    el.title = `${s.j}: ${s.from_road || s.from} → ${s.to_road || s.to} (bypasses the signal)`;
+    el.onclick = (e) => { e.stopPropagation(); showSlip(s); };
+    flTags.push(new maplibregl.Marker({element: el, anchor: "center"}).setLngLat(geo.ll(s.p[0], s.p[1])).addTo(map));
+  }
+  updateFlTags();
+  // signal heads / stop lines: feature-state = current signal state
+  stopIds = {};
+  const stops = d.stops.filter((s) => !s.ped).map((s, i) => { (stopIds[s.sg] = stopIds[s.sg] || []).push(i);
+    return {type: "Feature", id: i, properties: {j: s.j, s: s.s, sg: s.sg, ln: s.ln || 0}, geometry: {type: "Polygon", coordinates: [ring(s.r)]}}; });
+  map.addSource("stops", {type: "geojson", data: fc(stops)});
+  map.addLayer({id: "stops", type: "fill-extrusion", source: "stops", paint: {
+    "fill-extrusion-color": ["match", ["feature-state", "st"], "g", SIGC.g, "a", SIGC.a, "ra", SIGC.ra, SIGC.r],
+    "fill-extrusion-height": 0.18, "fill-extrusion-base": 0.02, "fill-extrusion-opacity": 0.95}});
+  const pt = (o, extra) => o.p ? {type: "Feature", properties: Object.assign({name: o.name, no: String(o.no)}, extra || {}), geometry: {type: "Point", coordinates: geo.ll(o.p[0], o.p[1])}} : null;
+  const objs = d.objects || {};
+  const pts = (key) => fc((objs[key] || []).map((o) => pt(o, {kind: o.kind || key, arm: o.arm || ""})).filter(Boolean));
+  const circ = (id, color, r) => { map.addSource(id, {type: "geojson", data: pts(id)});
+    map.addLayer({id, type: "circle", source: id, layout: {visibility: vis[id] ? "visible" : "none"}, paint: {"circle-color": color,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 2, 20, r], "circle-stroke-color": "#222", "circle-stroke-width": 0.6}}); };
+  circ("dcp", "#22c3d6", 6); circ("queue", "#a855f7", 7); circ("input", "#111111", 7); circ("route", "#f5d000", 7);
+  map.addSource("tt", {type: "geojson", data: fc((objs.tt || []).map((o) => o.a ? {type: "Feature", properties: {name: o.name, no: o.no},
+    geometry: {type: "Point", coordinates: geo.ll(o.a[0], o.a[1])}} : null).filter(Boolean))});
+  map.addLayer({id: "tt", type: "circle", source: "tt", layout: {visibility: vis.tt ? "visible" : "none"},
+    paint: {"circle-color": "#1db954", "circle-radius": 6, "circle-stroke-color": "#fff", "circle-stroke-width": 1}});
+  map.addSource("veh", {type: "geojson", data: fc([])});
+  map.addLayer({id: "veh", type: "fill-extrusion", source: "veh", paint: {"fill-extrusion-color": ["get", "c"],
+    "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-opacity": 1}});
+  for (const o of OBJ) if (vis[o.key] === false) for (const l of o.layers) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", "none");
+}
+// free-left labels only where the slips are big enough to see
+function updateFlTags() {
+  const show = vis.fl !== false && map && map.getZoom() >= 15.6;
+  flTags.forEach((m) => m.getElement().style.display = show ? "" : "none");
+}
+
+// ---------------------------------------------------------------- simulation replay
+function stateAt(list, t) {
+  let lo = 0, hi = list.length - 1, st = "r";
+  if (!list.length || t < list[0][0]) return "r";
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid][0] <= t) { st = list[mid][1]; lo = mid + 1; } else hi = mid - 1; }
+  return st;
+}
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function box(cx, cy, hx, hy, l0, l1, w) {       // rectangle from l0..l1 along heading, width w (model metres) -> lon/lat ring
+  const nx = -hy, ny = hx, hw = w / 2;
+  const pts = [[l0, -hw], [l1, -hw], [l1, hw], [l0, hw], [l0, -hw]];
+  return [pts.map(([a, b]) => geo.ll(cx + hx * a + nx * b, cy + hy * a + ny * b))];
+}
+function vehParts(v, cx, cy, hdg, id) {
+  const hx = Math.cos(hdg * Math.PI / 180), hy = Math.sin(hdg * Math.PI / 180), L = Math.max(1.5, v.L), h = hash(id);
+  const P = (l0, l1, w, b, top, c) => ({type: "Feature", properties: {c, b, h: top, id, cls: v.c}, geometry: {type: "Polygon", coordinates: box(cx, cy, hx, hy, l0, l1, w)}});
+  const half = L / 2;
+  switch (v.c) {
+    case "two_wheeler": { const col = ["#2a2a2a", "#8b0000", "#1f3f7a", "#3b3b3b", "#6d6d6d"][h % 5];
+      return [P(-half, half, 0.62, 0.28, 0.95, col), P(-0.25, 0.3, 0.5, 0.95, 1.62, ["#d35400", "#2471a3", "#7d3c98", "#1e8449", "#b03a2e"][(h >> 3) % 5])]; }
+    case "auto": return [P(-half, half, 1.3, 0.25, 1.05, "#f4c20d"), P(-half, half * 0.55, 1.26, 1.05, 1.78, "#1e5631")];
+    case "bus": { const col = ["#c0392b", "#d35400", "#1f4e79", "#e6e6e6"][h % 4];
+      return [P(-half, half, 2.5, 0.35, 2.1, col), P(-half + 0.3, half - 0.2, 2.52, 2.1, 2.75, "#2f3640"), P(-half, half, 2.5, 2.75, 3.1, col)]; }
+    case "truck": return [P(half - 2.2, half, 2.4, 0.4, 2.7, ["#1f4e79", "#b03a2e", "#d68910"][h % 3]), P(-half, half - 2.4, 2.45, 0.6, 3.3, "#9e9e9e")];
+    default: { const col = CAR_COLORS[h % CAR_COLORS.length];
+      return [P(-half, half, 1.75, 0.22, 1.02, col), P(-half * 0.55, half * 0.35, 1.58, 1.02, 1.48, "#2c3440")]; }
+  }
+}
+function sampleAt(tr, t) {
+  const n = tr.p.length / 3, f = t - tr.t;
+  if (f < 0 || f > n - 1) return null;
+  const i = Math.floor(f), a = f - i, j = Math.min(n - 1, i + 1);
+  const x = (tr.p[i * 3] + (tr.p[j * 3] - tr.p[i * 3]) * a) / 10, y = (tr.p[i * 3 + 1] + (tr.p[j * 3 + 1] - tr.p[i * 3 + 1]) * a) / 10;
+  const h0 = tr.p[i * 3 + 2], h1 = tr.p[j * 3 + 2], dh = ((h1 - h0 + 540) % 360) - 180;
+  const spd = Math.hypot(tr.p[j * 3] - tr.p[i * 3], tr.p[j * 3 + 1] - tr.p[i * 3 + 1]) / 10 * 3.6;
+  return [x, y, h0 + dh * a, spd];
+}
+let lastVehUpdate = 0;
+function frame(force) {
+  if (!map || !SIM || !map.getSource("veh")) return;
+  const t = simT;
+  for (const [sg, ids] of Object.entries(stopIds)) {
+    const st = stateAt(SIM.signals[sg] || [], t);
+    if (sgState[sg] !== st || force) { sgState[sg] = st; for (const id of ids) map.setFeatureState({source: "stops", id}, {st}); }
+  }
+  const now = performance.now();
+  if (!force && now - lastVehUpdate < 45) return;
+  lastVehUpdate = now;
+  const feats = [];
+  let nv = 0, nfl = 0, nflUsed = 0;
+  for (const v of SIM.vehicles) {
+    if (v.fl && v.fl[0] <= t) nflUsed++;
+    if (vis.veh === false) continue;
+    const s = sampleAt(v, t); if (!s) continue; nv++;
+    const onSlip = v.fl && vis.fl !== false && t >= v.fl[0] - 0.6 && t <= v.fl[1] + 0.6;
+    const parts = vehParts(v, s[0], s[1], s[2], v.id);
+    if (onSlip) {           // vehicle taking the free left: violet body + halo on the road
+      nfl++;
+      parts[0].properties.c = FL;
+      const hx = Math.cos(s[2] * Math.PI / 180), hy = Math.sin(s[2] * Math.PI / 180), L = Math.max(1.5, v.L);
+      parts.unshift({type: "Feature", properties: {c: FL_LIGHT, b: 0.01, h: 0.06, id: v.id, cls: v.c, fl: 1},
+                     geometry: {type: "Polygon", coordinates: box(s[0], s[1], hx, hy, -L / 2 - 0.8, L / 2 + 0.8, (v.c === "two_wheeler" ? 0.62 : 1.9) + 1.4)}});
+    }
+    feats.push(...parts);
+  }
+  map.getSource("veh").setData(fc(feats));
+  $("stV").textContent = nv; $("stFL").textContent = nfl; $("stFLu").textContent = nflUsed;
+  $("stT").textContent = t.toFixed(1); $("simclock").textContent = clockText(t); $("stClock").textContent = clockText(t, true);
+  $("timeline").value = t;
+}
+function clockText(t, long) {
+  const m = SIM.meta; if (!m.t0) return `${t.toFixed(1)} s`;
+  const d = new Date(m.t0 + (t - m.warm) * 1000 + 5.5 * 3600 * 1000);
+  const hh = String(d.getUTCHours()).padStart(2, "0"), mm = String(d.getUTCMinutes()).padStart(2, "0"), ss = String(d.getUTCSeconds()).padStart(2, "0");
+  const phase = t < m.warm ? "warm-up" : t <= m.end ? "recorded window" : "after window";
+  return long ? `${hh}:${mm}:${ss} IST · ${phase}` : `${t.toFixed(1)} s · ${hh}:${mm}:${ss} IST · ${phase}`;
+}
+function loop(ts) {
+  if (playing && SIM) {
+    const dt = lastFrame ? Math.min(0.25, (ts - lastFrame) / 1000) : 0;
+    simT += dt * speed;
+    if (simT >= SIM.meta.simEnd) { simT = SIM.meta.simEnd; playing = false; $("btnPlay").classList.remove("on"); }
+    frame(false);
+    fpsN++; if (ts - fpsT > 1000) { $("stFps").textContent = fpsN + " fps"; fpsN = 0; fpsT = ts; }
+  }
+  lastFrame = ts;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------------------------------------------------------------- Network Objects + Quick View
+const OBJ = [
+  {key: "lanes", label: "Links", icon: "#8c8c8c", layers: ["lanes", "roads"], count: () => new Set(SIM.lanes.map((l) => l.id)).size},
+  {key: "conns", label: "Connectors", icon: "#9a9a9a", layers: ["conns"], count: () => SIM.conns.length},
+  {key: "marks", label: "Lane markings", icon: "#f2f2f2", layers: ["marks-dash", "marks-edge"], count: () => SIM.marks.length},
+  {key: "stops", label: "Signal heads", icon: "#e02020", layers: ["stops"], count: () => SIM.stops.filter((s) => !s.ped).length},
+  // (pedestrians are not simulated: no crossings, pedestrian signals or pedestrian agents are drawn)
+  {key: "fl", label: "Free-left slip lanes", icon: "#8e24aa", layers: ["fl-glow"], count: () => (SIM.slips || []).length},
+  {key: "dcp", label: "Data collection points", icon: "#22c3d6", layers: ["dcp"], count: () => (SIM.objects.dcp || []).length},
+  {key: "queue", label: "Queue counters", icon: "#a855f7", layers: ["queue"], count: () => (SIM.objects.queue || []).length},
+  {key: "input", label: "Vehicle inputs", icon: "#111", layers: ["input"], count: () => (SIM.objects.input || []).length},
+  {key: "route", label: "Vehicle routes (turning)", icon: "#f5d000", layers: ["route"], count: () => (SIM.objects.route || []).length},
+  {key: "tt", label: "Travel time sections", icon: "#1db954", layers: ["tt"], count: () => (SIM.objects.tt || []).length},
+  {key: "labels", label: "Nodes (all Nagpur junctions)", icon: "#1f5fbf", layers: [], count: () => (NET ? NET.junctions.length : 0)},
+  {key: "corr", label: "Corridor routes (OSM)", icon: "#8fb0e8", layers: ["corr-hl"], count: () => (NET ? NET.corridors.length : 0)},
+  {key: "veh", label: "Vehicles in network", icon: "#c0392b", layers: ["veh"], count: () => SIM.vehicles.length},
+];
+Object.assign(vis, {lanes: true, conns: true, marks: true, stops: true, veh: true, labels: true, corr: true, fl: true,
+                    dcp: false, queue: false, input: false, route: false, tt: false});
+function buildObjectsPanel() {
+  $("objects").innerHTML = OBJ.map((o) => `<div class="objrow" data-k="${o.key}"><span class="ic" style="background:${o.icon};border:1px solid #999"></span>
+    <span>${o.label}</span><span class="n">${o.count()}</span><input type="checkbox" ${vis[o.key] ? "checked" : ""} title="Show / hide"></div>`).join("");
+  $("objTotal").textContent = `${SIM.junctions.length} of ${NET.junctions.length} junctions`;
+  for (const row of $("objects").children) {
+    const o = OBJ.find((x) => x.key === row.dataset.k);
+    row.querySelector("input").onchange = (e) => { e.stopPropagation(); setVis(o, e.target.checked); };
+    row.onclick = (e) => { if (e.target.tagName === "INPUT") return; for (const r of $("objects").children) r.classList.remove("sel"); row.classList.add("sel"); showType(o.key); };
+  }
+}
+function setVis(o, on) {
+  vis[o.key] = on;
+  for (const l of o.layers) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+  if (o.key === "labels") Object.values(jmarks).forEach((m) => m.getElement().style.display = on ? "" : "none");
+  if (o.key === "fl") { map.setPaintProperty("conns", "fill-color", ["case", ["==", ["get", "fl"], 1], on ? FL : "#9a9a9a", "#9a9a9a"]); updateFlTags(); }
+  frame(true);
+}
+function qv(title, rows) {
+  $("qvTitle").textContent = "Quick View (" + title + ")";
+  $("qv").innerHTML = rows.map((r) => r.length === 1 ? `<tr class="h"><td colspan="2">${esc(r[0])}</td></tr>` : `<tr><td>${esc(r[0])}</td><td>${r[1]}</td></tr>`).join("");
+}
+function qvNetworkOverview() {
+  qv("Nagpur junctions", [["Original junctions (junction_info.json)"], ...NET.junctions.map((j) => [`${j.code || ""} ${j.name}`, `${fmt(j.lat, 6)}, ${fmt(j.lon, 6)}`]),
+    ["Corridors"], ...NET.corridors.map((c) => [c.id, esc(c.junctions.join(" → "))])]);
+}
+function showType(key) {
+  if (key === "stops") return qv("Signal heads", SIM.junctions.flatMap((j) => [[`${j.name} · SC ${j.sc}`], ...j.stages.map((s) => [`${s.s} ${s.road || ""}`, `SG ${s.sg} · ${stateName(sgState[s.sg])}`])]));
+  if (key === "fl") {
+    const rows = [["Free-left slip lanes in this run"]];
+    for (const s of SIM.slips || []) rows.push([`${s.j} ${s.from}→${s.to}`,
+      `${fmt(s.k.veh_h, 0)} veh/h · ${fmt(s.k.share_pct, 0)}% of the approach · delay ${fmt(s.k.avg_delay_s, 1)} s`]);
+    if (!(SIM.slips || []).length) rows.push(["–", "no free-left slip lane in this network"]);
+    rows.push(["All Nagpur junctions"]);
+    for (const j of NET.junctions) {
+      const f = j.stages.filter((s) => s.fl);
+      rows.push([`${j.code || ""} ${j.name}`, f.length ? f.map((s) => `${s.s}→${s.fl_to}`).join(", ") : "no free left"]);
+    }
+    rows.push(["How it works", "every left-turning vehicle of these approaches leaves the kerb lane before the stop line and turns on the slip without waiting for green, giving way where it joins the exit road; vehicles taking it are drawn violet"]);
+    return qv("Free-left slip lanes", rows);
+  }
+  if (key === "labels") return qvNetworkOverview();
+  if (key === "corr") return qv("Corridor routes", NET.corridors.map((c) => [`${c.id}`, `${esc(c.name)}<br><small>${esc(c.junctions.join(" → "))}</small>`]));
+  if (key === "route") return qv("Vehicle routes", (SIM.objects.route || []).map((r) => [r.arm.replace("|", " "), r.shares ? Object.entries(r.shares).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(" · ") : "–"]));
+  if (key === "input") return qv("Vehicle inputs", (SIM.objects.input || []).map((r) => [r.name, esc(r.kind)]));
+  if (key === "tt") return qv("Travel time sections", (SIM.objects.tt || []).map((r) => [r.name, `${fmt(r.len, 0)} m`]));
+  if (key === "veh") { const c = {}; SIM.vehicles.forEach((v) => c[v.c] = (c[v.c] || 0) + 1); return qv("Vehicles", Object.entries(c).map(([k, v]) => [k.replace("_", "-"), v])); }
+  if (key === "lanes") return qv("Links", [["Links", new Set(SIM.lanes.map((l) => l.id)).size], ["Lanes drawn", SIM.lanes.length], ["Connectors", SIM.conns.length],
+    ["Model extent", SIM.meta.extent ? `${fmt(SIM.meta.extent[0], 0)} × ${fmt(SIM.meta.extent[1], 0)} m` : "–"], ["Rotation in Vissim", fmt(SIM.meta.geo.rot, 0) + "° (drawn north-up here)"]]);
+  qv(OBJ.find((o) => o.key === key).label, [["Count", OBJ.find((o) => o.key === key).count()]]);
+}
+const stateName = (s) => ({g: "green", a: "amber", ra: "red/amber", r: "red"}[s] || "red");
+function showJunction(name) {
+  const j = SIM && SIM.junctions.find((x) => x.name === name);
+  const nj = NET.junctions.find((x) => x.name === name) || {};
+  if (!j) {        // an original junction that is not part of the loaded run: its survey data
+    const rows = [[`${nj.name} (${nj.code || ""}) – not in this run`], ["Position", `${fmt(nj.lat, 6)}, ${fmt(nj.lon, 6)}`],
+      ["Corridors", esc(NET.corridors.filter((c) => c.junctions.includes(name)).map((c) => c.id).join(", ") || "–")]];
+    for (const s of nj.stages || []) {
+      rows.push([`${s.s} · ${s.road || ""} (${s.dir || ""})`]);
+      rows.push(["Lanes / width / stop line", `${fmt(s.lanes)} / ${fmt(s.width, 1)} m / ${fmt(s.flare, 1)} m`]);
+      rows.push(["Median", s.median ? "yes" : "no"]);
+      rows.push(["Free left", s.fl ? `→ ${esc(s.fl_to)} <small>(${esc(s.fl_type || "")}; ${esc(s.fl_src || "")})</small>` : "no"]);
+    }
+    return qv("Junction", rows);
+  }
+  const k = j.k || {};
+  const rows = [[`${j.name} (${j.code || ""})`], ["Signal controller", j.sc], ["Position", `${fmt(j.lat, 6)}, ${fmt(j.lon, 6)}`],
+    ["Control delay", `${fmt(k.avg_control_delay_s, 1)} s/veh ${los(k.los)}`], ["Critical v/c", fmt(k.critical_vc_ratio, 2)],
+    ["Throughput", `${fmt(k.throughput_vph, 0)} veh/h`], ["Cycle", k.cycle_length_s ? `${fmt(k.cycle_length_s.min, 0)}–${fmt(k.cycle_length_s.max, 0)} s` : "–"],
+    ["Max queue", `${fmt(k.max_queue_m, 0)} m`]];
+  for (const s of j.stages) {
+    rows.push([`${s.s} · ${s.road || ""} (${s.dir || ""})`]);
+    rows.push(["Signal now", `SG ${s.sg} ${stateName(sgState[s.sg])}`]);
+    rows.push(["Lanes / approach width", `${fmt(s.lanes)} / ${fmt(s.w_app, 2)} m`]);
+    rows.push(["Saturation flow (width)", `${fmt(s.sat, 0)} PCU/h`]);
+    rows.push(["Demand / capacity", `${fmt(s.k.demand_pcu_h, 0)} / ${fmt(s.k.capacity_pcu_h, 0)} PCU/h · v/c ${fmt(s.k.vc_ratio, 2)}`]);
+    rows.push(["Delay / LOS", `${fmt(s.k.avg_control_delay_s, 1)} s ${los(s.k.los)}`]);
+    rows.push(["Queue avg / max", `${fmt(s.k.avg_queue_m, 0)} / ${fmt(s.k.max_queue_m, 0)} m`]);
+    const sl = (SIM.slips || []).find((x) => x.j === name && x.from === s.s);
+    if (sl) rows.push(["Free left", `<b style="color:${FL}">→ ${esc(sl.to)}</b> · ${fmt(sl.k.veh_h, 0)} veh/h (${fmt(sl.k.share_pct, 0)}% of the approach)`]);
+  }
+  qv("Junction", rows);
+}
+function showSlip(s) {
+  const k = s.k || {};
+  qv("Free-left slip lane", [[`${s.j} (${s.code || ""}) · ${s.from} → ${s.to}`],
+    ["From", `${esc(s.from)} · ${esc(s.from_road || "")}`], ["To", `${esc(s.to)} · ${esc(s.to_road || "")}`],
+    ["Type", esc(s.type || "slip lane")], ["Source", esc(s.source || "")],
+    ["Signal", "bypassed: no waiting for green; gives way where it joins the exit road to the traffic the signal releases onto the same lane"],
+    ["Vehicles on the slip", `${fmt(k.vehicles)} in the window · ${fmt(k.veh_h, 0)} veh/h`],
+    ["Share of the approach", `${fmt(k.share_pct, 1)} % of the vehicles that left this approach`],
+    ["Left-turn share used", `${fmt(k.turning_share_used_pct, 1)} % <small>(no turning counts in the ATCS feed: fitted to the next junction's count, within 5–40 %)</small>`],
+    ["Travel time / delay", `${fmt(k.avg_travel_time_s, 1)} s / ${fmt(k.avg_delay_s, 1)} s per vehicle (from 80 m before the stop line)`],
+    ["On it now", `${SIM.vehicles.filter((v) => v.fl && v.fl[2] === s.id && simT >= v.fl[0] - 0.6 && simT <= v.fl[1] + 0.6).length} vehicles (drawn violet)`]]);
+}
+function onMapClick(e) {
+  if (!SIM) return;
+  const layers = ["veh", "stops", "fl-glow", "lanes", "conns", "dcp", "queue", "input", "route", "tt"].filter((l) => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
+  const f = map.queryRenderedFeatures(e.point, {layers})[0];
+  if (!f) return;
+  const p = f.properties, L = f.layer.id;
+  if (L === "veh") {
+    const v = SIM.vehicles.find((x) => x.id === p.id), s = v && sampleAt(v, simT);
+    const sl = v && v.fl ? (SIM.slips || []).find((x) => x.id === v.fl[2]) : null;
+    return qv("Vehicle", [["No", esc(p.id)], ["Type", esc(p.cls.replace("_", "-"))], ["Vissim vehicle type", v ? v.vt : "–"],
+      ["Length", v ? fmt(v.L, 1) + " m" : "–"], ["Speed", s ? fmt(s[3], 1) + " km/h" : "–"], ["In network since", v ? v.t + " s" : "–"],
+      ["Free left", sl ? `<b style="color:${FL}">yes</b> · ${esc(sl.j)} ${esc(sl.from)}→${esc(sl.to)} at ${fmt(v.fl[0], 0)}–${fmt(v.fl[1], 0)} s` : "no"]]);
+  }
+  if (L === "stops") return showStage(p.j, p.s);
+  if (L === "fl-glow") return showSlip(SIM.slips[p.i]);
+  if (L === "conns" && p.fl) { const sl = (SIM.slips || []).find((x) => x.id === p.id); if (sl) return showSlip(sl); }
+  if (L === "lanes" || L === "conns") return qv(L === "lanes" ? "Link" : "Connector", [["No", esc(p.id)], ["Name", esc(p.n)], ...(p.ln ? [["Lane", p.ln]] : []), ...(p.k ? [["Kind", esc(p.k)]] : [])]);
+  qv(L, Object.entries(p).map(([k, v]) => [k, esc(v)]));
+}
+function showStage(jn, sn) {
+  const j = SIM.junctions.find((x) => x.name === jn), s = j && j.stages.find((x) => x.s === sn); if (!s) return;
+  const R = (SIM.results && SIM.results.junctions || []).find((x) => x.junction_name === jn);
+  const r = R && R.stages.find((x) => x.stage_id === sn) || {};
+  const rows = [[`${jn} · ${sn} · ${s.road || ""}`], ["Approach", esc(s.dir)], ["Signal", `SG ${s.sg} ${stateName(sgState[s.sg])}`], ["Lanes", fmt(s.lanes)],
+    ["Road width / approach width", `${fmt(s.width, 1)} / ${fmt(s.w_app, 2)} m`], ["Median", s.median ? "yes" : "no"],
+    ["Free left", s.fl ? `→ ${esc(s.fl_to)}` : "no"], ["Saturation flow", `${fmt(r.saturation_flow_pcu_h, 0)} PCU/h (Indo-HCM, width)`],
+    ["Green / cycle", `${fmt(r.green_s, 1)} / ${fmt(r.cycle_s, 1)} s`], ["Capacity", `${fmt(r.capacity_pcu_h, 0)} PCU/h`],
+    ["Demand", `${fmt(r.demand_veh_h, 0)} veh/h · ${fmt(r.demand_pcu_h, 0)} PCU/h (recorded ${fmt(r.recorded_veh_h, 0)} veh/h)`],
+    ["v/c", fmt(r.vc_ratio, 2)], ["Control delay", `${fmt(r.avg_control_delay_s, 1)} s ${los(r.los)}`],
+    ["Queue avg / max", `${fmt(r.avg_queue_m, 0)} / ${fmt(r.max_queue_m, 0)} m`], ["Stops / vehicle", fmt(r.stops_per_vehicle, 2)],
+    ["Green utilisation", `${fmt(r.green_utilization_pct, 0)} %`], ["Cycle failures", `${fmt(r.cycle_failures)} / ${fmt(r.cycles)}`],
+    ["Arrivals on green", `${fmt(r.arrivals_on_green_pct, 0)} %`]];
+  if (r.free_left) { const f = r.free_left; rows.push(["Free-left slip lane"], ["Turn", `<b style="color:${FL}">${esc(sn)} → ${esc(f.to_stage)}</b> · ${esc(f.to_road || "")}`],
+    ["Vehicles on the slip", `${fmt(f.vehicles_per_hour, 0)} veh/h · ${fmt(f.share_of_approach_pct, 1)} % of the approach`],
+    ["Travel time / delay", `${fmt(f.avg_travel_time_s, 1)} / ${fmt(f.avg_delay_s, 1)} s`]); }
+  qv("Stage", rows);
+}
+
+// ---------------------------------------------------------------- result lists (bottom dock)
+const TABS = [["junctions", "Junction Results"], ["stages", "Stage Results"], ["corridors", "Corridor Results"], ["freeleft", "Free-Left Turns"], ["inputs", "Inputs & Model"], ["log", "Messages"]];
+function renderTabsBar() {
+  $("tabs").innerHTML = TABS.map(([k, l]) => `<div data-k="${k}" class="${k === currentTab ? "on" : ""}">${l}</div>`).join("");
+  for (const d of $("tabs").children) d.onclick = () => { currentTab = d.dataset.k; renderTab(); };
+}
+const LOG = [];
+function logMsg(m) { LOG.push(`[${new Date().toLocaleTimeString()}] ${m}`); if (currentTab === "log") renderTab(); }
+function renderTab() {
+  renderTabsBar();
+  const R = SIM && SIM.results, B = $("listbody");
+  if (currentTab === "log") { B.innerHTML = `<pre id="log">${esc(LOG.join("\n")) || "No messages."}</pre>`; B.scrollTop = B.scrollHeight; return; }
+  if (!R) { B.innerHTML = "<p style='padding:8px'>No simulation loaded yet: choose a network in the toolbar (it is highlighted on the map) and press <b>Run in Vissim</b>.</p>"; return; }
+  if (currentTab === "junctions") {
+    B.innerHTML = `<table class="list"><tr><th class="l">ID</th><th class="l">Junction</th><th>Demand veh/h</th><th>Throughput veh/h</th><th>PCU/h</th><th>Delay s/veh</th><th class="l">LOS</th>
+      <th>Critical v/c</th><th>Cycle s</th><th>Max queue m</th><th>Stops/veh</th><th>Cycle failures</th><th>Unable to enter</th><th>Free left veh/h</th><th class="l">Window (IST)</th></tr>` +
+      R.junctions.map((j) => { const m = j.metrics, cl = m.cycle_length_s || {};
+        return `<tr data-j="${esc(j.junction_name)}"><td class="l">${esc(j.junction_id)}</td><td class="l"><b>${esc(j.junction_name)}</b></td><td>${fmt(m.demand_veh_h)}</td><td>${fmt(m.throughput_veh_h)}</td>
+        <td>${fmt(m.throughput_pcu_h)}</td><td>${fmt(m.avg_control_delay_s, 1)}</td><td class="l">${los(m.los)}</td><td>${fmt(m.critical_vc_ratio, 2)}</td>
+        <td>${fmt(cl.avg, 1)}</td><td>${fmt(m.max_queue_m)}</td><td>${fmt(m.stops_per_vehicle, 2)}</td><td>${fmt(m.cycle_failures)}</td><td>${fmt(m.vehicles_unable_to_enter)}</td>
+        <td style="color:${FL}">${m.free_left_veh_h != null ? fmt(m.free_left_veh_h) : "–"}</td><td class="l muted">${esc((j.evaluation_window.start || "").slice(11, 19))}–${esc((j.evaluation_window.end || "").slice(11, 19))}</td></tr>`; }).join("") + "</table>";
+  } else if (currentTab === "stages") {
+    B.innerHTML = `<table class="list"><tr><th class="l">Junction</th><th class="l">Stage</th><th class="l">Approach / road</th><th>Lanes</th><th>Width m</th><th class="l">Free left</th>
+      <th>Recorded veh/h</th><th>Demand veh/h</th><th>Demand PCU/h</th><th>Sat. flow PCU/h</th><th>Green s</th><th>Cycle s</th><th>Capacity PCU/h</th><th>v/c</th>
+      <th>Delay s</th><th class="l">LOS</th><th>Queue avg m</th><th>Queue max m</th><th>Stops/veh</th><th>Green use %</th><th>Failures</th><th>AOG %</th></tr>` +
+      R.junctions.map((j) => `<tr class="grp" data-j="${esc(j.junction_name)}"><td class="l" colspan="22">${esc(j.junction_id)} ${esc(j.junction_name)}</td></tr>` + j.stages.map((s) =>
+        `<tr data-j="${esc(j.junction_name)}" data-s="${s.stage_id}"><td class="l">${esc(j.junction_name)}</td><td class="l"><b>${s.stage_id}</b></td><td class="l">${esc(s.approach)} · ${esc(s.road_name)}</td>
+        <td>${fmt(s.lanes)}</td><td>${fmt(s.approach_width_m, 2)}</td><td class="l" style="color:${FL}">${s.free_left ? "→ " + esc(s.free_left.to_stage) + " · " + fmt(s.free_left.share_of_approach_pct, 0) + "%" : "–"}</td><td>${fmt(s.recorded_veh_h)}</td><td>${fmt(s.demand_veh_h)}</td>
+        <td>${fmt(s.demand_pcu_h)}</td><td>${fmt(s.saturation_flow_pcu_h)}</td><td>${fmt(s.green_s, 1)}</td><td>${fmt(s.cycle_s, 1)}</td><td>${fmt(s.capacity_pcu_h)}</td><td>${fmt(s.vc_ratio, 2)}</td>
+        <td>${fmt(s.avg_control_delay_s, 1)}</td><td class="l">${los(s.los)}</td><td>${fmt(s.avg_queue_m)}</td><td>${fmt(s.max_queue_m)}</td><td>${fmt(s.stops_per_vehicle, 2)}</td>
+        <td>${fmt(s.green_utilization_pct)}</td><td>${fmt(s.cycle_failures)}/${fmt(s.cycles)}</td><td>${fmt(s.arrivals_on_green_pct)}</td></tr>`).join("")).join("") + "</table>";
+  } else if (currentTab === "corridors") {
+    if (!R.corridors.length) { B.innerHTML = "<p style='padding:8px'>No corridor in this network (select a corridor or 'All junctions' and run).</p>"; return; }
+    let h = `<table class="list"><tr><th class="l">Corridor / direction / leg</th><th class="l">From → to</th><th>Vehicles</th><th>Length m</th><th>Travel time s</th><th>Free-flow s</th>
+      <th>Delay s</th><th>Speed km/h</th><th>TTI</th><th>Stops/veh</th><th class="l">LOS</th><th>AOG %</th><th>Green band s</th><th>Max queue / road</th></tr>`;
+    for (const c of R.corridors) {
+      const cu = c.cumulative;
+      h += `<tr class="grp" data-c="${esc(c.corridor_id)}"><td class="l" colspan="2">${esc(c.corridor_id)} · ${esc(c.corridor_name)} — cumulative (both directions)</td><td>${fmt(cu.vehicles)}</td><td></td><td>${fmt(cu.avg_travel_time_s, 1)}</td><td></td>
+        <td>${fmt(cu.avg_delay_s, 1)}</td><td>${fmt(cu.avg_speed_kmh, 1)}</td><td>${fmt(cu.travel_time_index, 2)}</td><td>${fmt(cu.stops_per_vehicle, 2)}</td><td class="l">${los(cu.los)}</td><td>${fmt(cu.arrivals_on_green_pct)}</td><td></td><td></td></tr>`;
+      for (const d of c.directions) {
+        const m = d.metrics;
+        h += `<tr data-c="${esc(c.corridor_id)}"><td class="l">&nbsp;&nbsp;<b>${esc(d.direction)}</b></td><td class="l">${esc(d.from_junction)} → ${esc(d.to_junction)}</td><td>${fmt(m.vehicles)}</td><td>${fmt(m.length_m)}</td>
+          <td>${fmt(m.avg_travel_time_s, 1)}</td><td>${fmt(m.free_flow_travel_time_s, 1)}</td><td>${fmt(m.avg_delay_s, 1)}</td><td>${fmt(m.avg_speed_kmh, 1)}</td><td>${fmt(m.travel_time_index, 2)}</td>
+          <td>${fmt(m.stops_per_vehicle, 2)}</td><td class="l">${los(m.los)}</td><td></td><td></td><td></td></tr>`;
+        for (const l of d.legs) h += `<tr data-c="${esc(c.corridor_id)}"><td class="l muted">&nbsp;&nbsp;&nbsp;&nbsp;${esc(l.leg_id)}</td><td class="l">${esc(l.from_junction)} → ${esc(l.to_junction)}</td><td>${fmt(l.vehicles)}</td>
+          <td>${fmt(l.road_length_m)}</td><td>${fmt(l.avg_travel_time_s, 1)}</td><td>${fmt(l.free_flow_travel_time_s, 1)}</td><td>${fmt(l.avg_delay_s, 1)}</td><td>${fmt(l.avg_speed_kmh, 1)}</td>
+          <td>${fmt(l.travel_time_index, 2)}</td><td>${fmt(l.stops_per_vehicle, 2)}</td><td class="l">${los(l.los)}</td><td>${fmt(l.arrivals_on_green_pct)}</td><td>${fmt(l.green_band_s, 1)}</td><td>${fmt(l.max_queue_to_road_length, 2)}</td></tr>`;
+      }
+    }
+    B.innerHTML = h + "</table>";
+  } else if (currentTab === "freeleft") {
+    const sl = SIM.slips || [];
+    const others = NET.junctions.filter((j) => !SIM.junctions.some((x) => x.name === j.name) && j.stages.some((s) => s.fl));
+    let h = `<table class="list"><tr><th class="l">Junction</th><th class="l">Free left</th><th class="l">From (approach)</th><th class="l">To (exit)</th>
+      <th>Vehicles</th><th>veh/h</th><th>Share of approach %</th><th>Left-turn share used %</th><th>Travel time s</th><th>Delay s</th><th class="l">Type · source</th></tr>`;
+    for (const s of sl) { const k = s.k || {};
+      h += `<tr data-slip="${s.id}"><td class="l"><b>${esc(s.j)}</b></td><td class="l" style="color:${FL};font-weight:700">${esc(s.from)} → ${esc(s.to)}</td>
+        <td class="l">${esc(s.from_road || "")}</td><td class="l">${esc(s.to_road || "")}</td><td>${fmt(k.vehicles)}</td><td>${fmt(k.veh_h)}</td><td>${fmt(k.share_pct, 1)}</td>
+        <td>${fmt(k.turning_share_used_pct, 1)}</td><td>${fmt(k.avg_travel_time_s, 1)}</td><td>${fmt(k.avg_delay_s, 1)}</td><td class="l muted" style="white-space:normal">${esc(s.type || "")} · ${esc(s.source || "")}</td></tr>`; }
+    if (!sl.length) h += `<tr><td class="l" colspan="11">No free-left slip lane in this network.</td></tr>`;
+    for (const j of others) for (const s of j.stages.filter((x) => x.fl))
+      h += `<tr class="muted"><td class="l">${esc(j.name)}</td><td class="l">${esc(s.s)} → ${esc(s.fl_to)}</td><td class="l" colspan="9">not in this run</td></tr>`;
+    h += `</table><p class="muted" style="padding:6px 8px;margin:0;white-space:normal">Every left-turning vehicle of these approaches leaves the kerb lane
+      before the stop line and turns on the slip without waiting for green, giving way where it joins the exit road to the traffic the signal
+      releases onto that lane (drawn violet on the map, with the vehicles taking it).
+      The ATCS feed does not record turning movements, so how many vehicles turn left is not measured: the left-turn share starts at 18 % and is
+      fitted so the next junction receives its recorded count, kept within 5–40 %. The vehicles, share, travel time and delay are measured on the slip in Vissim.
+      Junctions without a slip lane (Mohd Rafi, GPO, Ahinsa) turn left with their stage's green.</p>`;
+    B.innerHTML = h;
+    for (const tr of B.querySelectorAll("tr[data-slip]")) tr.onclick = () => { const s = sl.find((x) => x.id === +tr.dataset.slip); showSlip(s);
+      if (map) map.flyTo({center: geo.ll(s.p[0], s.p[1]), zoom: 18.6, pitch: map.getPitch() > 5 ? 60 : 0, bearing: map.getBearing(), speed: 1.4}); };
+  } else if (currentTab === "inputs") {
+    const s = R.simulation || {};
+    B.innerHTML = `<table class="list"><tr><th class="l">Item</th><th class="l">Value</th></tr>` + [["Run", s.run_id], ["Scenario", s.scenario_name], ["Network", s.corridor_id || s.network],
+      ["Simulator", s.simulator], ["Signal control", s.signal_control], ["Demand", s.demand], ["Recorded date", s.recorded_date], ["Simulated period", s.simulated_period_s + " s (warm-up " + s.warmup_s + " s)"],
+      ["Capacity method", s.capacity_method], ["PCU factors", JSON.stringify(s.pcu_factors)], ["Base map", "OpenStreetMap (OpenFreeMap vector tiles, 3D buildings) · CARTO · Esri World Imagery"]]
+      .map(([k, v]) => `<tr><td class="l">${esc(k)}</td><td class="l">${esc(v)}</td></tr>`).join("") +
+      (SIM.meta.notes || []).filter((n) => !/^Pedestrians:/.test(n)).map((n) => `<tr><td class="l muted">note</td><td class="l" style="white-space:normal">${esc(n)}</td></tr>`).join("") + "</table>";
+  }
+  for (const tr of B.querySelectorAll("tr[data-j]")) tr.onclick = () => { if (tr.dataset.s) showStage(tr.dataset.j, tr.dataset.s); else showJunction(tr.dataset.j); flyJunction(tr.dataset.j); };
+  for (const tr of B.querySelectorAll("tr[data-c]")) tr.onclick = () => { highlightNetwork(tr.dataset.c, true); };
+}
+
+// ---------------------------------------------------------------- run a new simulation (server mode)
+function banner(t) { $("runbanner").style.display = t ? "block" : "none"; $("runbanner").textContent = t; }
+async function runSimulation() {
+  if (!SERVER) { alert("Start the simulation server (python atcs_sim_server.py) and open http://127.0.0.1:8770 to run new simulations."); return; }
+  const net = $("netSel").value, demand = $("demandSel").value;
+  $("btnRun").disabled = true; currentTab = "log"; renderTab();
+  highlightNetwork(net, true);
+  logMsg(`Starting simulation: network ${net}, demand ${demand}`);
+  try {
+    const job = await api("/api/run", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({network: net, demand_mode: demand})});
+    banner("Simulating in PTV Vissim… (about 1 minute)");
+    let seen = 0;
+    jobTimer = setInterval(async () => {
+      try {
+        const st = await api("/api/jobs/" + job.id);
+        for (const l of st.log.slice(seen)) logMsg(l);
+        seen = st.log.length;
+        if (st.status !== "running") {
+          clearInterval(jobTimer); $("btnRun").disabled = false; banner("");
+          if (st.status === "done" && st.run) { logMsg("Finished: " + st.run); await refreshRuns(false); $("runSel").value = st.run; await loadRun(st.run); currentTab = "junctions"; renderTab(); }
+          else logMsg("Simulation failed – see the messages above.");
+        }
+      } catch (e) { logMsg("status error: " + e.message); }
+    }, 1500);
+  } catch (e) { $("btnRun").disabled = false; banner(""); logMsg("Could not start: " + e.message); }
+}
+async function openVissim() {
+  if (!SIM) return;
+  if (!SERVER) { alert(`Open ${SIM.files.inpx} from the run folder in PTV Vissim (or run: python vissim_scenario_runner.py open <run folder>).`); return; }
+  try { const r = await api("/api/open_vissim", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({run: RUN})}); logMsg(r.message); }
+  catch (e) { logMsg("Could not open Vissim: " + e.message); }
+}
+
+// ---------------------------------------------------------------- UI wiring
+function act(a) {
+  if (a === "play") { if (!SIM) return; playing = !playing; if (simT >= SIM.meta.simEnd) simT = SIM.meta.warm; $("btnPlay").classList.toggle("on", playing); }
+  else if (a === "step") { if (!SIM) return; playing = false; $("btnPlay").classList.remove("on"); simT = Math.min(SIM.meta.simEnd, Math.floor(simT) + 1); frame(true); }
+  else if (a === "stop") { playing = false; $("btnPlay").classList.remove("on"); }
+  else if (a === "start") { if (!SIM) return; simT = 0; frame(true); }
+  else if (a === "v2d") setView3d(false); else if (a === "v3d") setView3d(true);
+  else if (a.startsWith("bg-")) setBg(a.slice(3));
+  else if (a === "fit") fit(); else if (a === "fit-all") fitAll();
+  else if (a.startsWith("tab-")) { currentTab = a.slice(4); renderTab(); }
+  else if (a === "report" && SIM) window.open(fileUrl("report.html"), "_blank");
+  else if (a === "json" && SIM) window.open(fileUrl("simulation_results.json"), "_blank");
+  else if (a === "kpis" && SIM) window.open(fileUrl("vissim_kpis.json"), "_blank");
+  else if (a === "run") runSimulation(); else if (a === "vissim") openVissim();
+  else if (a === "reload") { if (SERVER && RUN) loadRun(RUN); else location.reload(); }
+  else if (a === "help") alert("Network Editor: the PTV Vissim run replayed on the real map of Nagpur (OpenStreetMap).\nEvery vehicle and signal state comes from the Vissim outputs (.fzp/.lsa); vehicles taking a free-left slip lane are drawn violet.\nAll original junctions are shown; the selected corridor is highlighted along its real roads.\nResults: capacity from road width (Indo-HCM 2017), all other metrics measured in Vissim.");
+}
+document.querySelectorAll(".dd div[data-act]").forEach((d) => d.onclick = () => act(d.dataset.act));
+$("btnPlay").onclick = () => act("play"); $("btnStep").onclick = () => act("step"); $("btnStop").onclick = () => act("stop"); $("btnStart").onclick = () => act("start");
+$("b2d").onclick = () => act("v2d"); $("b3d").onclick = () => act("v3d");
+$("bgSel").onchange = (e) => setBg(e.target.value);
+$("speedSel").onchange = (e) => speed = +e.target.value;
+$("camSel").onchange = (e) => e.target.value === "*" ? fitAll() : e.target.value ? flyJunction(e.target.value) : fit();
+$("netSel").onchange = (e) => highlightNetwork(e.target.value, true);
+$("btnRun").onclick = runSimulation; $("btnVissim").onclick = openVissim;
+$("btnReport").onclick = () => act("report"); $("btnJson").onclick = () => act("json");
+$("runSel").onchange = (e) => loadRun(e.target.value);
+$("timeline").oninput = (e) => { if (!SIM) return; simT = +e.target.value; frame(true); };
+document.addEventListener("keydown", (e) => { if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.key === "F5") { e.preventDefault(); act("play"); } else if (e.key === "F6") { e.preventDefault(); act("step"); } else if (e.key === "Escape") act("stop"); });
+init();
+</script>
+</body>
+</html>
