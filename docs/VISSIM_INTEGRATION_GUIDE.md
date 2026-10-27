@@ -6,7 +6,7 @@ into ATCS metrics. In operation it runs as a background worker that takes every 
 RabbitMQ (5-minute data, scenarios, forecasts) and answers with the Vissim results (section 8).
 
 It is **file based**, so it works with **PTV Vissim 2026 Student** (no COM interface needed).
-The old formula-based workers, the GIS dashboard and the Docker setup are in `_archive/`.
+The old formula-based workers, the GIS dashboard and their Docker setup are in `_archive/`.
 
 ---
 
@@ -143,13 +143,21 @@ results for each stage, a north-up LOS map, and the oversaturation warnings.
 Runs automatically. Data is cached in `osm_cache/` and the output is
 `junction_info_enriched.json`. `--refresh` re-downloads and `--no-osm` on the runner disables it.
 
-* **Real arm directions.** These lay out the approaches in Vissim. For example, Raja Rani S3
-  is labelled "East" but actually runs north to GPO, and S4 is labelled "North" but runs
+* **Real arm directions.** These lay out the approaches in Vissim. For example, Raja Rani's
+  East High Court Road arm (S2) runs north to GPO, and its Temple Road (East) arm (S1) runs
   south-east.
 * **Free-left slip lanes.** These are short one-way `*_link` roads that turn left and bypass
-  the junction. Raja Rani has 4. In Vissim they become connectors that leave the kerb lane
-  25 m before the stop line, so they are not signal-controlled, and they have their own
-  discharge detector.
+  the junction. Raja Rani has 4, Ladies Club Square 2 (S2, S4), GPO Square 1 (S1). The ATCS map
+  also shows a free left (left arrow green while the stage is red) without a slip lane at Ladies
+  Club S3, GPO S2 and S3 and all four Ahinsa Chowk stages: 14 free lefts in all, none at Mohd
+  Rafi Square. In Vissim each becomes a connector that
+  follows the real slip road around the corner, outside the junction: `free_left_path` in
+  `junction_info.json` ([lat, lon] points: the OSM way for Raja Rani, traced from the satellite
+  image for Ladies Club Square), its ends joined to the kerb lanes. It is not signal-controlled,
+  gives way to the traffic on the exit road where it joins it, and has its own discharge
+  detector; routing decisions and entry counters of the next junction sit after that join.
+  A slip without `free_left_path` turns on a smooth curve from 25 m before the stop line
+  (`free_left_setback_m`) to 15 m into the exit road (`free_left_join_m`).
 * **Road class and speed.** These set desired speeds when the connection has no speed limit.
 * **Data checks.** It flags direction labels that disagree with the map, dual carriageways
   marked `has_median: false`, lane counts that disagree with OSM tags, and curved
@@ -181,6 +189,21 @@ by itself (a 600 s simulation takes about 45 s).
 Each ATCS stage is one signal group that serves one approach (split phasing). The signal
 controller number is the junction code (J1 → SC 1).
 
+Stage ids in `junction_info.json` are the ATCS ids, placed on the approach where the ATCS map
+shows each stage's signal card; `approach_direction` is the side the stage's traffic comes from:
+
+| Junction | S1 | S2 | S3 | S4 |
+| :--- | :--- | :--- | :--- | :--- |
+| Ladies Club Square | West (Law College Link) | South (WHC Road South) | East (Palm Road) | North (WHC Road North) |
+| Mohd Rafi Square | South (WHC Road South) | East (Sadar Bazar Link) | North (WHC Road North Ext.) | West (Seminary Hills Road) |
+| Ahinsa Chowk | South (WHC Road South) | East (Temple Road) | North (WHC Road North) | West (North Bazar Road) |
+| GPO Square | East (Palm Road East) | North (GPO North Road) | West (Palm Road) | South (East High Court Road) |
+| Raja Rani Square | East (Temple Road East) | North (East High Court Road) | West (Temple Road) | South (EHC Road South) |
+
+Corridor through traffic therefore runs on: Ladies → GPO S1 → S3, GPO → Ladies S1 → S3;
+Mohd Rafi → Ahinsa S3 → S4 → S3, Ahinsa → Mohd Rafi S1 → S2 → S1; GPO → Raja Rani S2 → S2,
+Raja Rani → GPO S4 → S4.
+
 ---
 
 ## 4. Scenario file
@@ -202,9 +225,20 @@ controller number is the junction code (J1 → SC 1).
 }
 ```
 
+`coordination.directions`: `"both"` (default) searches the offsets for the most green-band arrivals in both
+directions together, then the more even split between them. `"forward"` sets each green start to the platoon from
+the previous junction along `route`, so the reverse direction gets whatever is left.
+
 Requests in the RabbitMQ `simulation_scenario` format also work
 (see `vissim_scenarios/rabbitmq_style_request.json`). `common_cycle_time_s` and
-`junction_strategies[].offset_s` switch them to plan mode.
+`junction_strategies[].offset_s` switch them to plan mode; their `junctions[]` entries may also carry `offset_s`,
+`cycle_time_s` and `target_speed_kmh` of each junction.
+
+**Free-flow speed** (`target_speed_kmh`, km/h): for the whole scenario, or per junction for the approaches of that
+junction. It is the desired speed of every vehicle class in the run, in place of `vissim_config.json` `vehicle_types`
+and the road speeds of `junction_info.json` (the defaults, 40 km/h). Green-wave offsets use it too. A speed without a
+Vissim speed distribution (35 km/h, say) gets one, from the speed to 12.5 % above, the shape of Vissim's 40 km/h one.
+Travel times, free-flow travel times, delays, speeds, LOS and emissions of the results follow from it.
 
 Junctions with no payload fall back to the local files (`rafi.json`, `lcs.json`, …).
 
@@ -217,7 +251,11 @@ Junctions with no payload fall back to the local files (`rafi.json`, `lcs.json`,
   stage durations. Also junction totals, corridor link travel time, delay and space-mean
   speed, and network delay. All values are measured on the simulated vehicles:
   * **Queues** come from Vissim queue counters (every time step), restricted to the evaluation window.
-  * **Stops per vehicle and standstill time** come from Vissim delay measurements.
+  * **Stops per vehicle and standstill time** are counted on each vehicle's record (one record per second) for the
+    same vehicles and section as the control delay: standstill = speed 0, as Vissim defines it; a stop is counted
+    when a vehicle comes to a standstill, and again only after it has driven faster than 10 km/h, so creeping forward
+    in a queue is not a new stop (Vissim's own count adds one for every creep). Waiting to enter the model at an
+    outer approach counts as standing in the queue.
   * **Control delay** covers vehicles that entered during the window, followed until they
     leave the junction. On roads between junctions, the measurement section starts 60 m after
     the upstream junction (`movement_tt_internal_start_m`), so long queues are included.
@@ -283,7 +321,7 @@ With a full licence, set `"license": {"type": "full"}` in `vissim_config.json` (
   exceeds capacity (e.g. Mohd Rafi S2 about 2,700 veh/h). That is a real oversaturation
   signal, not a model error.
 * **Outer-arm directions.** They come from `approach_direction`. Where that clashes with the
-  real geometry (Raja Rani S3 "East" actually points north towards GPO), the outer arm is
+  real geometry (Raja Rani S2 actually points north towards GPO), the outer arm is
   moved into a free direction. This is listed in the run notes.
 
 ---
@@ -295,29 +333,36 @@ ATCS --simulation_data (5-min, per junction)---+
 ATCS --simulation_scenario (scenario)----------+   vissim_queue_worker.py  (Windows PC with PTV Vissim, background)
 ATCS --simulation-forecast (per junction)------+-> build model > Vissim batch run > results, one run at a time
 ATCS --vissim_simulation_request (direct)------+
-     <-- vissim_simulation_response   5-minute runs and direct requests
-     <-- simulation_scenario_response scenarios
-     <-- forecast-response            forecasts
-         each: results JSON + self-contained 3D visualization (HTML) + report  (message format below)
-tools/vissim_result_receiver.py (Linux or any OS) can save the files and serve them to any browser
+backend --forecast-request (one corridor)------+
+     <-- junction_performance_queue   5-minute runs: one junction-performance message per junction (9-11 KB)
+     <-- corridor_performance_queue   5-minute runs: one corridor-performance message per corridor (8-11 KB)
+     <-- simulation_scenario_response scenarios: one scenario-simulation message per scenario
+     <-- forecast-response            forecasts: one forecast-simulation message per corridor of each forecast slot;
+                                      forecast-requests: one forecast-response message each (or to its reply_queue)
+     <-- vissim_simulation_viewer     the 3D replay page (HTML) of every run (~1.3 MB), deleted by RabbitMQ after 2 h
+     <-- vissim_simulation_response   direct requests (tests)
+tools/vissim_result_receiver.py (Linux or any OS, or its Docker container) saves the results and pages and serves
+them to any browser
 ```
 
 | Feed (`mode`) | Input | What the worker does | Demand in Vissim |
 | :--- | :--- | :--- | :--- |
-| `periodic` | `simulation_data`: one junction's `simulation-data` (5-minute window) per message | Collects one window per junction into a batch; runs the whole network when every junction has sent, when a junction sends its next window, or `collect_wait_s.periodic` (300 s) after the first message. Missing junctions are named in `warnings`. A `simulation-scenario` message on this queue is run as a scenario. | recorded vehicles (`continuous`) |
-| `scenario` | `simulation_scenario`: `scenario_id`, `corridor_id`, `junctions` (payload / `payload_url`), `common_cycle_time_s`, `junction_strategies` (offsets), `from_time` / `to_time` | One run of the corridor with the scenario's signal plan | recorded vehicles (`continuous`) |
-| `forecast` | `simulation-forecast`: `forecast.vehicle_count` per stage and class for a slot + `stage.stage_timing` (latest signal timing) per junction | Collects the junctions of one `forecast.slot_id` (wait `collect_wait_s.forecast`, 120 s); counts are scaled to the timing window (same hourly volume) | Vissim-generated arrivals from the forecast volumes (`flow`) |
+| `periodic` | `simulation_data`: one junction's `simulation-data` (5-minute window) per message | Groups the windows by their 5-minute period (`window_end` rounded to `period_s`, else the time the message arrived); runs the network when every junction has sent its window of that period, when data of the next period arrives, or `collect_wait_s.periodic` (300 s) after the first message. Missing junctions are named in `warnings`; a junction whose data cannot be read is simulated without, with a failed `junction-performance` message. When several batches wait for Vissim (a run takes longer than 5 minutes, or a backlog after the worker was stopped), only the newest is simulated; each older one gets a failed `junction-performance` message per junction with `error.stage` `skipped` (`queue_worker.periodic_latest_only`, default true). A `simulation-scenario` message on this queue is run as a scenario. | recorded vehicles (`continuous`) |
+| `scenario` | `simulation_scenario`: `scenario_id` (+ `run_id`), `corridor_id`, `junctions` (payload / `payload_url`; each may carry `offset_s`, `cycle_time_s`, `target_speed_kmh`), `common_cycle_time_s`, `junction_strategies` (offsets), `target_speed_kmh`, `from_time` / `to_time` | One run of the junctions the scenario sends (a corridor whose other junctions it leaves out is simulated without them, with a warning) with the scenario's signal plan and free-flow speed | recorded vehicles (`continuous`) |
+| `forecast` | `simulation-forecast` per junction: `forecast.slots[]`, the coming 5-minute slots (24 = 2 h ahead), each with `slot_id`, `slot_start` / `slot_end` (epoch ms), `available` and `vehicle_count` per stage and class; `stage.stage_timing`, the junction's latest signal timing | Simulates one slot: number `queue_worker.forecast_slot` in time order, counted from the end when negative (-1, the default, is the last, the farthest ahead: 21:25–21:30 for a message starting 19:30, its result a few minutes after 19:30; 0 is the first, the 5 minutes right after the signal timing sent). The signal timing simulated stays the latest recorded one. Collects the junctions of that `slot_id` (wait `collect_wait_s.forecast`, 120 s); the slot's counts are scaled to the timing window (same hourly volume). `forecast.vehicle_count` beside the list is the total of all slots and is not used. A message without `slots` is one slot: `forecast.vehicle_count` over `forecast.slot_start` / `slot_end`, else `window_start` / `window_end`, else `horizon_sec`. The result gives the slot's `slot_id` and `slot` start / end, its junctions the slot's `simulation_id` | Vissim-generated arrivals from the forecast volumes (`flow`) |
 | `request` | `vissim_simulation_request` (format below) | One run as requested | per request (`continuous` default) |
 
 * Feeds on/off, demand mode per feed, the network to collect (`collect_network`) and the waits: `vissim_config.json`
   -> `queue_worker`. Queue names: `rabbitmq_config.json` -> `queues`, or the environment / `.env` (`.env.example`).
 * 5-minute and forecast messages are acknowledged as soon as they are stored on disk (`vissim_models/_queue/_collect`);
   closed batches wait in `_queue/_pending` and results in `_queue/_outbox` until the broker accepts them, so a
-  restart or a broker outage loses nothing. One full 5-junction run takes about 1 minute.
+  restart or a broker outage loses nothing. One full 5-junction run takes about 1 minute. A message that cannot be used
+  (e.g. a forecast without vehicle counts) is kept with the reason in `_queue/_skipped/<feed>` (the last 100).
 * Scenario and direct requests are acknowledged after their result is published (redelivered after a lost connection
   and answered from the stored response).
-* Run folders and request folders older than `queue_worker.keep_runs_days` (3 days) are deleted hourly: a 5-minute
-  network run leaves ~37 MB (~11 GB a day). `worker.log` is rolled over at `log_max_mb` (20 MB).
+* Run folders and request folders older than `queue_worker.keep_runs_days` (3 days) are deleted: a 5-minute
+  network run leaves ~37 MB (~11 GB a day). The replay pages on the Vissim PC go after `viewer.keep_hours` (2 h).
+  `worker.log` is rolled over at `log_max_mb` (20 MB).
 
 ```bat
 :: Windows PC with Vissim (a logged-in session: Vissim opens its window for each batch run); deployment: README.md
@@ -333,11 +378,30 @@ python vissim_queue_worker.py --feed forecast forecast_lcs.json forecast_gpo.jso
 python vissim_queue_worker.py --feed scenario --request vissim_scenarios\rabbitmq_style_request.json
 ```
 ```bash
-# viewing machine (Linux): Python 3 + pika, copy tools/vissim_result_receiver.py only
+# viewing machine (Linux or any Docker host): the result receiver in Docker; copy the tools/ folder there
+cd tools
+cp .env.example .env              # set RABBITMQ_PASS; choose the queues to read
+docker compose up -d --build      # starts again after a reboot; results kept in the volume vissim_results
+docker compose logs -f            # stop: docker compose down
+# -> http://<host>:8780/  list of results;  /latest  newest visualization;  /api/results  as JSON;  /health
+
+# or without Docker: Python 3 + pika, copy tools/vissim_result_receiver.py only
 pip install pika
 RABBITMQ_HOST=10.11.50.111 RABBITMQ_USER=atcs RABBITMQ_PASS=... python3 vissim_result_receiver.py --serve 8780
-# -> http://<linux-host>:8780/  list of results;  /latest  newest visualization;  /api/results  as JSON
 ```
+
+* Only the receiver runs in Docker: PTV Vissim needs Windows with a logged-in desktop and its licence, so the worker
+  stays on the Vissim PC.
+* `tools/.env`: the broker login; `RABBITMQ_VISSIM_VIEWER_QUEUE` (replay pages, default `vissim_simulation_viewer`,
+  empty = none) and `RABBITMQ_RESULT_QUEUES` (comma-separated, default `vissim_simulation_response`: direct test
+  requests); `RECEIVER_PORT` (8780); `VISSIM_RECEIVER_PUBLIC_URL` (the page address written in the log);
+  `VISSIM_RESULTS_KEEP_DAYS` (30: result folders that received nothing for that long are deleted).
+* RabbitMQ gives every message of a queue to one reader: add a result queue to `RABBITMQ_RESULT_QUEUES` only if the
+  ATCS application does not read it, and empty `RABBITMQ_VISSIM_VIEWER_QUEUE` if the ATCS application takes the
+  replay pages itself.
+* The container runs as a non-root user on a read-only file system; `/health` answers 200 while the broker connection
+  is up (503 otherwise), so `docker ps` shows it as healthy or unhealthy. `docker compose down` stops it cleanly: a
+  message being saved goes back to its queue.
 
 ### Request (one message per simulation)
 
@@ -357,7 +421,9 @@ RABBITMQ_HOST=10.11.50.111 RABBITMQ_USER=atcs RABBITMQ_PASS=... python3 vissim_r
 ```
 
 * `junctions` (required): the ATCS `simulation-data` payload of **every** junction of the network, embedded or by
-  `payload_url`. Junctions are matched by name, else by ATCS junction / controller id (`atcs_junction_ids`).
+  `payload_url`. A `payload_path` (a file on the ATCS server) is downloaded through `queue_worker.payload_path_urls`
+  (path prefix -> URL prefix, e.g. `/data/simulation/` -> the ATCS file store). Junctions are matched by name, else by
+  ATCS junction / controller id (`atcs_junction_ids`).
   The worker never falls back to old local files: a missing junction fails the request.
 * `network` (optional): a corridor (`ahinsa_mohd_rafi`, `ladies_gpo`, `raja_rani_gpo`), `all`, an **ATCS corridor
   id** (`atcs_corridor_ids` in `vissim_config.json`) or a list of junction names. Default: the junctions sent.
@@ -366,28 +432,378 @@ RABBITMQ_HOST=10.11.50.111 RABBITMQ_USER=atcs RABBITMQ_PASS=... python3 vissim_r
   (`signal_plan`, `demand`, `simulation`).
 * `request_id`: else `correlation_id` / `message_id` of the message. Set `reply_to` to get the answer on your own queue.
 
-### Response messages (same `correlation_id` as the request)
+### Response messages: one queue per kind
 
-1. `vissim-simulation-ack`, `status: "executing"`: the inputs were accepted and Vissim is running (about 1 minute).
-2. `vissim-simulation-result`, `status: "completed"`:
+| Queue | Message `type` | When | One message per | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| `junction_performance_queue` | `junction-performance` | every 5-minute run | junction | 9–11 KB |
+| `corridor_performance_queue` | `corridor-performance` | every 5-minute run | corridor | 8–11 KB |
+| `simulation_scenario_response` | `scenario-simulation` | every scenario | scenario | ~25 KB (2 junctions) |
+| `forecast-response` | `forecast-simulation` | every forecast slot | corridor (3 per slot) | ~20–30 KB (2–3 junctions) |
+| `vissim_simulation_viewer` | `vissim-simulation-viewer` | every run above | run (the 3D replay HTML) | 0.5–1.3 MB, kept 2 h |
+| `vissim_simulation_response` | `vissim-simulation-result` | direct request (tests) | request | ~70 KB (5 junctions) |
+
+Each message has `status: "completed"`, or `"failed"` with `"error": {"stage": "input" | "network" | "simulation" |
+"worker", "message": "…"}` instead of the values (a failed 5-minute run sends one failed junction-performance message
+per junction of the batch). No "executing" message is sent (`queue_worker.send_ack: true` adds one).
+
+When a scenario run starts, one acknowledgement per junction goes to the scenario result queue
+(`simulation_scenario_response`) before the result (`queue_worker.scenario_ack`, default true):
 
 ```json
+{"type": "simulation-ack", "scenario_id": "8f3a2c1e-1111-2222-3333-444455556666", "status": "started",
+ "junction_controller_id": "0346232c-576f-4b25-9a6d-849e79184c4e", "message": "simulation started"}
+```
+
+Every result message carries **every metric the run calculates** for what it describes, including its fuel use and
+exhaust emissions (`emissions`), in the same blocks with the same keys everywhere. Real messages of each queue: [samples/](samples/).
+
+```text
+junction-performance                           corridor-performance
+  type, status, junction_id, simulation_id,      type, status, corridor_id, corridor,
+  junction, request_id, window, timestamp        request_id, window, timestamp
+  <junction metrics>, emissions                  junctions[]           junction_id, junction
+  stages[]        <stage metrics>, emissions     both_directions       <corridor metrics>, emissions
+    vehicle_mix   vehicles per class             directions[]          <direction metrics>, emissions
+    free_left     <free-left metrics> | null       junctions_passed[]  junction_id, junction, stage, vc_ratio, avg_delay_s, los
+  network         <network metrics>, emissions     roads[]             <road metrics>, emissions
+  warnings[]                                         progression       <green wave detail> | null
+                                                 network               <network metrics>, emissions
+                                                 warnings[]
+
+scenario-simulation                            forecast-simulation (one per corridor of the slot)
+  type, status, scenario_id, corridor_id,        type, status, slot_id, slot {start, end},
+  window, timestamp                              request_id, timestamp, corridor_id, corridor
+  network         <network metrics>              junctions[]      the corridor's junctions, as in
+  junctions[]     junction_id, simulation_id,                     scenario-simulation (with stages[])
+                  junction, <junction metrics>,  both_directions  as in corridor-performance
+                  stages[]                       directions[]     as in corridor-performance
+                                                 network          <network metrics>
+                                                 warnings[]
+  corridors[]     corridor_id, corridor, junctions[],
+                  both_directions, directions[]
+  warnings[]
+```
+
+* `junction_id` / `simulation_id`: copied from the ATCS message of that junction, and `junction_controller_id` when
+  it has one (ATCS scenarios: their `junction_id` is the junction's, while the 5-minute data's `junction_id` is the
+  controller's); `corridor_id`: the ATCS corridor id (`atcs_corridor_ids` in `vissim_config.json`). `request_id`
+  (scenario: `scenario_id`) also names the run's replay.
+* `window`: the recorded data simulated; forecast results give the forecast `slot` instead. Data without a window of
+  its own (an ATCS scenario sends only stage timings and vehicles) gets the part that was simulated. The Student
+  licence allows 600 s per run, warm-up included, so a 1-hour scenario is simulated as its first 7 to 9 minutes; a
+  warning then names the part and the results are rates per hour of it.
+* `scenario-simulation` also echoes the scenario message's `run_id` and `target_speed_kmh` when it has them.
+* Units are in the key: `_s` seconds, `_m` metres, `_kmh` km/h, `_pct` percent (0–100), `_veh_h` / `_pcu_h` vehicles /
+  PCU per hour, `_veh_hours` vehicle-hours, `_veh_km` vehicle-km, `_l_h` / `_kg_h` / `_g_h` litres / kilograms /
+  grams per hour; keys without a unit are counts or ratios.
+* `null`: not measurable in that window (too few vehicles, the queue fills the road, no free-left slip, …); the
+  `notes` of the stage, direction or road say why. `*_is_lower_bound: true`: the true value is at least this high.
+* `network` is the same in every message of a run: the whole simulated network.
+* `warnings`: data problems of the junction / corridor (e.g. a junction message with fewer vehicle records than it
+  announces), and PTV Vissim errors of the run.
+
+**Junction metrics** (top level of `junction-performance`; each `junctions[]` entry of the other results)
+
+| Key | Meaning |
+| :--- | :--- |
+| `demand_veh_h`, `demand_pcu_h` | Traffic arriving at the junction, all approaches |
+| `throughput_veh_h`, `throughput_pcu_h` | Traffic that crossed the stop lines |
+| `avg_delay_s` | Average control delay per vehicle (vehicle-weighted over the approaches) |
+| `los` | Level of service from `avg_delay_s` (HCM): A ≤10, B ≤20, C ≤35, D ≤55, E ≤80, F >80 s |
+| `stopped_delay_s` | Time standing still per vehicle (vehicle-weighted over the approaches) |
+| `stops_per_vehicle` | Stops per vehicle (vehicle-weighted over the approaches) |
+| `vc_ratio` | Critical v/c of the junction = `flow_ratio_sum` × cycle / total effective green; above 1: the signal cannot serve the demand |
+| `flow_ratio_sum` | Sum over the stages of signalised demand / saturation flow |
+| `avg_queue_length`, `avg_queue_length_m` | Average queue length: the mean of the approaches' average queues (both keys, the names of the ATCS junction-performance format) |
+| `max_queue_length_m` | Longest queue of any approach |
+| `cycle_s`, `cycle_min_s`, `cycle_max_s`, `cycles` | Signal cycle length (average, shortest, longest) and the cycles evaluated |
+| `cycle_failures` | Cycles in which a queue did not clear, all approaches together |
+| `vehicles_unable_to_enter` | Vehicles that could not enter the model (queue past the modelled road) |
+| `free_left_veh_h` | Vehicles per hour that used the free-left slips (`null`: none at this junction) |
+| `emissions` | Fuel and exhaust emissions of all its approaches (Emissions, below) |
+| `stages[]` | One entry per stage (approach), below |
+
+**Stage metrics** (`stages[]`)
+
+| Key | Meaning |
+| :--- | :--- |
+| `stage`, `approach`, `road`, `lanes`, `approach_width_m` | The approach: stage id, direction it comes from, road, lanes, width |
+| `demand_veh_h`, `demand_pcu_h` | Traffic that arrived at the stop line in the simulation |
+| `recorded_veh_h` | Arrivals recorded by ATCS |
+| `arrival_match_pct` | `demand_veh_h` / `recorded_veh_h` × 100 (100 = the simulation reproduced the recorded volume) |
+| `arrivals_veh_h`, `vehicles_arrived` | Vehicles that entered the approach in the window (rate, count) |
+| `throughput_veh_h`, `throughput_pcu_h`, `vehicles_discharged` | Vehicles that crossed the stop line (rate, PCU rate, count) |
+| `vehicle_mix` | Vehicles per class: `two_wheeler`, `car`, `auto`, `bus`, `truck` |
+| `green_s`, `effective_green_s`, `amber_s` | Average green per cycle; effective green (green + the 2 s of amber still used − 2 s start-up lost time); amber |
+| `cycle_s`, `green_ratio` | Cycle length; green / cycle |
+| `avg_stage_duration_s`, `recorded_stage_duration_s`, `stage_count` | Stage length in the simulation and in the ATCS data; times the stage ran |
+| `saturation_flow_pcu_h` | Saturation flow from the approach width (Indo-HCM 2017) |
+| `simulated_saturation_flow_pcu_h` | Queue discharge rate measured in Vissim (`null`: no standing queue to measure) |
+| `capacity_pcu_h` | `saturation_flow_pcu_h` × effective green / cycle |
+| `vc_ratio` | Signalised demand (free-left excluded) / capacity; above 1: more traffic than the green can serve |
+| `green_utilization_pct` | Share of the green's capacity that traffic used (at most 100) |
+| `green_capacity_used_pct` | The same without the 100 cap (above 100: Vissim discharged faster than the width-based rate) |
+| `avg_delay_s`, `los` | Average control delay per vehicle and its level of service (F also when `vc_ratio` > 1) |
+| `stopped_delay_s`, `stops_per_vehicle`, `delay_vehicles_measured` | Time standing still and stops per vehicle, for the vehicles of the delay; vehicles the delay is measured on. A stop is counted on each vehicle's record when it comes to a standstill, and again only after it has driven faster than 10 km/h (creeping forward in a queue is not a new stop) |
+| `avg_queue_length`, `avg_queue_length_m`, `max_queue_length_m`, `avg_queued_vehicles` | Queue length (average, the same value under both names; longest) and vehicles queued on average |
+| `queued_beyond_model_edge_max`, `queued_beyond_model_edge_avg` | Vehicles waiting outside the modelled road (longest, average) |
+| `cycles`, `cycle_failures`, `cycle_failure_pct` | Cycles evaluated; cycles in which a vehicle queued at the start of green still waited at the next red |
+| `vehicles_unable_to_enter` | Vehicles of this approach that could not enter the model |
+| `arrivals_on_green_pct` | Vehicles reaching the stop line on green, % |
+| `platoon_ratio` | `arrivals_on_green_pct` / 100 / `green_ratio`: above 1 = traffic arrives in platoons on green |
+| `arrival_type` | HCM arrival type 1–6 from the platoon ratio (≤0.50: 1, ≤0.85: 2, ≤1.15: 3, ≤1.50: 4, ≤2.00: 5, else 6) |
+| `free_left` | The free-left slip of this approach (`null`: none): `to_stage`, `to_road`, `type`, `vehicles`, `flow_veh_h`, `share_of_approach_pct` (vehicles), `share_of_approach_pcu_pct` (PCU, left out of `vc_ratio`), `turning_share_used_pct` (left-turn share given to Vissim), `avg_travel_time_s`, `avg_delay_s` and `trips_measured` over the slip |
+| `delay_is_lower_bound`, `stops_is_lower_bound`, `cycle_failures_is_lower_bound` | The value is a minimum (vehicles still waiting at the end, or beyond the model edge) |
+| `queue_includes_beyond_edge` | `max_queue_length_m` / `avg_queue_length_m` include the vehicles waiting beyond the model edge |
+| `emissions` | Fuel and exhaust emissions of the traffic of this approach: on its road, through the junction and on the junction's exits to the model edge (Emissions, below) |
+| `notes` | Why a value is `null` or a lower bound |
+
+**Corridor metrics**: `both_directions` = the two directions together, vehicle-weighted. Every travel, delay, stop,
+arrival-on-green and green wave value of a corridor (its directions, `junctions_passed[]` and `roads[]` too) is for the
+**corridor's own vehicles**: those that drove the whole corridor in that direction, followed through each junction on
+their own Vissim records. Vehicles that turned in or out on the way are left out (the `approach_*` keys of
+`junctions_passed[]` give the approach with all its traffic). Queues and emissions are of all traffic on the roads.
+
+| Key | Meaning |
+| :--- | :--- |
+| `vehicles` | Vehicles that drove the whole corridor (end to end) in the window |
+| `travel_time_s`, `travel_time_index` | Average end-to-end travel time; travel time / free-flow travel time (1 = no delay) |
+| `avg_speed_kmh` | Space-mean speed **after the first signal**: total distance / total time from crossing the first junction's stop line to the end of the corridor (the wait at the first signal is left out, as for the green wave) |
+| `end_to_end_speed_kmh` | Length / `travel_time_s`: the speed over the whole trip, the wait at the first signal included |
+| `avg_delay_s` | Signal delay per vehicle after the first signal (its stop line to the end of the corridor, over the free-flow time): the same vehicles and stretch as `green_wave_efficiency_pct` and `avg_speed_kmh`, so it falls when the green wave improves |
+| `entry_signal_delay_s` | Wait at the first signal (random arrivals: offsets cannot remove it, only its green split / cycle) |
+| `end_to_end_delay_s` | Delay per vehicle over the whole trip (≈ `entry_signal_delay_s` + `avg_delay_s`) |
+| `stopped_delay_s`, `stops_per_vehicle` | Per vehicle, end to end (the wait at the first signal included) |
+| `total_delay_veh_hours` | `end_to_end_delay_s` × `vehicles` / 3600 |
+| `los` | Both directions together: urban street LOS from `speed_pct_of_free_flow` = free-flow time / actual time after the first signal, vehicle-weighted over both directions (the same basis as `avg_speed_kmh`, `avg_delay_s` and `green_wave_efficiency_pct`); F when a junction after the first has v/c > 1 |
+| `worst_direction_los` | The worse of the two directions' `los` |
+| `end_to_end_los` | The worse direction's LOS over the whole trip, the wait at the first signal included (the earlier `los`) |
+| `arrivals_on_green_pct` | Corridor vehicles reaching the junctions after the first one on green (at their unimpeded arrival time), % |
+| `green_wave_efficiency_pct` | Corridor vehicles that drove from the first junction to the end of the corridor **without stopping**, %: 100 = all of them stopped at most at the first junction (the wait there, on arrival, is not part of the green wave) |
+| `green_band_s` | Signal timing alone: seconds per cycle in which a platoon leaving a junction on green, at the progression speed, also meets green at the next one |
+| `signal_band_efficiency_pct` | Signal timing alone: `green_band_s` / green of the upstream stage feeding the road × 100 (100 = the offsets would let a platoon through on an empty road; it does not count vehicles) |
+| `emissions` | Fuel and exhaust emissions of all traffic on the corridor's roads (Emissions, below) |
+
+**Direction metrics** (`directions[]`): the corridor metrics for one direction, plus
+
+| Key | Meaning |
+| :--- | :--- |
+| `direction`, `from_junction_id`, `from_junction`, `to_junction_id`, `to_junction` | Direction and its end junctions |
+| `entry_stage`, `exit_stage` | Approach where the trip enters the first junction; exit at the last one |
+| `length_m` | Trip length |
+| `free_flow_travel_time_s` | Travel time without other traffic and signals |
+| `travel_time_p95_s` | 95th percentile travel time (20 vehicles or more) |
+| `buffer_index` | (`travel_time_p95_s` − `travel_time_s`) / `travel_time_s`: extra time to plan for reliability |
+| `planning_time_index` | `travel_time_p95_s` / `free_flow_travel_time_s` |
+| `speed_pct_of_free_flow` | Free-flow time / actual time from the first signal's stop line to the end × 100 (the basis of `los`) |
+| `los` | Urban street facility level of service (HCM 6: segment running time plus the control delay at each segment's downstream junction, so the wait at the first junction is outside the corridor) from `speed_pct_of_free_flow` = free-flow time / actual time from the first signal's stop line to the end: A >80, B >67, C >50, D >40, E >30, else F; F also when a junction after the first has v/c > 1 |
+| `end_to_end_los` | The same scale over the whole trip, the wait at the first signal included (the earlier `los`) |
+| `junctions_passed[]` | Each junction on the way: the `stage` used, its `vc_ratio`, and for the corridor vehicles `corridor_vehicles`, `avg_delay_s` (their delay at this junction; the junctions add up to the direction's `end_to_end_delay_s`, those after the first to its `avg_delay_s`), `los`, `stopped_delay_s`, `stops_per_vehicle`, `passed_without_stop_pct`, `arrivals_on_green_pct`; `approach_avg_delay_s`, `approach_los`: the approach with all its traffic |
+| `roads[]` | Each road between two junctions, below |
+| `emissions` | Fuel and exhaust emissions of all traffic on the roads of this direction |
+| `notes` | Why a value is `null` |
+
+**Road metrics** (`roads[]`: the corridor vehicles from one junction to the next): `from_junction_id`, `from_junction`,
+`to_junction_id`, `to_junction`, `length_m` (road length), `vehicles`, the travel keys of a direction (`travel_time_s`
+… `stops_per_vehicle`, `notes`) and `los` (F also when the approach at `to_junction` has v/c > 1), plus
+
+| Key | Meaning |
+| :--- | :--- |
+| `road`, `from_stage`, `to_stage` | Road name; stage at `from_junction` that feeds the road; approach at `to_junction` |
+| `arrivals_on_green_pct`, `platoon_ratio`, `arrival_type` | Arrival quality of the corridor vehicles at `to_junction`, as for a stage |
+| `green_wave_efficiency_pct` | Corridor vehicles that drove from `from_junction` through `to_junction` without stopping, % |
+| `green_band_s`, `signal_band_efficiency_pct` | Signal timing of this road alone (definitions above) |
+| `progression` | Signal coordination of the two junctions (`null`: not measurable): `progression_speed_kmh` (free speed of the road), `progression_time_s` (stop line to stop line at that speed), `ideal_offset_s` (offset that gives the best green wave), `actual_offset_s` (offset of the greens in the run), `offset_error_s`, `green_band_pct_of_cycle`, `cycles` |
+| `queue_storage_m` | Road length available to a queue at `to_junction` |
+| `avg_queue_length_m`, `max_queue_length_m`, `max_queue_to_storage_ratio`, `avg_queue_to_storage_ratio` | Queue at `to_junction` (average, longest) and its share of the storage (1 = the queue reaches `from_junction`: spillback) |
+| `time_queue_over_80pct_storage_pct` | Share of the time the queue filled more than 80 % of the road |
+| `emissions` | Fuel and exhaust emissions of all traffic on this road |
+
+**Network metrics** (`network`)
+
+| Key | Meaning |
+| :--- | :--- |
+| `vehicles_completed`, `vehicles_in_network_at_end` | Vehicles that finished their trip; vehicles still driving when the run ended |
+| `vehicles_unable_to_enter` | Vehicles that could not enter the model, all approaches |
+| `avg_delay_s`, `stopped_delay_s`, `stops_per_vehicle`, `avg_speed_kmh` | Per vehicle over its whole trip through the network (PTV Vissim network performance; stops counted on the vehicle records as for the approaches) |
+| `total_travel_time_veh_hours`, `total_delay_veh_hours`, `total_stopped_delay_veh_hours` | Totals of all vehicles |
+| `total_stops`, `total_distance_veh_km` | All stops; distance driven by all vehicles |
+| `unable_to_enter_delay_veh_hours` | Waiting time of the vehicles that could not enter |
+| `junction_avg_delay_s`, `junction_los`, `junction_delay_vehicles_measured` | Control delay at the junctions, vehicle-weighted over every approach, its level of service, and the vehicles measured |
+| `bottleneck_approach` | Approach with the highest v/c: `junction_id`, `junction`, `stage`, `vc_ratio` |
+| `bottleneck_junction` | Junction with the highest delay: `junction_id`, `junction`, `avg_delay_s`, `los` |
+| `data_quality` | How closely the simulation reproduced the ATCS data: `boundary_recorded_vehicles`, `boundary_simulated_vehicles`, `boundary_matched_by_class`, `boundary_match_pct`, `boundary_median_time_offset_s` (vehicles entering at the network edge: recorded vs simulated, and the median gap between their recorded and simulated times); `internal_recorded_vehicles`, `internal_simulated_vehicles`, `internal_match_pct` (approaches fed by an upstream junction: their recorded rate over the simulated window against the vehicles Vissim delivered there); `vehicles_removed_lane_change` (removed by Vissim after waiting too long for a lane change); `approaches_with_standing_queues`, `discharge_to_saturation_flow_ratio` (Vissim's queue discharge / the width-based saturation flow, ≈1 = consistent) |
+| `emissions` | Fuel and exhaust emissions of every vehicle in the model (Emissions, below) |
+
+**Emissions** (`emissions` of every stage, junction, road, direction, `both_directions` and the network): fuel burned
+and exhaust emitted by the traffic there, as rates per hour over the evaluated window.
+
+| Key | Meaning |
+| :--- | :--- |
+| `fuel_l_h` | Petrol and diesel burned, litres per hour |
+| `cng_kg_h` | CNG burned, kg per hour |
+| `co2_kg_h` | Carbon dioxide, kg per hour |
+| `co_g_h`, `hc_g_h`, `nox_g_h`, `pm_g_h` | Carbon monoxide, hydrocarbons, nitrogen oxides, particulate matter, grams per hour |
+| `vehicle_km_h` | Distance driven by all vehicles there, vehicle-km per hour |
+| `co2_g_per_veh_km` | CO2 per vehicle-km: lower = smoother traffic (`null` below 0.05 vehicle-km) |
+| `idling_co2_pct` | Share of that CO2 emitted while vehicles stood still (waiting at red, queues) |
+
+How it is calculated (`vehicle_emissions.py`; settings and sources in `vissim_config.json` → `emissions`):
+1. Every vehicle, every simulated second (Vissim vehicle record): its speed and acceleration give its tractive power,
+   and a power-based instantaneous fuel model (Akçelik / ARRB, the model of SIDRA INTERSECTION) gives the fuel, with
+   idling fuel measured in Indian cities (two-wheeler 0.14, auto 0.24, car 0.6, bus 0.9, truck 0.69 l/h).
+2. The engine efficiency of each class and fuel is calibrated so that the vehicle emits its Indian real-world CO2 per
+   km on a standard drive cycle (India GHG Program 2015; buses: ARAI + 10 %), limited to what an engine can reach
+   (petrol and CNG 0.34, as the SIDRA passenger car; diesel 0.40). Each run reports it in `vissim_kpis.json` →
+   `emission_model`.
+3. CO2 from the fuel: petrol 2.27193 kg/l, diesel 2.6444 kg/l, CNG 2.692 kg/kg (India GHG Program).
+4. CO, HC, NOx, PM: the ARAI emission factors of the vehicle type (ARAI for CPCB / MoEF, 2008) per kg of CO2, so they
+   grow with the fuel burned while idling and accelerating.
+5. A simulated vehicle is the average vehicle of its class. The fuel mix is an **assumption** to replace with Nagpur's
+   VAHAN registrations (`emissions.classes.<class>.fleet`): two-wheelers 97 % petrol, 3 % electric; autos 50 % CNG,
+   30 % petrol, 20 % diesel; cars 62 % petrol, 30 % diesel, 5 % CNG, 3 % electric; buses 70 % diesel, 15 % CNG,
+   15 % electric; trucks diesel. Electric vehicles count in the distance, with no fuel or exhaust.
+
+These are estimates: fuel and CO2 within roughly ±20 %; CO, HC, NOx and PM rest on ARAI tests of vehicles up to BS-III
+technology, so they overstate today's BS-IV / BS-VI fleet. They are best for comparing signal plans and scenarios,
+which share the same assumptions.
+
+`junction-performance` (5-minute data, Raja Rani Square), abbreviated: three of the four stages, the `network` block and
+the `free_left` object of S1 left out (full message: [samples/junction_performance_queue.json](samples/junction_performance_queue.json)):
+
+```text
 {
-  "type": "vissim-simulation-result", "schema_version": "1.0", "mode": "request", "status": "completed", "request_id": "REQ-0001",
-  "network": { "id": "ladies_gpo", "name": "VIP Road: Ladies Club Square - GPO Square", "junctions": ["…", "…"] },
-  "run": { "run_id": "rmq_ladies_gpo_20260930_104238", "simulator": "PTV Vissim 2026 (Student)", "duration_s": 44.3, … },
-  "inputs": [ { "junction": "Ladies Club Square", "window_start": "2026-09-17T12:36:19+05:30", "cycles": 4, "vehicles": 326, … } ],
-  "warnings": [],
-  "results": { "simulation": {…}, "network_summary": {…}, "junctions": [ {… "stages": […]} ], "corridors": [ {… "directions": [ {… "legs": […]} ]} ] },
-  "files": [ { "name": "network_editor.html", "role": "visualization", "content_type": "text/html; charset=utf-8",
-               "encoding": "gzip+base64", "size_bytes": 1750398, "sha256": "…", "data": "H4sI…" },
-             { "name": "report.html", "role": "report", … } ]
+  "type": "junction-performance", "status": "completed", "junction_id": "a68d9958-dc6e-43dd-9a27-c2d98bc27f3b",
+  "simulation_id": "3e317a27-ef49-446b-a14a-8faf9f785cba", "junction": "Raja Rani Square",
+  "request_id": "periodic_file_20261002_183813",
+  "window": {"start": "2026-09-17T12:37:00+05:30", "end": "2026-09-17T12:42:24+05:30"},
+  "timestamp": "2026-10-02T18:40:43+05:30",
+  "demand_veh_h": 6170.5, "demand_pcu_h": 4083.0, "throughput_veh_h": 5603.3, "throughput_pcu_h": 3795.0,
+  "avg_delay_s": 67.9, "los": "E", "stopped_delay_s": 55.6, "stops_per_vehicle": 1.25, "vc_ratio": 0.96,
+  "flow_ratio_sum": 0.808, "avg_queue_length": 58.1, "avg_queue_length_m": 58.1, "max_queue_length_m": 160.6,
+  "cycle_s": 100.0, "cycle_min_s": 99.0, "cycle_max_s": 101.0, "cycles": 3, "cycle_failures": 6,
+  "vehicles_unable_to_enter": 0, "free_left_veh_h": 1000.7,
+  "emissions": {"fuel_l_h": 139.02, "cng_kg_h": 4.42, "co2_kg_h": 343.8, "co_g_h": 3047.7, "hc_g_h": 904.7, "nox_g_h": 1526.5, "pm_g_h": 96.04, "vehicle_km_h": 2408.7, "co2_g_per_veh_km": 142.7, "idling_co2_pct": 19.6},
+  "stages": [
+    {"stage": "S1", "approach": "West", "road": "Temple Road", "lanes": 2, "approach_width_m": 6.1,
+     "demand_veh_h": 1856.7, "demand_pcu_h": 1163.0, "recorded_veh_h": 2012.1, "arrival_match_pct": 92.3,
+     "arrivals_veh_h": 1645.5, "vehicles_arrived": 148, "throughput_veh_h": 1389.7, "throughput_pcu_h": 876.0,
+     "vehicles_discharged": 125, "vehicle_mix": {"two_wheeler": 110, "car": 51, "auto": 0, "bus": 1, "truck": 5},
+     "green_s": 17.7, "effective_green_s": 17.7, "amber_s": 3.0, "cycle_s": 100.0, "green_ratio": 0.177,
+     "avg_stage_duration_s": 21.7, "recorded_stage_duration_s": 22.0, "stage_count": 3, "saturation_flow_pcu_h": 3843,
+     "simulated_saturation_flow_pcu_h": 4364.0, "capacity_pcu_h": 679.0, "vc_ratio": 1.44,
+     "green_utilization_pct": 100.0, "green_capacity_used_pct": 116.3, "avg_delay_s": 103.7, "los": "F",
+     "stopped_delay_s": 87.8, "stops_per_vehicle": 1.82, "delay_vehicles_measured": 136, "avg_queue_length": 96.8,
+     "avg_queue_length_m": 96.8, "max_queue_length_m": 160.6, "avg_queued_vehicles": 37.3,
+     "queued_beyond_model_edge_max": 0, "queued_beyond_model_edge_avg": 0.0, "cycles": 3, "cycle_failures": 3,
+     "cycle_failure_pct": 100.0, "vehicles_unable_to_enter": 0, "arrivals_on_green_pct": 15.8, "platoon_ratio": 0.9,
+     "arrival_type": 3, "delay_is_lower_bound": false, "stops_is_lower_bound": false,
+     "cycle_failures_is_lower_bound": false, "queue_includes_beyond_edge": false,
+     "emissions": {"fuel_l_h": 51.57, "cng_kg_h": 1.81, "co2_kg_h": 129.1, "co_g_h": 1357.4, "hc_g_h": 403.5, "nox_g_h": 772.7, "pm_g_h": 52.95, "vehicle_km_h": 1086.6, "co2_g_per_veh_km": 118.8, "idling_co2_pct": 20.0},
+     "free_left": {"to_stage": "S3", "to_road": "East High Court Road", "flow_veh_h": 233.5, "avg_delay_s": 83.9, "…": "…"}, "notes": []},
+    "… S2, S3, S4"
+  ],
+  "network": {"vehicles_completed": 1331, "avg_delay_s": 89.1, "junction_avg_delay_s": 79.6, "junction_los": "E", "\u2026": "\u2026"},
+  "warnings": []
 }
 ```
 
-   `results` is `simulation_results.json` (section 5). A file is `base64`-decoded, then `gunzip`ped; `sha256` checks it.
-   Sizes: 2 junctions ≈ 0.5 MB per message, all 5 junctions ≈ 1.3 MB (`max_message_mb` guards the broker limit).
-3. `status: "failed"` with `"error": {"stage": "input" | "network" | "simulation" | "worker", "message": "…", "log_tail": […]}`.
+One road of a `corridor-performance` message (Mohd Rafi Square → Ladies Club Square, southbound; full message:
+[samples/corridor_performance_queue.json](samples/corridor_performance_queue.json)):
+
+```json
+{"from_junction_id": "204d02f4-64da-4602-9846-3d5709852aa5", "from_junction": "Mohd Rafi Square",
+ "to_junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c", "to_junction": "Ladies Club Square",
+ "road": "West High Court Road (North)", "length_m": 498.0, "from_stage": "S1", "to_stage": "S2", "vehicles": 46,
+ "travel_time_s": 69.9, "free_flow_travel_time_s": 44.1, "travel_time_p95_s": 123.1, "travel_time_index": 1.58,
+ "buffer_index": 0.76, "planning_time_index": 2.79, "speed_pct_of_free_flow": 63.1, "avg_speed_kmh": 26.0,
+ "avg_delay_s": 25.8, "stopped_delay_s": 18.5, "stops_per_vehicle": 0.57, "los": "C",
+ "arrivals_on_green_pct": 61.9, "platoon_ratio": 2.4, "arrival_type": 6, "green_band_s": 20.0,
+ "signal_band_efficiency_pct": 95.2, "queue_storage_m": 475.4, "avg_queue_length_m": 26.2,
+ "max_queue_length_m": 103.6, "max_queue_to_storage_ratio": 0.22, "avg_queue_to_storage_ratio": 0.06,
+ "time_queue_over_80pct_storage_pct": 0.0,
+ "progression": {"progression_speed_kmh": 41.3, "progression_time_s": 44.1, "ideal_offset_s": 44.1, "actual_offset_s": 43.7, "offset_error_s": 1.0, "green_band_pct_of_cycle": 21.7, "cycles": 3},
+ "emissions": {"fuel_l_h": 44.01, "cng_kg_h": 1.66, "co2_kg_h": 112.9, "co_g_h": 707.8, "hc_g_h": 163.9, "nox_g_h": 558.6, "pm_g_h": 58.15, "vehicle_km_h": 729.8, "co2_g_per_veh_km": 154.8, "idling_co2_pct": 5.5},
+ "notes": []}
+```
+
+`scenario-simulation` carries the same `network`, junction and corridor blocks for the run
+([samples/simulation_scenario_response.json](samples/simulation_scenario_response.json)).
+
+`forecast-simulation`: one message per corridor of `vissim_config.json` for every forecast slot (3 per slot), with
+the corridor's ATCS `corridor_id`, its corridor blocks (`both_directions`, `directions[]`) and, in `junctions[]`, the
+full forecast of each of its junctions (a junction of two corridors is in both messages). A corridor whose junctions
+did not all send the slot gets `status: "failed"`, an `error` naming the junctions missing and the forecast of the
+junctions that did send it ([samples/forecast-response.json](samples/forecast-response.json)).
+
+`forecast-response`: the answer to a backend `forecast-request` on the `forecast-request` queue
+(`RABBITMQ_FORECAST_REQUEST_QUEUE`):
+
+```json
+{"type": "forecast-request", "forecast_id": "...", "request_id": "...", "corridor_id": "<ATCS corridor id>",
+ "corridor": "...", "horizon": "30m", "interval": "5", "timestamp": "2026-10-12T16:30:00.000+05:30",
+ "reply_queue": "forecast-response"}
+```
+
+The worker keeps the latest `simulation-forecast` message of every junction (`vissim_models/_queue/_forecast`).
+For each junction of the corridor, it simulates the slot that holds `timestamp + horizon` (16:30 + 30m gives the
+17:00-17:05 slot). `horizon` can be given as `30m` or `2h`, or as a bare number of minutes. The answer is one message
+with the same fields as a `forecast-simulation` corridor message, except that `type` is `"forecast-response"`.
+It also echoes `forecast_id`, `request_id`, `corridor_id` and `corridor`. It is published to `reply_queue` when the
+request gives one, else to `forecast-response`.
+
+The result of every forecast run is kept per corridor and slot (`vissim_models/_queue/_forecast_results`). This
+covers the feed's run every 5 minutes and each forecast-request's own run. A request for a slot that is already
+kept is answered at once from that result, in well under a second. That reply has the extra field `simulated_at`,
+which says when the slot was simulated. Kept results are deleted 1 hour after their slot ends
+(`queue_worker.forecast_results_keep_h`). A request for a slot that has not been simulated yet starts a Vissim run,
+which takes about a minute. The response is `status: "failed"` with an `error` when:
+* the corridor is unknown;
+* a junction has sent no forecast yet;
+* the latest forecast does not reach the requested time.
+
+### The 3D replay (`vissim_simulation_viewer`, kept 2 hours)
+
+The replay page is not in the results: every completed run (5-minute, scenario, forecast) publishes it once to
+`vissim_simulation_viewer`, before its results, and RabbitMQ deletes it if nobody has taken it within
+`queue_worker.viewer.keep_hours` (2 h). `request_id` is the one of the run's results (a scenario: its `scenario_id`).
+`corridors` lists every corridor in the replay with its ATCS id; `corridor_id` is the corridor the run is for: a
+scenario's `corridor_id` (as in its `scenario-simulation` response), else the run's only corridor, `null` when the
+replay covers several corridors (a 5-minute run of the whole network) or none. `scenario_id` is a scenario's `scenario_id`, the same as in its `scenario-simulation`
+response (`null` for other runs). `run_id` is the ATCS `run_id` of the
+request, the same as in the run's results (a request without one: the run folder); `vissim_run` is the run folder on the
+Vissim PC. `simulation_id` is the request's `simulation_id` (else the one all its junctions share, else `null`: an
+ATCS scenario sends none); `simulation_ids` maps each junction to the `simulation_id` of its input data (5-minute and
+forecast runs):
+
+```json
+{
+  "type": "vissim-simulation-viewer",
+  "mode": "scenario",
+  "request_id": "SCN-2026-0930-01",
+  "scenario_id": "SCN-2026-0930-01",
+  "run_id": "fa183223-c74c-41ea-8a03-523759531873",
+  "vissim_run": "scenario_ladies_gpo_20260930_183128",
+  "simulation_id": null,
+  "simulation_ids": {},
+  "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+  "corridors": [{"corridor_id": "e2239407-5868-4973-9427-a00019902875", "corridor": "Palm Road: Ladies Club Square - GPO Square"}],
+  "created_at": "2026-09-30T18:32:15+05:30",
+  "expires_at": "2026-09-30T20:32:15+05:30",
+  "files": [
+    {"name": "network_editor.html", "role": "visualization", "content_type": "text/html; charset=utf-8", "encoding": "gzip+base64", "size_bytes": 1712765, "sha256": "b03d6dd3…", "data": "H4sI…"}
+  ]
+}
+```
+
+The run report is not sent (`queue_worker.send_report_html: false`, it stays on the Vissim PC in the run's
+`results/report.html`); with `true` a second file `{"name": "report.html", "role": "report", ...}` is added and the
+page embeds the report too.
+
+A file is `base64`-decoded, then `gunzip`ped; `sha256` checks it (Python: `gzip.decompress(base64.b64decode(data))`,
+Node: `zlib.gunzipSync(Buffer.from(data, "base64"))`). Delete the saved page at `expires_at`.
+`viewer.delivery: "none"` sends no page.
 
 ### Showing the visualization in the ATCS UI
 
@@ -401,6 +817,6 @@ the report and the JSON are inside, and the buttons that need Vissim are removed
 
 Delivery is at-least-once: if the connection drops during a run, the request is redelivered and answered from its
 stored response (`vissim_models/_queue/<request_id>/`), without a second Vissim run. Vissim runs one model at a
-time; run folders are `5min_...`, `scenario_...`, `forecast_...` and `rmq_...` in `vissim_models/`. 5-minute and
-forecast results also carry `collected` (which junctions were in the batch and why it closed). Each consumer of a queue gets
-different messages: give every system that needs all results its own queue (or `reply_to`).
+time; run folders are `5min_...`, `scenario_...`, `forecast_...` and `rmq_...` in `vissim_models/`. A junction that
+sent no data for a 5-minute batch is named in `warnings`. Each consumer of a queue gets different messages: give
+every system that needs all results its own queue (or `reply_to`).

@@ -9,19 +9,29 @@ publishes, saves every result as files and serves them to any browser:
     python3 vissim_result_receiver.py                         # consume and save only
     python3 vissim_result_receiver.py --from-file resp.json   # decode a saved response message (no RabbitMQ)
 
-Saved per request (folder = request_id):
+Saved per run (folder = request_id, or scenario_id):
+    response.json             a scenario / forecast / direct-request result message
+    junction_<name>.json      5-minute runs: the junction-performance message of each junction
+    corridor_<id>.json        5-minute runs: the corridor-performance message of each corridor
+    forecast_<id>.json        forecast slots: the forecast-simulation message of each corridor
     network_editor.html       3D replay of the simulation on the Nagpur map + all result lists (self-contained)
     report.html               run report: inputs, outputs, every junction / stage / corridor parameter
-    simulation_results.json   clean results JSON (junctions -> stages, corridors -> directions -> legs)
-    response.json             the message without the file data (status, network, run, inputs, warnings)
+    viewer.json               the replay message without the file data (expires_at)
+The replay pages come from the viewer queue and are deleted here when their message expires (the worker's
+queue_worker.viewer.keep_hours, 2 h); the results stay (--keep-days: deleted after that many days).
 Web server: /  list of results, /latest  newest visualization, /api/results  the list as JSON,
-            /<request_id>/network_editor.html  one result (embed it in the ATCS UI with an <iframe>).
+            /<request_id>/network_editor.html  one result (embed it in the ATCS UI with an <iframe>),
+            /health  200 while the RabbitMQ connection is up (503 otherwise).
 
-RabbitMQ settings: options, else the environment / a .env file in the current folder:
+Settings: options, else the environment / a .env file in the current folder:
 RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USER, RABBITMQ_PASS, RABBITMQ_VHOST,
-RABBITMQ_VISSIM_RESPONSE_QUEUE (default vissim_simulation_response).
-Every message on the queue goes to one consumer: give each system that wants every result its own queue
-(the worker answers to the queue named in the request's reply_to).
+RABBITMQ_RESULT_QUEUES (comma-separated, empty = none; default RABBITMQ_VISSIM_RESPONSE_QUEUE, else
+vissim_simulation_response; --queue, repeatable, overrides it), RABBITMQ_VISSIM_VIEWER_QUEUE (default
+vissim_simulation_viewer; --viewer-queue "" = results only), VISSIM_RESULTS_DIR (--out), VISSIM_RESULTS_KEEP_DAYS
+(--keep-days), VISSIM_RECEIVER_PUBLIC_URL (--public-url). Every message on a queue goes to one consumer: this tool
+takes messages away from the ATCS application if both read the same queue - give each system that wants every result
+its own queue (the worker answers to the queue named in a direct request's reply_to).
+Docker: tools/Dockerfile and tools/compose.yaml run it as a container (docs/VISSIM_INTEGRATION_GUIDE.md section 8).
 =============================================================================
 """
 
@@ -32,11 +42,13 @@ import json
 import gzip
 import time
 import base64
+import shutil
+import signal
 import socket
 import hashlib
 import argparse
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 try:
@@ -44,8 +56,15 @@ try:
 except ImportError:
     pika = None
 
-RESULT, ACK = "vissim-simulation-result", "vissim-simulation-ack"
+RESULT, ACK, VIEWER = "vissim-simulation-result", "vissim-simulation-ack", "vissim-simulation-viewer"
+JUNCTION, CORRIDOR = "junction-performance", "corridor-performance"            # 5-minute runs: one per junction / corridor
+SCENARIO, FORECAST = "scenario-simulation", "forecast-simulation"             # one per scenario / corridor of a forecast slot
+FORECAST_RESPONSE = "forecast-response"                                         # one per backend forecast-request
+TYPES = (RESULT, ACK, VIEWER, JUNCTION, CORRIDOR, SCENARIO, FORECAST, FORECAST_RESPONSE)
 FILE_NAMES = {"network_editor.html", "report.html", "simulation_results.json"}
+MODE_LABEL = {"periodic": "5-minute data", "scenario": "scenario", "forecast": "forecast", "request": "direct request"}
+STATE = {"consuming": False, "connected": False, "queues": [], "last_message_at": None}   # for /health
+PUBLIC_URL = ""            # http://<host>:<port> of the web page for other machines (log, links)
 
 
 def log(msg):
@@ -65,7 +84,7 @@ def env_settings():
                 if line and not line.startswith("#") and "=" in line:
                     k, v = line.split("=", 1)
                     env[k.strip()] = v.strip().strip('"').strip("'")
-    env.update(os.environ)
+    env.update({k: v.strip() for k, v in os.environ.items()})      # an env file saved with CRLF leaves a '\r'
     return env
 
 
@@ -75,13 +94,19 @@ def env_settings():
 
 def save_message(msg, out_root):
     """Writes one worker message to <out_root>/<request_id>/ and returns that folder."""
-    if not isinstance(msg, dict) or msg.get("type") not in (RESULT, ACK):
-        raise ValueError("not a Vissim simulation message (type must be vissim-simulation-result or -ack)")
-    d = os.path.join(out_root, safe_id(msg.get("request_id") or "unknown"))
+    if not isinstance(msg, dict) or msg.get("type") not in TYPES:
+        raise ValueError(f"not a Vissim simulation message (type must be one of {', '.join(TYPES)})")
+    d = os.path.join(out_root, safe_id(msg.get("request_id") or msg.get("scenario_id") or "unknown"))
     os.makedirs(d, exist_ok=True)
+    if msg["type"] in (JUNCTION, CORRIDOR) or (msg["type"] == FORECAST and msg.get("corridor_id")):
+        # one file per junction / corridor of the 5-minute run, per corridor of the forecast slot
+        key = msg.get("junction") if msg["type"] == JUNCTION else msg.get("corridor_id")
+        write(os.path.join(d, f"{msg['type'].split('-')[0]}_{safe_id(key)}.json"),
+              json.dumps(msg, indent=2, ensure_ascii=False).encode("utf-8"))
+        return d
     envelope = {k: v for k, v in msg.items() if k not in ("results", "files")}
     envelope["files"] = [{k: v for k, v in f.items() if k != "data"} for f in msg.get("files") or []]
-    envelope["received_at"] = datetime.now().isoformat(timespec="seconds")
+    envelope["received_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
     if msg["type"] == ACK:
         if not os.path.exists(os.path.join(d, "response.json")):      # a result that came first is kept
             write(os.path.join(d, "status.json"), json.dumps(envelope, indent=2, ensure_ascii=False).encode("utf-8"))
@@ -96,6 +121,9 @@ def save_message(msg, out_root):
         if f.get("sha256") and hashlib.sha256(raw).hexdigest() != f["sha256"]:
             raise ValueError(f"{name}: checksum mismatch (message damaged)")
         write(os.path.join(d, name), raw)
+    if msg["type"] == VIEWER:                 # the 3D replay of a result: kept until its expires_at
+        write(os.path.join(d, "viewer.json"), json.dumps(envelope, indent=2, ensure_ascii=False).encode("utf-8"))
+        return d
     if msg.get("results") is not None:
         write(os.path.join(d, "simulation_results.json"),
               json.dumps(msg["results"], indent=2, ensure_ascii=False).encode("utf-8"))
@@ -113,30 +141,114 @@ def write(path, data):
     os.replace(tmp, path)
 
 
+def purge_expired(out_root):
+    """Deletes the files of every replay message whose expires_at has passed; the results stay (a folder that held
+    only the replay goes too)."""
+    for rid in os.listdir(out_root) if os.path.isdir(out_root) else []:
+        vj = os.path.join(out_root, rid, "viewer.json")
+        try:
+            with open(vj, "r", encoding="utf-8") as f:
+                v = json.load(f)
+            if not v.get("expires_at") or datetime.fromisoformat(v["expires_at"]) > datetime.now(timezone.utc):
+                continue
+        except (OSError, ValueError, TypeError):
+            continue
+        for name in [os.path.basename(str(f.get("name") or "")) for f in v.get("files") or []] + ["viewer.json"]:
+            if name in FILE_NAMES or name == "viewer.json":
+                try:
+                    os.remove(os.path.join(out_root, rid, name))
+                except OSError:
+                    pass
+        try:
+            os.rmdir(os.path.join(out_root, rid))          # only when no result is in it
+        except OSError:
+            pass
+        log(f"{rid}: 3D replay expired ({v['expires_at']}): deleted")
+
+
+def purge_old(out_root, keep_days):
+    """Deletes the folders that received nothing for keep_days days (0 = keep everything)."""
+    if keep_days <= 0 or not os.path.isdir(out_root):
+        return
+    cutoff = time.time() - keep_days * 86400
+    for rid in os.listdir(out_root):
+        d = os.path.join(out_root, rid)
+        try:
+            if not os.path.isdir(d) or max([os.path.getmtime(os.path.join(d, n)) for n in os.listdir(d)]
+                                           or [os.path.getmtime(d)]) >= cutoff:
+                continue
+        except OSError:
+            continue
+        shutil.rmtree(d, ignore_errors=True)
+        log(f"{rid}: nothing received for {keep_days:g} days: deleted")
+
+
+def purge_loop(out_root, keep_days=0):
+    while True:
+        try:
+            purge_expired(out_root)
+            purge_old(out_root, keep_days)
+        except Exception as e:
+            log(f"[WARN] could not delete expired replays / old results: {e}")
+        time.sleep(300)
+
+
 def results_list(out_root):
     out = []
     if not os.path.isdir(out_root):
         return out
     for rid in os.listdir(out_root):
         d = os.path.join(out_root, rid)
-        for name in ("response.json", "status.json"):
-            p = os.path.join(d, name)
-            if os.path.isfile(p):
-                try:
-                    with open(p, "r", encoding="utf-8") as f:
-                        m = json.load(f)
-                except (OSError, ValueError):
-                    continue
-                run = m.get("run") or {}
-                out.append({"request_id": m.get("request_id") or rid, "folder": rid, "status": m.get("status"),
-                            "network": (m.get("network") or {}).get("name") or (m.get("network") or {}).get("id"),
-                            "junctions": (m.get("network") or {}).get("junctions") or [],
-                            "run_id": run.get("run_id") or m.get("run_id"), "finished_at": run.get("finished_at"),
-                            "duration_s": run.get("duration_s"), "received_at": m.get("received_at"),
-                            "error": (m.get("error") or {}).get("message"), "warnings": m.get("warnings") or [],
-                            "files": sorted(n for n in FILE_NAMES if os.path.isfile(os.path.join(d, n))),
-                            "mtime": os.path.getmtime(p)})
-                break
+        if not os.path.isdir(d):
+            continue
+        names = os.listdir(d)
+        main = next((n for n in ("response.json", "status.json") if n in names), None)
+        parts = sorted((n for n in names if n.startswith(("junction_", "corridor_", "forecast_")) and n.endswith(".json")),
+                       key=lambda n: (not n.startswith("junction_"), n))          # junction messages first
+        msgs, used = [], []
+        for n in ([main] if main else []) + parts:
+            try:
+                with open(os.path.join(d, n), "r", encoding="utf-8") as f:
+                    msgs.append(json.load(f))
+                used.append(n)
+            except (OSError, ValueError):
+                continue
+        try:
+            with open(os.path.join(d, "viewer.json"), "r", encoding="utf-8") as f:
+                viewer = json.load(f)
+        except (OSError, ValueError):
+            viewer = None
+        viewer = viewer if isinstance(viewer, dict) else {}
+        if not msgs and viewer:            # only the replay is here: the results went to the ATCS application
+            msgs, used = [dict(viewer, status="completed", timestamp=viewer.get("created_at"))], ["viewer.json"]
+        if not msgs:
+            continue
+        m = msgs[0]
+        run, net = m.get("run") or {}, m.get("network") or {}
+        replay_until = viewer.get("expires_at")
+        failed = [x for x in msgs if x.get("status") == "failed"]
+        label = {SCENARIO: f"scenario, corridor {m.get('corridor_id')}", FORECAST: f"forecast slot {m.get('slot_id')}",
+                 JUNCTION: "5-minute data", CORRIDOR: "5-minute data", VIEWER: MODE_LABEL.get(m.get("mode"))
+                 }.get(m.get("type"))
+        out.append({"request_id": m.get("request_id") or m.get("scenario_id") or rid, "folder": rid,
+                    "status": "failed" if failed else m.get("status"), "mode": m.get("mode"),
+                    "network": net.get("name") or net.get("id") or label or m.get("mode"),
+                    # names: the junction messages of a 5-minute run, the junction list of an ack, or a result's junctions
+                    "junctions": [x.get("junction") for x in msgs if x.get("type") == JUNCTION] or net.get("junctions")
+                    or [j.get("junction") or j.get("name") for j in m.get("junctions") or [] if isinstance(j, dict)],
+                    # corridors of the run (ATCS ids): from the 3D replay message, else the results
+                    "corridor_id": m.get("corridor_id") or viewer.get("corridor_id"),
+                    "corridors": viewer.get("corridors") or [{"corridor_id": x.get("corridor_id"), "corridor": x.get("corridor")}
+                                                             for x in msgs if x.get("type") == CORRIDOR
+                                                             or (x.get("type") == FORECAST and x.get("corridor_id"))],
+                    "run_id": run.get("run_id") or m.get("run_id"),
+                    "finished_at": run.get("finished_at") or (m.get("timestamp") if m.get("type") != ACK else None),
+                    "duration_s": run.get("duration_s"), "received_at": m.get("received_at"),
+                    "error": ((failed or [m])[0].get("error") or {}).get("message"),
+                    "warnings": sorted({w for x in msgs for w in x.get("warnings") or []}),
+                    "files": sorted(n for n in FILE_NAMES | {"response.json"} if n in names) + parts,
+                    "replay_until": replay_until,
+                    "mtime": max(os.path.getmtime(os.path.join(d, n)) for n in used)})
     out.sort(key=lambda r: -r["mtime"])
     return out
 
@@ -155,15 +267,25 @@ def index_html(rows):
         f = r["folder"]
         links = []
         if "network_editor.html" in r["files"]:
-            links.append(f'<a href="/{esc(f)}/network_editor.html" target="_blank"><b>3D visualization</b></a>')
+            until = f' <small>until {esc(r["replay_until"][11:16])}</small>' if r.get("replay_until") else ""
+            links.append(f'<a href="/{esc(f)}/network_editor.html" target="_blank"><b>3D visualization</b></a>{until}')
         if "report.html" in r["files"]:
             links.append(f'<a href="/{esc(f)}/report.html" target="_blank">report</a>')
-        if "simulation_results.json" in r["files"]:
-            links.append(f'<a href="/{esc(f)}/simulation_results.json" target="_blank">JSON</a>')
+        js = next((n for n in ("simulation_results.json", "response.json") if n in r["files"]), None)
+        if js:                               # compact results: the values are in response.json
+            links.append(f'<a href="/{esc(f)}/{js}" target="_blank">JSON</a>')
+        parts = [n for n in r["files"] if n.startswith(("junction_", "corridor_", "forecast_"))]
+        if parts:                            # 5-minute run / forecast slot: one message per junction and per corridor
+            links.append(f'<a href="/{esc(f)}/" target="_blank">{len(parts)} JSON messages</a>')
         st = r["status"] or ""
         note = r["error"] or "; ".join(r["warnings"])
+        cors = "<br>".join(f'<small>{esc(c.get("corridor") or "corridor")} <code>{esc(c.get("corridor_id"))}</code></small>'
+                           for c in r["corridors"] or []) or \
+            (f'<small>corridor <code>{esc(r["corridor_id"])}</code></small>' if r.get("corridor_id") else "")
+        jns = " → ".join(r["junctions"])
         body.append(f'<tr><td>{esc(r["request_id"])}</td><td class="st {esc(st)}">{esc(st)}</td>'
-                    f'<td>{esc(r["network"])}<br><small>{esc(" → ".join(r["junctions"]))}</small></td>'
+                    f'<td>{esc(r["network"])}{"<br><small>" + esc(jns) + "</small>" if jns else ""}'
+                    f'{"<br>" + cors if cors else ""}</td>'
                     f'<td>{esc((r["finished_at"] or r["received_at"] or "")[:19].replace("T", " "))}</td>'
                     f'<td>{esc(r["duration_s"])}</td><td>{" · ".join(links)}</td><td><small>{esc(note)}</small></td></tr>')
     rows_html = "".join(body) or '<tr><td colspan="7">No results yet: waiting for the simulation worker.</td></tr>'
@@ -213,6 +335,12 @@ def make_handler(out_root):
                 for r in rows:
                     r["urls"] = {n: f"/{r['folder']}/{n}" for n in r["files"]}
                 return self.send_body(200, "application/json", json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+            if path == "/health":                # Docker HEALTHCHECK / monitoring
+                ok = STATE["connected"] or not STATE["consuming"]
+                body = {"status": "ok" if ok else "unavailable",
+                        "rabbitmq": ("connected" if STATE["connected"] else "disconnected") if STATE["consuming"] else "not used",
+                        "queues": STATE["queues"], "last_message_at": STATE["last_message_at"]}
+                return self.send_body(200 if ok else 503, "application/json", json.dumps(body).encode("utf-8"))
             if path == "/latest":
                 done = [r for r in results_list(out_root) if "network_editor.html" in r["files"]]
                 if not done:
@@ -228,8 +356,8 @@ def make_handler(out_root):
 def serve(out_root, bind, port):
     srv = ThreadingHTTPServer((bind, port), make_handler(out_root))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    host = socket.gethostname()
-    log(f"results web page: http://{host}:{port}/   (also http://127.0.0.1:{port}/ on this machine)")
+    log(f"results web page: {PUBLIC_URL or f'http://{socket.gethostname()}:{port}'}/   "
+        f"(also http://127.0.0.1:{port}/ on this machine)")
     return srv
 
 
@@ -237,21 +365,34 @@ def serve(out_root, bind, port):
 # RabbitMQ consumer
 # ---------------------------------------------------------------------------
 
+def page_url(d, port):
+    return f"{PUBLIC_URL or f'http://{socket.gethostname()}:{port}'}/{os.path.basename(d)}/network_editor.html" if port \
+        else os.path.join(d, "network_editor.html")
+
+
 def on_message(out_root, port, once):
     def cb(ch, method, props, body):
         final = False
+        STATE["last_message_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
         try:
             msg = json.loads(body.decode("utf-8"))
             d = save_message(msg, out_root)
-            final = msg["type"] == RESULT
+            final = msg["type"] in (RESULT, SCENARIO, FORECAST, FORECAST_RESPONSE)
             rid = msg.get("request_id")
             if msg["type"] == ACK:
                 log(f"{rid}: simulation started on {msg.get('run_id') or 'the Vissim machine'} "
                     f"({(msg.get('network') or {}).get('name')})")
+            elif msg["type"] == VIEWER:
+                log(f"{rid}: 3D replay until {msg.get('expires_at') or '(no expiry)'} -> {page_url(d, port)}")
+            elif msg["type"] in (JUNCTION, CORRIDOR) or (msg["type"] == FORECAST and msg.get("corridor_id")):
+                what = msg.get("junction") or f"corridor {msg.get('corridor')}"
+                log(f"{rid}: {msg['type']} {what}: {str(msg.get('status')).upper()}"
+                    + (f" - {(msg.get('error') or {}).get('message')}" if msg.get("status") == "failed" else ""))
             elif msg.get("status") == "completed":
-                url = f"http://{socket.gethostname()}:{port}/{os.path.basename(d)}/network_editor.html" if port else \
-                    os.path.join(d, "network_editor.html")
-                log(f"{rid}: COMPLETED ({(msg.get('run') or {}).get('duration_s')} s) -> {url}")
+                dur = (msg.get("run") or {}).get("duration_s")
+                inline = any(f.get("name") == "network_editor.html" and f.get("data") for f in msg.get("files") or [])
+                log(f"{rid}: COMPLETED{f' ({dur} s)' if dur is not None else ''} -> "
+                    + (page_url(d, port) if inline else os.path.join(d, "response.json")))
                 for w in msg.get("warnings") or []:
                     log(f"    warning: {w}")
             else:
@@ -274,31 +415,41 @@ def consume(a, out_root):
                                        blocked_connection_timeout=300,
                                        client_properties={"connection_name": f"vissim_result_receiver@{socket.gethostname()}"})
     delay = 3
+    queues = list(dict.fromkeys(a.queue + ([a.viewer_queue] if a.viewer_queue else [])))
+    if not queues:
+        raise SystemExit("[ERROR] no queue to consume: set RABBITMQ_RESULT_QUEUES / --queue or RABBITMQ_VISSIM_VIEWER_QUEUE")
+    STATE.update(consuming=True, queues=queues)
     while True:
         conn = None
         try:
             log(f"connecting to {a.host}:{a.port} vhost '{a.vhost}' ...")
             conn = pika.BlockingConnection(params)
             ch = conn.channel()
-            try:
-                ch.queue_declare(queue=a.queue, durable=True)
-            except (pika.exceptions.ChannelClosedByBroker, pika.exceptions.AMQPChannelError):
-                ch = conn.channel()
-                ch.queue_declare(queue=a.queue, passive=True)
+            for q in queues:
+                try:
+                    ch.queue_declare(queue=q, durable=True)
+                except (pika.exceptions.ChannelClosedByBroker, pika.exceptions.AMQPChannelError):
+                    ch = conn.channel()
+                    ch.queue_declare(queue=q, passive=True)
             ch.basic_qos(prefetch_count=2)
-            ch.basic_consume(queue=a.queue, on_message_callback=on_message(out_root, a.serve, a.once))
+            for q in queues:
+                ch.basic_consume(queue=q, on_message_callback=on_message(out_root, a.serve, a.once))
             delay = 3
-            log(f"READY - receiving Vissim results from '{a.queue}' into {out_root} (Ctrl+C to stop)")
+            STATE["connected"] = True
+            log(f"READY - receiving Vissim results from {', '.join(repr(q) for q in queues)} into {out_root} "
+                f"(Ctrl+C to stop)")
             ch.start_consuming()
             if a.once:
                 return
         except KeyboardInterrupt:
+            log("stopping")
             return
         except pika.exceptions.AMQPConnectionError as e:
             log(f"[CONN] RabbitMQ not reachable / connection lost: {e!r}; retrying in {delay} s")
         except Exception as e:
             log(f"[ERROR] {type(e).__name__}: {e}; reconnecting in {delay} s")
         finally:
+            STATE["connected"] = False
             if conn is not None and conn.is_open:
                 try:
                     conn.close()
@@ -307,8 +458,15 @@ def consume(a, out_root):
         try:
             time.sleep(delay)
         except KeyboardInterrupt:
+            log("stopping")
             return
         delay = min(delay * 2, 60)
+
+
+def stop_on_sigterm(signum, frame):
+    """SIGTERM (docker stop, systemd) stops the receiver like Ctrl+C: the connection is closed and a message not yet
+    saved goes back to its queue."""
+    raise KeyboardInterrupt
 
 
 def main():
@@ -320,21 +478,41 @@ def main():
     ap.add_argument("--user", default=env.get("RABBITMQ_USER", "guest"))
     ap.add_argument("--password", default=env.get("RABBITMQ_PASS", "guest"),
                     help="better set RABBITMQ_PASS in the environment or .env")
-    ap.add_argument("--queue", default=env.get("RABBITMQ_VISSIM_RESPONSE_QUEUE", "vissim_simulation_response"))
+    ap.add_argument("--queue", action="append",
+                    help="result queue to consume, repeatable (default RABBITMQ_RESULT_QUEUES, comma-separated, else "
+                         "RABBITMQ_VISSIM_RESPONSE_QUEUE, vissim_simulation_response); e.g. --queue "
+                         "junction_performance_queue --queue corridor_performance_queue")
+    ap.add_argument("--viewer-queue", default=env.get("RABBITMQ_VISSIM_VIEWER_QUEUE", "vissim_simulation_viewer"),
+                    help="queue of the 3D replay pages ('' = results only)")
     ap.add_argument("--out", default=env.get("VISSIM_RESULTS_DIR", "vissim_results"), help="folder for the results")
+    ap.add_argument("--keep-days", type=float, default=float(env.get("VISSIM_RESULTS_KEEP_DAYS") or 0),
+                    help="delete result folders that received nothing for this many days (default 0 = keep all; "
+                         "the replay pages go at their expires_at anyway)")
     ap.add_argument("--serve", type=int, nargs="?", const=8780, default=0, metavar="PORT",
                     help="serve the results as web pages on this port (default 8780)")
     ap.add_argument("--bind", default="0.0.0.0", help="web server address (0.0.0.0 = reachable from other machines)")
+    ap.add_argument("--public-url", default=env.get("VISSIM_RECEIVER_PUBLIC_URL", ""),
+                    help="address of the web page for other machines, e.g. http://10.11.50.20:8780, used in the log "
+                         "(default http://<host name>:<port>; in Docker the host name is the container's)")
     ap.add_argument("--once", action="store_true", help="stop after the first result")
     ap.add_argument("--from-file", help="decode a saved response message file instead of consuming")
     a = ap.parse_args()
+    if a.queue is None:
+        rq = env.get("RABBITMQ_RESULT_QUEUES")
+        rq = env.get("RABBITMQ_VISSIM_RESPONSE_QUEUE", "vissim_simulation_response") if rq is None else rq
+        a.queue = [q.strip() for q in rq.split(",") if q.strip()]
+    global PUBLIC_URL
+    PUBLIC_URL = a.public_url.rstrip("/")
+    signal.signal(signal.SIGTERM, stop_on_sigterm)      # docker stop: like Ctrl+C
     out_root = os.path.abspath(a.out)
     os.makedirs(out_root, exist_ok=True)
+    # replays past their expires_at, and with --keep-days old results
+    threading.Thread(target=purge_loop, args=(out_root, a.keep_days), daemon=True).start()
     if a.from_file:
         with open(a.from_file, "r", encoding="utf-8") as f:
             msg = json.load(f)
         d = save_message(msg, out_root)
-        log(f"{msg.get('request_id')}: {msg.get('status')} -> {d}")
+        log(f"{msg.get('request_id')}: {msg.get('status') or msg.get('type')} -> {d}")
         for n in sorted(os.listdir(d)):
             log(f"    {n:26s} {os.path.getsize(os.path.join(d, n)) / 1e6:.2f} MB")
         if not a.serve:

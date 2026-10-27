@@ -20,6 +20,8 @@
     "use_osm_bearings": true,
     "model_free_left": true,
     "free_left_setback_m": 25.0,
+    "free_left_join_m": 15.0,
+    "_free_left_comment": "free-left slip: leaves the kerb lane free_left_setback_m before the stop line, turns around the corner outside the junction and joins the exit road's kerb lane free_left_join_m after its start, giving way to the traffic on it; a junction_info.json stage with free_left_path ([lat, lon] points of the real slip road) is followed instead",
     "full_license_external_arm_length_m": 250.0,
     "excluded_connections": [
       {
@@ -108,9 +110,10 @@
   },
   "pcu_source": "Indo-HCM 2017 (CSIR-CRRI), urban signalised intersections, dynamic PCU: two-wheeler 0.4, three-wheeler (auto) 0.5, car 1.0, LCV 1.1, bus 1.6, HCV 1.6 (valid while heavy vehicles are at most 15% of the flow)",
   "vehicle_types": {
+    "_comment": "des_speed_kmh = free-flow (desired) speed of the class. A vehicle drives at the lower of it and the road's speed (junction_info.json connections speed_limit_kmh, else the OpenStreetMap road class), using Vissim's nearest desired speed distribution: 40 = 40-45 km/h, 50 = 48-58 km/h",
     "car": {
       "no": 100,
-      "des_speed_kmh": 50
+      "des_speed_kmh": 40
     },
     "truck": {
       "no": 200,
@@ -122,7 +125,7 @@
     },
     "two_wheeler": {
       "no": 700,
-      "des_speed_kmh": 50
+      "des_speed_kmh": 40
     },
     "auto": {
       "no": 710,
@@ -144,7 +147,7 @@
       "atcs_corridor_ids": ["847e19e5-9202-4786-b599-535e634c47e7", "mohd_rafi_ahinsa_corridor"]
     },
     "ladies_gpo": {
-      "name": "VIP Road: Ladies Club Square - GPO Square",
+      "name": "Palm Road: Ladies Club Square - GPO Square",
       "junctions": [
         "Ladies Club Square",
         "GPO Square"
@@ -152,7 +155,7 @@
       "atcs_corridor_ids": ["e2239407-5868-4973-9427-a00019902875", "ladies_gpo_corridor"]
     },
     "raja_rani_gpo": {
-      "name": "Residency Road: Raja Rani Square - GPO Square",
+      "name": "East High Court Road: Raja Rani Square - GPO Square",
       "junctions": [
         "Raja Rani Square",
         "GPO Square"
@@ -172,15 +175,29 @@
   },
   "queue_worker": {
     "_comment": "vissim_queue_worker.py: every ATCS input from RabbitMQ (5-minute data, scenarios, forecasts, direct requests) -> Vissim -> results JSON + 3D visualization (HTML) back over RabbitMQ",
-    "feeds": {"periodic": true, "scenario": true, "forecast": true, "request": true},
+    "feeds": {"periodic": true, "scenario": true, "forecast": true, "forecast_request": true, "request": true},
     "default_demand_mode": "continuous",
-    "demand_mode_by_feed": {"periodic": "continuous", "scenario": "continuous", "forecast": "flow", "request": "continuous"},
+    "demand_mode_by_feed": {"periodic": "continuous", "scenario": "continuous", "forecast": "flow", "forecast_request": "flow", "request": "continuous"},
     "_demand_mode_comment": "periodic / scenario: the recorded vehicles enter at their recorded times; forecast: the forecast has counts only, so Vissim generates the arrivals from the hourly volumes (flow)",
     "collect_network": "all",
     "collect_wait_s": {"periodic": 300, "forecast": 120},
-    "_collect_comment": "periodic and forecast messages arrive one junction at a time: a batch is simulated when every junction of collect_network has sent its data, when a junction sends its next window, or collect_wait_s after the first message",
+    "period_s": 300,
+    "_collect_comment": "periodic and forecast messages arrive one junction at a time. 5-minute data is grouped by its recorded period (the end of its window, rounded to period_s; else the time it arrived), forecasts by forecast slot. A batch is simulated when every junction of collect_network has sent its data, when data of a later period arrives, or collect_wait_s after its first message; a junction whose data cannot be read is left out with a warning (and a failed junction-performance message)",
+    "forecast_slot": -1,
+    "_forecast_slot_comment": "simulation-forecast messages list the coming 5-minute slots (forecast.slots, 24 = 2 h ahead). The slot simulated, in time order, counted from the end when negative: -1 = the last, the farthest ahead (a message starting 19:30 lists 19:30-19:35 ... 21:25-21:30, so its last slot is 21:25-21:30; the result arrives a few minutes after 19:30); 0 = the first (19:30-19:35, the 5 minutes right after the signal timing the message sends), 1 = the next, ... Its counts are applied to the junction's latest signal timing (stage.stage_timing) at the same hourly volume, and the junctions are grouped by its slot_id. forecast.vehicle_count beside the list is the total of all slots and is not used",
+    "payload_path_urls": {"/data/simulation/": "http://10.11.50.111:9000/atcs-simulation/"},
+    "_payload_path_urls_comment": "ATCS messages that give a payload_path (a file on the ATCS server) instead of a payload_url: path prefix -> URL prefix where the same file can be downloaded (the ATCS file store, MinIO bucket atcs-simulation)",
     "run_timeout_s": 1200,
     "max_message_mb": 15,
+    "_outputs_comment": "5-minute runs: one junction-performance message per junction -> junction_performance_queue and one corridor-performance message per corridor -> corridor_performance_queue; scenarios -> simulation_scenario_response; forecast slots: one forecast-simulation message per corridor -> forecast-response (formats: docs/VISSIM_INTEGRATION_GUIDE.md section 8)",
+    "periodic_latest_only": true,
+    "_periodic_latest_only_comment": "5-minute data: when several batches wait for Vissim (a run takes longer than 5 minutes, or a backlog after the worker was stopped), only the newest is simulated; every older one is answered with a failed junction-performance message per junction (error stage 'skipped'). false: every batch is simulated, oldest first, even if the results fall behind",
+    "scenario_ack": true,
+    "_scenario_ack_comment": "scenarios: when the run starts, one simulation-ack message per junction on the scenario result queue (simulation_scenario_response): {type: simulation-ack, scenario_id, status: started, junction_controller_id, message: simulation started}. false: not sent",
+    "send_ack": false,
+    "_send_ack_comment": "true: also a vissim-simulation-ack message (status executing) on the result queue when a run starts",
+    "viewer": {"delivery": "queue", "keep_hours": 2},
+    "_viewer_comment": "3D replay page of every run (network_editor.html with the report inside, ~1.3 MB as a message). queue: its own message on the viewer queue (RABBITMQ_VISSIM_VIEWER_QUEUE, default vissim_simulation_viewer), which RabbitMQ deletes after keep_hours if nobody took it; none: not sent. The pages on this PC are deleted after keep_hours too (0 = no expiry)",
     "send_report_html": true,
     "keep_runs_days": 3,
     "_keep_runs_comment": "run folders made by the worker (vissim_models/5min_..., scenario_..., forecast_..., rmq_...) and its request folders (vissim_models/_queue/<request id>) older than this are deleted, checked hourly: a 5-minute network run leaves ~37 MB (~11 GB a day). 0 = keep every run",
@@ -219,5 +236,71 @@
     "all_red_s": 2,
     "walk_speed_distribution": 1007,
     "zebra_width_m": 3.0
+  },
+  "emissions": {
+    "_comment": "Fuel and exhaust emissions of every simulated vehicle, second by second, from the Vissim vehicle record (vehicle_emissions.py): power-based instantaneous fuel model (Akcelik / ARRB, the model of SIDRA) per vehicle class, its efficiency calibrated per fuel to the Indian real-world CO2 per km; CO2 from the fuel (India GHG Program); CO, HC, NOx, PM from the ARAI emission factors per kg of CO2. A simulated vehicle is the average vehicle of its class (fleet = fuel mix; electric = no tailpipe emissions). Results: 'emissions' of every stage, junction, road, corridor direction and the network, as hourly rates.",
+    "enabled": true,
+    "standstill_kmh": 1.0,
+    "min_efficiency": 0.12,
+    "fuels": {
+      "_source": "CO2: India GHG Program, India Specific Road Transport Emission Factors (2015); energy: IPCC 2006 net calorific values x density; max_efficiency: highest share of the fuel energy that reaches the wheels (petrol 0.34 = the SIDRA passenger car, 0.09 mL/kJ)",
+      "petrol": {"unit": "l", "energy_mj": 32.9, "co2_kg": 2.27193, "max_efficiency": 0.34},
+      "diesel": {"unit": "l", "energy_mj": 35.9, "co2_kg": 2.6444, "max_efficiency": 0.40},
+      "cng": {"unit": "kg", "energy_mj": 48.0, "co2_kg": 2.692, "max_efficiency": 0.34}
+    },
+    "_classes_comment": "mass_kg with occupants; rolling_kn: rolling resistance (kN); air_kn_per_ms2: air drag (kN per (m/s)^2); idle_l_h: idling fuel of the class (Evaluation of Idling Fuel Consumption of Vehicles Across Different Cities: motorcycles 0.14, three-wheelers 0.24, cars 0.6, buses 0.9 l/h; trucks: CRRI LCV 0.69 l/h), in litres of idle_fuel; cycle: drive cycle of the calibration (urban: ECE-15; midc: ECE-15 x 4 + EUDC up to 90 km/h); fleet: ASSUMED fuel mix of Nagpur's vehicles, replace it with VAHAN registration data; types.<fuel>.co2_kg_km: real-world CO2 per km (India GHG Program 2015 with its 10% real-world uplift, or ARAI + 10%); arai_g_km: ARAI emission factors of that vehicle type (Emission Factor development for Indian Vehicles, ARAI for CPCB / MoEF, 2008, Table I; co2 = CO2 of the same test). ARAI tested vehicles of up to BS-III technology: today's BS-IV / BS-VI vehicles emit less CO, HC, NOx and PM",
+    "classes": {
+      "two_wheeler": {
+        "mass_kg": 200, "rolling_kn": 0.039, "air_kn_per_ms2": 0.00036, "idle_l_h": 0.14, "idle_fuel": "petrol", "cycle": "urban",
+        "fleet": {"petrol": 0.97, "electric": 0.03},
+        "types": {
+          "petrol": {"co2_kg_km": 0.0368, "arai_g_km": {"co": 0.94, "hc": 0.325, "nox": 0.395, "pm": 0.015, "co2": 33.44},
+                     "_source": "India GHG Program two-wheeler average with uplift; ARAI mean of scooter 4-stroke post-2005 (row 13) and motorcycle 4-stroke 100-200 cc post-2000 (row 20), PM of row 13"}
+        }
+      },
+      "auto": {
+        "mass_kg": 520, "rolling_kn": 0.092, "air_kn_per_ms2": 0.00066, "idle_l_h": 0.24, "idle_fuel": "petrol", "cycle": "urban",
+        "fleet": {"cng": 0.5, "petrol": 0.3, "diesel": 0.2},
+        "types": {
+          "cng": {"co2_kg_km": 0.10768, "arai_g_km": {"co": 1.00, "hc": 0.26, "nox": 0.50, "pm": 0.015, "co2": 77.70},
+                  "_source": "India GHG Program three-wheeler CNG; ARAI three-wheeler CNG OEM 4-stroke post-2000 (row 30)"},
+          "petrol": {"co2_kg_km": 0.1135, "arai_g_km": {"co": 2.29, "hc": 0.77, "nox": 0.53, "pm": 0.015, "co2": 73.80},
+                     "_source": "India GHG Program three-wheeler petrol; ARAI three-wheeler 4-stroke post-2005 (row 26)"},
+          "diesel": {"co2_kg_km": 0.1322, "arai_g_km": {"co": 0.41, "hc": 0.14, "nox": 0.51, "pm": 0.091, "co2": 131.61},
+                     "_source": "India GHG Program three-wheeler diesel; ARAI three-wheeler diesel post-2005 (row 29)"}
+        }
+      },
+      "car": {
+        "mass_kg": 1250, "rolling_kn": 0.222, "air_kn_per_ms2": 0.00072, "idle_l_h": 0.6, "idle_fuel": "petrol", "cycle": "midc",
+        "_physics_source": "SIDRA TRIP default passenger car (Akcelik 2012): 1250 kg, A = 20 mL/km, B = 0.005 (mL/km)/(km/h)^2, beta1 = 0.09 mL/kJ -> rolling = A / (1000 beta1), air = 12.96 B / (1000 beta1)",
+        "fleet": {"petrol": 0.62, "diesel": 0.30, "cng": 0.05, "electric": 0.03},
+        "types": {
+          "petrol": {"co2_kg_km": 0.140, "arai_g_km": {"co": 0.84, "hc": 0.12, "nox": 0.09, "pm": 0.002, "co2": 172.95},
+                     "_source": "India GHG Program hatchback < 1400 cc petrol with uplift; ARAI car petrol post-2005 (row 39)"},
+          "diesel": {"co2_kg_km": 0.126, "arai_g_km": {"co": 0.06, "hc": 0.08, "nox": 0.28, "pm": 0.015, "co2": 148.76},
+                     "_source": "India GHG Program hatchback < 1400 cc diesel with uplift; ARAI car diesel < 1600 cc post-2005 (row 42)"},
+          "cng": {"co2_kg_km": 0.100, "arai_g_km": {"co": 0.06, "hc": 0.46, "nox": 0.74, "pm": 0.006, "co2": 143.54},
+                  "_source": "about 27 km/kg real-world (assumed); ARAI car CNG < 1000 cc post-2000 (row 46)"}
+        }
+      },
+      "bus": {
+        "mass_kg": 13000, "rolling_kn": 1.28, "air_kn_per_ms2": 0.0032, "idle_l_h": 0.9, "idle_fuel": "diesel", "cycle": "urban",
+        "fleet": {"diesel": 0.70, "cng": 0.15, "electric": 0.15},
+        "types": {
+          "diesel": {"co2_kg_km": 0.662, "arai_g_km": {"co": 3.92, "hc": 0.16, "nox": 6.53, "pm": 0.300, "co2": 602.01},
+                     "_source": "ARAI diesel bus post-2005 (row 59), its CO2 + 10% real-world uplift (about 4 km/l)"},
+          "cng": {"co2_kg_km": 0.887, "arai_g_km": {"co": 3.72, "hc": 3.75, "nox": 6.21, "pm": 0.044, "co2": 806.50},
+                  "_source": "ARAI CNG bus post-2000 (row 60), its CO2 + 10% real-world uplift (about 3 km/kg)"}
+        }
+      },
+      "truck": {
+        "mass_kg": 6000, "rolling_kn": 0.53, "air_kn_per_ms2": 0.0027, "idle_l_h": 0.69, "idle_fuel": "diesel", "cycle": "urban",
+        "fleet": {"diesel": 1.0},
+        "types": {
+          "diesel": {"co2_kg_km": 0.45, "arai_g_km": {"co": 4.83, "hc": 0.86, "nox": 5.71, "pm": 0.858, "co2": 581.82},
+                     "_source": "India GHG Program LDV 0.307 / MDV 0.593 kg/km for the city mix of light and medium trucks; ARAI mean of LCV diesel > 3000 cc post-2000 (row 55) and HCV truck post-2000 (row 62)"}
+        }
+      }
+    }
   }
 }

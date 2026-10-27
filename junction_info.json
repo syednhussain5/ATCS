@@ -8,6 +8,86 @@
       "stages": {
         "S1": {
           "stage_name": "S1",
+          "approach_direction": "East",
+          "road_name": "Temple Road (East)",
+          "destination_junction": "Ladies Club / Sadar Link",
+          "curb_to_curb_width_m": 13.8,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 14.5,
+          "has_median": true,
+          "free_left": true,
+          "free_left_to_stage": "S4",
+          "free_left_type": "free-left slip around the wide splayed SE corner (no raised island; one-way slip road in OpenStreetMap)",
+          "free_left_source": "OpenStreetMap way 1354642055 (highway=secondary_link, one-way, 39 m); checked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026): wide splayed corner the left-turners take outside the junction box, Google Maps one-way arrow on it",
+          "pedestrian_crossing": {
+            "marked_zebra": null,
+            "crossing_length_m": 13.8,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "zebra not visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026 (tree shade); crossing assumed at the stop line"
+          },
+          "free_left_path": [
+            [
+              21.1493331,
+              79.0682266
+            ],
+            [
+              21.1492931,
+              79.0681241
+            ],
+            [
+              21.1492207,
+              79.0680301
+            ],
+            [
+              21.1491126,
+              79.0679429
+            ]
+          ],
+          "free_left_path_source": "OpenStreetMap way 1354642055 geometry"
+        },
+        "S2": {
+          "stage_name": "S2",
+          "approach_direction": "North",
+          "road_name": "East High Court Road",
+          "destination_junction": "GPO Square",
+          "curb_to_curb_width_m": 14.2,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 15.0,
+          "has_median": true,
+          "free_left": true,
+          "free_left_to_stage": "S1",
+          "free_left_type": "free-left slip around the wide splayed NE corner (no raised island; one-way slip road in OpenStreetMap)",
+          "free_left_source": "OpenStreetMap way 1354642053 (highway=secondary_link, one-way, 44 m); checked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026): wide splayed corner the left-turners take outside the junction box",
+          "pedestrian_crossing": {
+            "marked_zebra": null,
+            "crossing_length_m": 14.2,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "zebra not visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026 (tree shade); crossing assumed at the stop line"
+          },
+          "free_left_path": [
+            [
+              21.1497485,
+              79.0680102
+            ],
+            [
+              21.1496361,
+              79.0680532
+            ],
+            [
+              21.1495387,
+              79.0681168
+            ],
+            [
+              21.1494172,
+              79.0682321
+            ]
+          ],
+          "free_left_path_source": "OpenStreetMap way 1354642053 geometry"
+        },
+        "S3": {
+          "stage_name": "S3",
           "approach_direction": "West",
           "road_name": "Temple Road",
           "destination_junction": "Ahinsa Chowk",
@@ -16,79 +96,83 @@
           "stopline_flare_width_m": 12.5,
           "has_median": false,
           "free_left": true,
-          "free_left_to_stage": "S3",
-          "free_left_type": "channelised slip road",
-          "free_left_source": "OpenStreetMap way 1354642052 (highway=secondary_link, one-way, 43 m)",
+          "free_left_to_stage": "S2",
+          "free_left_type": "free-left slip around the wide splayed NW corner (no raised island; one-way slip road in OpenStreetMap)",
+          "free_left_source": "OpenStreetMap way 1354642052 (highway=secondary_link, one-way, 43 m); checked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026): wide splayed corner the left-turners take outside the junction box",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 11.5,
             "refuge_island": false,
             "volume_pph": null,
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
+          },
+          "free_left_path": [
+            [
+              21.1495672,
+              79.0675728
+            ],
+            [
+              21.1495944,
+              79.0677084
+            ],
+            [
+              21.1496291,
+              79.0677912
+            ],
+            [
+              21.1496776,
+              79.0678481
+            ],
+            [
+              21.149759,
+              79.0679095
+            ]
+          ],
+          "free_left_path_source": "OpenStreetMap way 1354642052 geometry"
         },
-        "S2": {
-          "stage_name": "S2",
+        "S4": {
+          "stage_name": "S4",
           "approach_direction": "South",
-          "road_name": "Sitabuldi / Variety Square Link",
+          "road_name": "East High Court Road (South)",
           "destination_junction": "Sitabuldi / Amravati Rd",
           "curb_to_curb_width_m": 12.5,
           "inbound_lanes": 2,
           "stopline_flare_width_m": 13.5,
           "has_median": false,
           "free_left": true,
-          "free_left_to_stage": "S1",
-          "free_left_type": "channelised slip road",
-          "free_left_source": "OpenStreetMap way 1354642054 (highway=secondary_link, one-way, 52 m)",
+          "free_left_to_stage": "S3",
+          "free_left_type": "free-left slip around the wide splayed SW corner (no raised island; one-way slip road in OpenStreetMap)",
+          "free_left_source": "OpenStreetMap way 1354642054 (highway=secondary_link, one-way, 52 m); checked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026): wide splayed corner the left-turners take outside the junction box, Google Maps one-way arrow on it",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 12.5,
             "refuge_island": false,
             "volume_pph": null,
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S3": {
-          "stage_name": "S3",
-          "approach_direction": "North",
-          "road_name": "Residency Road",
-          "destination_junction": "GPO Square",
-          "curb_to_curb_width_m": 14.2,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 15.0,
-          "has_median": true,
-          "free_left": true,
-          "free_left_to_stage": "S4",
-          "free_left_type": "channelised slip road",
-          "free_left_source": "OpenStreetMap way 1354642053 (highway=secondary_link, one-way, 44 m)",
-          "pedestrian_crossing": {
-            "marked_zebra": null,
-            "crossing_length_m": 14.2,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "zebra not visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026 (tree shade); crossing assumed at the stop line"
-          }
-        },
-        "S4": {
-          "stage_name": "S4",
-          "approach_direction": "East",
-          "road_name": "East High Court Road",
-          "destination_junction": "Ladies Club / Sadar Link",
-          "curb_to_curb_width_m": 13.8,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 14.5,
-          "has_median": true,
-          "free_left": true,
-          "free_left_to_stage": "S2",
-          "free_left_type": "channelised slip road",
-          "free_left_source": "OpenStreetMap way 1354642055 (highway=secondary_link, one-way, 39 m)",
-          "pedestrian_crossing": {
-            "marked_zebra": null,
-            "crossing_length_m": 13.8,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "zebra not visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026 (tree shade); crossing assumed at the stop line"
-          }
+          },
+          "free_left_path": [
+            [
+              21.149132,
+              79.0678429
+            ],
+            [
+              21.1492457,
+              79.0677822
+            ],
+            [
+              21.1493154,
+              79.0677265
+            ],
+            [
+              21.1494072,
+              79.0676403
+            ],
+            [
+              21.1494904,
+              79.0675296
+            ]
+          ],
+          "free_left_path_source": "OpenStreetMap way 1354642054 geometry"
         }
       }
     },
@@ -100,46 +184,6 @@
       "stages": {
         "S1": {
           "stage_name": "S1",
-          "approach_direction": "East",
-          "road_name": "VIP Road",
-          "destination_junction": "GPO Square",
-          "curb_to_curb_width_m": 15.0,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 16.0,
-          "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 15.0,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S2": {
-          "stage_name": "S2",
-          "approach_direction": "North",
-          "road_name": "West High Court Road (North)",
-          "destination_junction": "Mohd Rafi Square",
-          "curb_to_curb_width_m": 17.2,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 18.5,
-          "has_median": true,
-          "free_left": true,
-          "free_left_to_stage": "S1",
-          "free_left_type": "channelised slip lane with triangular island and its own zebra (NE corner)",
-          "free_left_source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 17.2,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S3": {
-          "stage_name": "S3",
           "approach_direction": "West",
           "road_name": "Law College Link",
           "destination_junction": "Ravinagar / Telangkhedi",
@@ -148,7 +192,7 @@
           "stopline_flare_width_m": 13.0,
           "has_median": false,
           "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left_source": "no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 12.0,
@@ -157,8 +201,8 @@
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
           }
         },
-        "S4": {
-          "stage_name": "S4",
+        "S2": {
+          "stage_name": "S2",
           "approach_direction": "South",
           "road_name": "West High Court Road (South)",
           "destination_junction": "Ahinsa Chowk",
@@ -167,16 +211,112 @@
           "stopline_flare_width_m": 18.0,
           "has_median": true,
           "free_left": true,
-          "free_left_to_stage": "S3",
+          "free_left_to_stage": "S1",
           "free_left_type": "channelised slip lane with triangular island and its own zebra (SW corner)",
-          "free_left_source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left_source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026; rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 16.8,
             "refuge_island": true,
             "volume_pph": null,
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          },
+          "free_left_path": [
+            [
+              21.1538582,
+              79.0639625
+            ],
+            [
+              21.1539301,
+              79.0639384
+            ],
+            [
+              21.1539976,
+              79.0639143
+            ],
+            [
+              21.1540515,
+              79.0638806
+            ],
+            [
+              21.1540875,
+              79.0638323
+            ],
+            [
+              21.1541055,
+              79.0637793
+            ]
+          ],
+          "free_left_path_source": "traced from Esri World Imagery (Maxar) zoom 19, 30 Sep 2026: centre of the slip lane"
+        },
+        "S3": {
+          "stage_name": "S3",
+          "approach_direction": "East",
+          "road_name": "Palm Road",
+          "destination_junction": "GPO Square",
+          "curb_to_curb_width_m": 15.0,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 16.0,
+          "has_median": true,
+          "free_left": true,
+          "free_left_to_stage": "S2",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 15.0,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
           }
+        },
+        "S4": {
+          "stage_name": "S4",
+          "approach_direction": "North",
+          "road_name": "West High Court Road (North)",
+          "destination_junction": "Mohd Rafi Square",
+          "curb_to_curb_width_m": 17.2,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 18.5,
+          "has_median": true,
+          "free_left": true,
+          "free_left_to_stage": "S3",
+          "free_left_type": "channelised slip lane with triangular island and its own zebra (NE corner)",
+          "free_left_source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026; rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 17.2,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          },
+          "free_left_path": [
+            [
+              21.1544562,
+              79.0642952
+            ],
+            [
+              21.1543933,
+              79.0643126
+            ],
+            [
+              21.154342,
+              79.0643319
+            ],
+            [
+              21.1543006,
+              79.0643569
+            ],
+            [
+              21.1542647,
+              79.0643907
+            ],
+            [
+              21.1542359,
+              79.0644331
+            ]
+          ],
+          "free_left_path_source": "traced from Esri World Imagery (Maxar) zoom 19, 30 Sep 2026: centre of the slip lane"
         }
       }
     },
@@ -188,44 +328,6 @@
       "stages": {
         "S1": {
           "stage_name": "S1",
-          "approach_direction": "North",
-          "road_name": "WHC Road North Extension",
-          "destination_junction": "Chhindwara / Katol Link",
-          "curb_to_curb_width_m": 16.5,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 17.5,
-          "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 16.5,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S2": {
-          "stage_name": "S2",
-          "approach_direction": "West",
-          "road_name": "Seminary Hills Road",
-          "destination_junction": "Seminary Hills",
-          "curb_to_curb_width_m": 10.5,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 11.5,
-          "has_median": false,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 10.5,
-            "refuge_island": false,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S3": {
-          "stage_name": "S3",
           "approach_direction": "South",
           "road_name": "West High Court Road (South)",
           "destination_junction": "Ladies Club Square",
@@ -234,7 +336,7 @@
           "stopline_flare_width_m": 18.0,
           "has_median": true,
           "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left_source": "no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
           "pedestrian_crossing": {
             "marked_zebra": null,
             "crossing_length_m": 16.8,
@@ -243,8 +345,8 @@
             "source": "zebra not visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026 (tree shade); crossing assumed at the stop line"
           }
         },
-        "S4": {
-          "stage_name": "S4",
+        "S2": {
+          "stage_name": "S2",
           "approach_direction": "East",
           "road_name": "Sadar Bazar Link",
           "destination_junction": "Sadar Bazar",
@@ -253,13 +355,51 @@
           "stopline_flare_width_m": 12.0,
           "has_median": false,
           "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left_source": "no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
           "pedestrian_crossing": {
             "marked_zebra": null,
             "crossing_length_m": 11.0,
             "refuge_island": false,
             "volume_pph": null,
             "source": "zebra not visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026 (tree shade); crossing assumed at the stop line"
+          }
+        },
+        "S3": {
+          "stage_name": "S3",
+          "approach_direction": "North",
+          "road_name": "WHC Road North Extension",
+          "destination_junction": "Chhindwara / Katol Link",
+          "curb_to_curb_width_m": 16.5,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 17.5,
+          "has_median": true,
+          "free_left": false,
+          "free_left_source": "no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 16.5,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          }
+        },
+        "S4": {
+          "stage_name": "S4",
+          "approach_direction": "West",
+          "road_name": "Seminary Hills Road",
+          "destination_junction": "Seminary Hills",
+          "curb_to_curb_width_m": 10.5,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 11.5,
+          "has_median": false,
+          "free_left": false,
+          "free_left_source": "no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 10.5,
+            "refuge_island": false,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
           }
         }
       }
@@ -272,15 +412,86 @@
       "stages": {
         "S1": {
           "stage_name": "S1",
+          "approach_direction": "East",
+          "road_name": "Palm Road (East)",
+          "destination_junction": "Central Railway Station",
+          "curb_to_curb_width_m": 16.0,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 17.0,
+          "has_median": true,
+          "free_left": true,
+          "free_left_source": "Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026): triangular brick island at the SE corner with a one-way slip lane outside it (Google Maps one-way arrow towards the south arm); not in OpenStreetMap",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 16.0,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          },
+          "free_left_to_stage": "S4",
+          "free_left_type": "channelised slip lane behind the triangular brick island (SE corner)",
+          "free_left_path": [
+            [
+              21.1533996,
+              79.0687319
+            ],
+            [
+              21.1533758,
+              79.068638
+            ],
+            [
+              21.1533583,
+              79.0685575
+            ],
+            [
+              21.1533358,
+              79.0684905
+            ],
+            [
+              21.1533058,
+              79.0684341
+            ],
+            [
+              21.1532658,
+              79.0683899
+            ]
+          ],
+          "free_left_path_source": "traced from Esri World Imagery (Maxar) zoom 19 and the Google Maps one-way arrow, 5 Oct 2026: centre of the slip lane outside the SE island"
+        },
+        "S2": {
+          "stage_name": "S2",
+          "approach_direction": "North",
+          "road_name": "GPO North Road",
+          "destination_junction": "High Court / Secretariat",
+          "curb_to_curb_width_m": 14.0,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 15.0,
+          "has_median": true,
+          "free_left": true,
+          "free_left_to_stage": "S1",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip lane: the brick piece at the NE corner is the corner of the junction box beside the mouth of Samaj Kalyan Office Road, nothing bypasses it; left turns go through the junction (Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026))",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 14.0,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          }
+        },
+        "S3": {
+          "stage_name": "S3",
           "approach_direction": "West",
-          "road_name": "VIP Road",
+          "road_name": "Palm Road",
           "destination_junction": "Ladies Club Square",
           "curb_to_curb_width_m": 15.2,
           "inbound_lanes": 2,
           "stopline_flare_width_m": 16.5,
           "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left": true,
+          "free_left_to_stage": "S2",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip road in OpenStreetMap; small brick corner only, no slip lane (Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026))",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 15.2,
@@ -289,58 +500,20 @@
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
           }
         },
-        "S2": {
-          "stage_name": "S2",
+        "S4": {
+          "stage_name": "S4",
           "approach_direction": "South",
-          "road_name": "Residency Road",
+          "road_name": "East High Court Road",
           "destination_junction": "Raja Rani Square",
           "curb_to_curb_width_m": 14.5,
           "inbound_lanes": 2,
           "stopline_flare_width_m": 15.5,
           "has_median": true,
           "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left_source": "no slip road in OpenStreetMap; small brick corner only, no slip lane (Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026))",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 14.5,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S3": {
-          "stage_name": "S3",
-          "approach_direction": "East",
-          "road_name": "Station Road",
-          "destination_junction": "Central Railway Station",
-          "curb_to_curb_width_m": 16.0,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 17.0,
-          "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 16.0,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S4": {
-          "stage_name": "S4",
-          "approach_direction": "North",
-          "road_name": "Palm Road",
-          "destination_junction": "High Court / Secretariat",
-          "curb_to_curb_width_m": 14.0,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 15.0,
-          "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 14.0,
             "refuge_island": true,
             "volume_pph": null,
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
@@ -356,44 +529,6 @@
       "stages": {
         "S1": {
           "stage_name": "S1",
-          "approach_direction": "North",
-          "road_name": "West High Court Road (North)",
-          "destination_junction": "Ladies Club Square",
-          "curb_to_curb_width_m": 16.5,
-          "inbound_lanes": 2,
-          "stopline_flare_width_m": 17.5,
-          "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 16.5,
-            "refuge_island": true,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S2": {
-          "stage_name": "S2",
-          "approach_direction": "West",
-          "road_name": "North Bazar Road",
-          "destination_junction": "Gokulpeth Market",
-          "curb_to_curb_width_m": 9.8,
-          "inbound_lanes": 1,
-          "stopline_flare_width_m": 10.5,
-          "has_median": false,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
-          "pedestrian_crossing": {
-            "marked_zebra": true,
-            "crossing_length_m": 9.8,
-            "refuge_island": false,
-            "volume_pph": null,
-            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
-          }
-        },
-        "S3": {
-          "stage_name": "S3",
           "approach_direction": "South",
           "road_name": "West High Court Road (South)",
           "destination_junction": "Shankar Nagar",
@@ -401,8 +536,10 @@
           "inbound_lanes": 2,
           "stopline_flare_width_m": 17.0,
           "has_median": true,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left": true,
+          "free_left_to_stage": "S4",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 16.0,
@@ -411,8 +548,8 @@
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
           }
         },
-        "S4": {
-          "stage_name": "S4",
+        "S2": {
+          "stage_name": "S2",
           "approach_direction": "East",
           "road_name": "Temple Road",
           "destination_junction": "Raja Rani Square",
@@ -420,11 +557,55 @@
           "inbound_lanes": 2,
           "stopline_flare_width_m": 12.5,
           "has_median": false,
-          "free_left": false,
-          "free_left_source": "no slip road in OpenStreetMap; none visible in Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026",
+          "free_left": true,
+          "free_left_to_stage": "S1",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
           "pedestrian_crossing": {
             "marked_zebra": true,
             "crossing_length_m": 11.5,
+            "refuge_island": false,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          }
+        },
+        "S3": {
+          "stage_name": "S3",
+          "approach_direction": "North",
+          "road_name": "West High Court Road (North)",
+          "destination_junction": "Ladies Club Square",
+          "curb_to_curb_width_m": 16.5,
+          "inbound_lanes": 2,
+          "stopline_flare_width_m": 17.5,
+          "has_median": true,
+          "free_left": true,
+          "free_left_to_stage": "S2",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 16.5,
+            "refuge_island": true,
+            "volume_pph": null,
+            "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
+          }
+        },
+        "S4": {
+          "stage_name": "S4",
+          "approach_direction": "West",
+          "road_name": "North Bazar Road",
+          "destination_junction": "Gokulpeth Market",
+          "curb_to_curb_width_m": 9.8,
+          "inbound_lanes": 1,
+          "stopline_flare_width_m": 10.5,
+          "has_median": false,
+          "free_left": true,
+          "free_left_to_stage": "S3",
+          "free_left_type": "left turn free on red, no slip lane: kerb-lane left-turners go round the corner while the stage is red",
+          "free_left_source": "ATCS map stage card (Monitoring > Map View, 7 Oct 2026): the left-turn arrow is green while the stage signal is red; no slip road in OpenStreetMap; no slip lane visible, rechecked in Esri World Imagery (Maxar) zoom 19 and Google Maps satellite view (5 Oct 2026)",
+          "pedestrian_crossing": {
+            "marked_zebra": true,
+            "crossing_length_m": 9.8,
             "refuge_island": false,
             "volume_pph": null,
             "source": "Esri World Imagery (Maxar) zoom 19, visual check 29 Sep 2026"
@@ -437,8 +618,8 @@
     {
       "from": "Ahinsa Chowk",
       "to": "Raja Rani Square",
-      "from_stage": "S4",
-      "to_stage": "S1",
+      "from_stage": "S2",
+      "to_stage": "S3",
       "road_name": "Temple Road",
       "distance_m": 525.0,
       "width_m": 11.5,
@@ -448,8 +629,8 @@
     {
       "from": "Raja Rani Square",
       "to": "Ahinsa Chowk",
-      "from_stage": "S1",
-      "to_stage": "S4",
+      "from_stage": "S3",
+      "to_stage": "S2",
       "road_name": "Temple Road",
       "distance_m": 525.0,
       "width_m": 11.5,
@@ -459,107 +640,108 @@
     {
       "from": "Ahinsa Chowk",
       "to": "Ladies Club Square",
-      "from_stage": "S1",
-      "to_stage": "S4",
+      "from_stage": "S3",
+      "to_stage": "S2",
       "road_name": "West High Court Road (South)",
       "distance_m": 419.0,
       "width_m": 16.8,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 30.2
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 37.7
     },
     {
       "from": "Ladies Club Square",
       "to": "Ahinsa Chowk",
-      "from_stage": "S4",
-      "to_stage": "S1",
+      "from_stage": "S2",
+      "to_stage": "S3",
       "road_name": "West High Court Road (South)",
       "distance_m": 419.0,
       "width_m": 16.8,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 30.2
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 37.7
     },
     {
       "from": "Ladies Club Square",
       "to": "Mohd Rafi Square",
-      "from_stage": "S2",
-      "to_stage": "S3",
+      "from_stage": "S4",
+      "to_stage": "S1",
       "road_name": "West High Court Road (North)",
       "distance_m": 498.0,
       "width_m": 17.2,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 35.9
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 44.8
     },
     {
       "from": "Mohd Rafi Square",
       "to": "Ladies Club Square",
-      "from_stage": "S3",
-      "to_stage": "S2",
+      "from_stage": "S1",
+      "to_stage": "S4",
       "road_name": "West High Court Road (North)",
       "distance_m": 498.0,
       "width_m": 17.2,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 35.9
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 44.8
     },
     {
       "from": "Ladies Club Square",
       "to": "GPO Square",
-      "from_stage": "S1",
-      "to_stage": "S1",
-      "road_name": "VIP Road",
+      "from_stage": "S3",
+      "to_stage": "S3",
+      "road_name": "Palm Road",
       "distance_m": 444.0,
       "width_m": 15.0,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 32.0
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 40.0
     },
     {
       "from": "GPO Square",
       "to": "Ladies Club Square",
-      "from_stage": "S1",
-      "to_stage": "S1",
-      "road_name": "VIP Road",
+      "from_stage": "S3",
+      "to_stage": "S3",
+      "road_name": "Palm Road",
       "distance_m": 444.0,
       "width_m": 15.0,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 32.0
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 40.0
     },
     {
       "from": "Raja Rani Square",
       "to": "GPO Square",
-      "from_stage": "S3",
-      "to_stage": "S2",
-      "road_name": "Residency Road",
+      "from_stage": "S2",
+      "to_stage": "S4",
+      "road_name": "East High Court Road",
       "distance_m": 460.0,
       "width_m": 14.2,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 33.1
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 41.4
     },
     {
       "from": "GPO Square",
       "to": "Raja Rani Square",
-      "from_stage": "S2",
-      "to_stage": "S3",
-      "road_name": "Residency Road",
+      "from_stage": "S4",
+      "to_stage": "S2",
+      "road_name": "East High Court Road",
       "distance_m": 460.0,
       "width_m": 14.2,
-      "speed_limit_kmh": 50,
-      "free_flow_sec": 33.1
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 41.4
     },
     {
       "from": "Mohd Rafi Square",
       "to": "Raja Rani Square",
-      "from_stage": "S4",
-      "to_stage": "S2",
+      "from_stage": "S2",
+      "to_stage": "S4",
       "road_name": "Sadar / Residency Link",
       "distance_m": 1440.0,
       "width_m": 13.0,
-      "speed_limit_kmh": 45,
-      "free_flow_sec": 115.2
+      "speed_limit_kmh": 40,
+      "free_flow_sec": 129.6
     }
   ],
   "data_sources": {
     "junction_coordinates": "OpenStreetMap named nodes (Ahinsa Square n297529528, Ladies Club Square n297529529, Mohammad Rafi Square n297529532, GPO Square n2705418506, Raja Rani Square n2705418515) - all within 1 m",
     "free_left": "OpenStreetMap slip roads (highway=*_link) and Esri World Imagery zoom 19",
     "pedestrian_crossing": "Esri World Imagery zoom 19 (OpenStreetMap has no crossings mapped at these junctions); volume_pph = pedestrian count per crossing (both directions) when surveyed, null = not surveyed",
-    "widths_lanes_medians": "ATCS junction survey (this file)"
+    "widths_lanes_medians": "ATCS junction survey (this file)",
+    "stage_numbering": "ATCS stage ids per approach, read from the ATCS map stage cards (7 Oct 2026); approach_direction = side of the junction the stage's traffic comes from"
   }
 }

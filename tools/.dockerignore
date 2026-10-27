@@ -1,0 +1,3 @@
+# the image needs the receiver only
+*
+!vissim_result_receiver.py

@@ -1,2 +1,11 @@
 # cmd.exe needs CRLF in batch files (with LF only, 'goto' can miss its label)
 *.bat text eol=crlf
+
+# Docker files of the result receiver are used on Linux hosts
+tools/Dockerfile text eol=lf
+tools/compose.yaml text eol=lf
+tools/.dockerignore text eol=lf
+tools/.env.example text eol=lf
+
+# Keep PDFs byte-for-byte
+*.pdf binary

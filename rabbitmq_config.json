@@ -13,10 +13,13 @@
       "simulation_data_input": "simulation_data",
       "simulation_forecast_input": "simulation-forecast",
       "simulation_forecast_output": "forecast-response",
+      "forecast_request_input": "forecast-request",
       "vissim_request_input": "vissim_simulation_request",
       "vissim_response_output": "vissim_simulation_response",
-      "periodic_response_output": "vissim_simulation_response"
+      "junction_performance_output": "junction_performance_queue",
+      "corridor_performance_output": "corridor_performance_queue",
+      "vissim_viewer_output": "vissim_simulation_viewer"
     },
-    "_queues_comment": "vissim_queue_worker.py consumes simulation_data (5-minute data), simulation_scenario, simulation-forecast and vissim_simulation_request; results go to vissim_simulation_response (5-minute data and direct requests), simulation_scenario_response and forecast-response"
+    "_queues_comment": "vissim_queue_worker.py consumes simulation_data (5-minute data), simulation_scenario, simulation-forecast, forecast-request and vissim_simulation_request; 5-minute results go to junction_performance_queue (one message per junction) and corridor_performance_queue (one per corridor), scenarios to simulation_scenario_response, forecasts and forecast-requests to forecast-response, direct requests to vissim_simulation_response; the 3D replay page of every run goes to vissim_simulation_viewer (deleted after queue_worker.viewer.keep_hours)"
   }
 }

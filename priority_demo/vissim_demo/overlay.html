@@ -1,0 +1,127 @@
+<!-- Priority demo panel, added to the 3D replay page by run_demo.py (the system's page itself is not changed) -->
+<style>
+#pd { position: fixed; left: 12px; bottom: 12px; z-index: 60; width: min(430px, calc(100vw - 24px)); max-height: calc(100vh - 90px);
+  display: flex; flex-direction: column; background: rgba(18, 23, 31, .94); color: #e8edf3; border: 1px solid #2f3a48;
+  border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+#pd.min #pd-body { display: none; }
+#pd header { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #2f3a48; }
+#pd h3 { margin: 0; font-size: 14px; font-weight: 700; flex: 1; }
+#pd .run { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+#pd .run.with { background: #1f9d55; } #pd .run.without { background: #59636f; }
+#pd button, #pd a.btn { font: 600 12px system-ui, sans-serif; color: #e8edf3; background: #263140; border: 1px solid #3a4757;
+  border-radius: 5px; padding: 4px 8px; cursor: pointer; text-decoration: none; }
+#pd button:hover, #pd a.btn:hover { border-color: #7d8b9c; }
+#pd button.on { background: #e8edf3; color: #12171f; }
+#pd-body { overflow: auto; padding: 10px 12px 12px; display: grid; gap: 12px; }
+#pd .sec { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #93a0b0; margin-bottom: 4px; }
+#pd .veh { display: grid; grid-template-columns: 12px 64px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 3px 0; }
+#pd .chip { width: 12px; height: 12px; border-radius: 3px; }
+#pd .st { color: #b7c2cf; font-size: 12px; }
+#pd table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#pd th, #pd td { padding: 3px 4px; text-align: right; border-bottom: 1px solid #2a3442; font-size: 12px; }
+#pd th { color: #93a0b0; font-weight: 600; } #pd td:first-child, #pd th:first-child { text-align: left; }
+#pd .good { color: #4fd98a; } #pd .bad { color: #ff7a6b; }
+#pd .ev { display: grid; grid-template-columns: 46px minmax(0,1fr); gap: 6px; padding: 2px 0; font-size: 12px; }
+#pd .ev .tm { color: #7fb3ff; cursor: pointer; text-decoration: underline dotted; font-variant-numeric: tabular-nums; }
+#pd .ev.now { background: rgba(255,255,255,.06); }
+#pd .tag { font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; margin-right: 5px; }
+#pd .t-amb { background: #d7263d; } #pd .t-bus { background: #1d6fd1; } #pd .t-ref { background: #59636f; } #pd .t-ok { background: #1f9d55; }
+#pd .gps { font: 11.5px/1.45 ui-monospace, Consolas, monospace; color: #b7c2cf; }
+#pd .note { color: #93a0b0; font-size: 11.5px; }
+.pd-label { font: 700 11px system-ui, sans-serif; color: #fff; padding: 1px 6px; border-radius: 4px; white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0,0,0,.4); transform: translateY(-16px); pointer-events: none; }
+</style>
+<div id="pd" role="complementary" aria-label="Priority demo">
+  <header>
+    <h3>Priority demo</h3>
+    <span class="run" id="pd-run"></span>
+    <a class="btn" id="pd-switch" href="#"></a>
+    <button id="pd-min" aria-label="Collapse panel">–</button>
+  </header>
+  <div id="pd-body">
+    <div><div class="sec">Ambulances and buses · live</div><div id="pd-vehs"></div></div>
+    <div id="pd-gpsbox"><div class="sec">GPS fix → map matching → ETA (followed vehicle)</div><div class="gps" id="pd-gps">Follow a vehicle to see its GPS.</div></div>
+    <div><div class="sec">Same traffic, without vs with priority</div><table id="pd-kpi"></table></div>
+    <div><div class="sec" id="pd-evh">Priority decisions</div><div id="pd-ev"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  const D = SIM && SIM.demo; if (!D) return;
+  const el = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const COL = {amb: "#ff2a2a", bus: "#3ea0ff"};
+  const W = D.runs.with, O = D.runs.without, mine = D.runs[D.run];
+  el("pd-run").textContent = D.run === "with" ? "WITH PRIORITY" : "WITHOUT PRIORITY";
+  el("pd-run").className = "run " + D.run;
+  el("pd-switch").textContent = D.run === "with" ? "Show without priority" : "Show with priority";
+  el("pd-switch").href = D.other;
+  el("pd-min").onclick = () => { el("pd").classList.toggle("min"); el("pd-min").textContent = el("pd").classList.contains("min") ? "+" : "–"; };
+  const vehOf = {}; for (const v of SIM.vehicles) if (v.pri) vehOf[v.pri.label] = v;
+  const fmtT = (t) => (typeof clockText === "function" ? clockText(t).split(" · ")[1] || "" : "") || `${t.toFixed(0)} s`;
+  const pct = (a, b) => { if (a == null || b == null || !a) return ""; const p = (b - a) / a * 100; return `<span class="${p < -1 ? "good" : p > 1 ? "bad" : ""}">${p > 0 ? "+" : ""}${p.toFixed(0)} %</span>`; };
+  // comparison table
+  const rows = [];
+  for (const f of D.fleet) {
+    const a = O.trips[f.label], b = W.trips[f.label];
+    rows.push(`<tr><td><span class="tag ${f.kind === "amb" ? "t-amb" : "t-bus"}">${f.kind === "amb" ? "AMB" : "BUS"}</span>${esc(f.label)} ${f.dir === "northbound" ? "↑" : "↓"}</td>` +
+      `<td>${a ? a.tt.toFixed(0) + " s" : "–"}</td><td>${b ? b.tt.toFixed(0) + " s" : "–"}</td><td>${a && b ? pct(a.tt, b.tt) : ""}</td>` +
+      `<td>${a ? a.stopped.toFixed(0) : "–"} → ${b ? b.stopped.toFixed(0) : "–"} s</td></tr>`);
+  }
+  const tr = (lbl, k) => `<tr><td>${lbl}</td><td>${O.traffic[k] ?? "–"} s</td><td>${W.traffic[k] ?? "–"} s</td><td>${pct(O.traffic[k], W.traffic[k])}</td><td></td></tr>`;
+  el("pd-kpi").innerHTML = `<tr><th>Trip</th><th>Without</th><th>With</th><th>Change</th><th>Stopped</th></tr>` + rows.join("") +
+    `<tr><th colspan="5" style="text-align:left;padding-top:8px">All other traffic · average delay per vehicle</th></tr>` +
+    tr("Corridor approaches", "corridor_delay_s") + tr("Side streets", "side_delay_s");
+  // decisions
+  if (D.run === "with") {
+    const K = {amb: ["t-amb", "AMB"], bus: ["t-bus", "BUS"], ref: ["t-ref", "NO"], ok: ["t-ok", "OK"]};
+    el("pd-ev").innerHTML = D.events.map((e, i) => `<div class="ev" data-t="${e.t}"><span class="tm" data-t="${e.t}">${e.t.toFixed(0)} s</span>` +
+      `<span><span class="tag ${K[e.kind][0]}">${K[e.kind][1]}</span>${esc(e.text)}</span></div>`).join("") || "<div class='note'>No priority request in this run.</div>";
+    el("pd-ev").onclick = (e) => { const t = e.target.dataset.t; if (t == null) return; simT = Math.max(0, +t - 3); playing = true; frame(true); };
+  } else {
+    el("pd-evh").textContent = "Signal timing";
+    el("pd-ev").innerHTML = `<div class="note">This run keeps the recorded ATCS stage timing: no preemption, no bus priority. The same ambulances and buses drive through it. Switch to “with priority” to see the decisions.</div>`;
+  }
+  // live vehicle list, labels, follow camera
+  let follow = null; const marks = {};
+  el("pd-vehs").innerHTML = D.fleet.map((f) => `<div class="veh"><span class="chip" style="background:${COL[f.kind]}"></span><b>${esc(f.label)}</b>` +
+    `<span class="st" id="pd-st-${f.label}"></span><button data-f="${f.label}">Follow</button></div>`).join("");
+  el("pd-vehs").onclick = (e) => {
+    const l = e.target.dataset.f; if (!l) return;
+    follow = follow === l ? null : l;
+    document.querySelectorAll("#pd-vehs button").forEach((b) => b.classList.toggle("on", b.dataset.f === follow));
+    const v = vehOf[l]; if (follow && v && (simT < v.t || simT > v.t + v.p.length / 3 - 1)) { simT = Math.max(0, v.t - 2); playing = true; }
+    if (follow && map) map.easeTo({zoom: Math.max(map.getZoom(), 17.2), pitch: 55, duration: 600});
+    tick(true);
+  };
+  function fixAt(label, t) {
+    const g = (mine.gps || {})[label] || []; let f = null;
+    for (const x of g) { if (x.t <= t) f = x; else break; }
+    return f;
+  }
+  function tick() {
+    for (const f of D.fleet) {
+      const v = vehOf[f.label], st = el("pd-st-" + f.label), trip = mine.trips[f.label];
+      const s = v ? sampleAt(v, simT) : null;
+      if (st) st.textContent = !v ? "not in this run" : s ? (s[3] < 2 ? "stopped" : `${s[3].toFixed(0)} km/h`) :
+        (simT < v.t ? `enters at ${v.t.toFixed(0)} s` : trip ? `through in ${trip.tt.toFixed(0)} s, stopped ${trip.stopped.toFixed(0)} s` : "left");
+      if (!map || !v) continue;
+      if (!marks[f.label]) {
+        const d = document.createElement("div"); d.className = "pd-label"; d.style.background = COL[f.kind]; d.textContent = f.label;
+        marks[f.label] = new maplibregl.Marker({element: d, anchor: "bottom"});
+      }
+      const mk = marks[f.label];
+      if (s) { const ll = geo.ll(s[0], s[1]); mk.setLngLat(ll); if (!mk._map) mk.addTo(map); if (follow === f.label) map.jumpTo({center: ll}); }
+      else if (mk._map) mk.remove();
+    }
+    const fx = follow ? fixAt(follow, simT) : null;
+    el("pd-gps").innerHTML = !follow ? "Follow a vehicle to see its GPS." : !fx ? "No GPS fix yet." :
+      `${esc(follow)} · fix at ${fx.t.toFixed(0)} s<br>lat ${fx.lat.toFixed(6)}, lon ${fx.lon.toFixed(6)} · ${fx.kmh.toFixed(0)} km/h<br>` +
+      `matched ${fx.s.toFixed(0)} m along the corridor (${fx.off.toFixed(0)} m off the road centre)<br>` +
+      (fx.next ? `next: ${esc(fx.next)} ${esc(fx.stage)} · ${fx.dist.toFixed(0)} m · ETA ${fx.eta.toFixed(0)} s` : "past the last junction");
+    document.querySelectorAll("#pd-ev .ev").forEach((r) => r.classList.toggle("now", Math.abs(+r.dataset.t - simT) < 3));
+  }
+  const frame0 = frame;
+  frame = function (force) { frame0(force); try { tick(); } catch (e) { console.warn("priority demo:", e); } };
+  setTimeout(() => { if (typeof frame === "function") frame(true); }, 1500);
+})();
+</script>

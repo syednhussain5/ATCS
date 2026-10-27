@@ -377,6 +377,61 @@ def rotate(p, deg):
     return (p[0] * c - p[1] * s, p[0] * s + p[1] * c)
 
 
+def project_on(pts, q):
+    """Distance along a polyline to its point closest to q."""
+    best, s0 = (float("inf"), 0.0), 0.0
+    for a, b in zip(pts, pts[1:]):
+        ab = (b[0] - a[0], b[1] - a[1])
+        seg = math.hypot(*ab)
+        t = max(0.0, min(1.0, ((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1]) / (seg * seg))) if seg else 0.0
+        d = math.dist((a[0] + ab[0] * t, a[1] + ab[1] * t), q)
+        if d < best[0]:
+            best = (d, s0 + seg * t)
+        s0 += seg
+    return best[1]
+
+
+def corner_curve(p0, h0, p3, h3, n=12):
+    """Cubic Bezier from p0 (heading h0) to p3 (heading h3), tangent to both: a smooth turn around the corner where
+    the two heading lines meet (handles 0.55 of the distances to that point: close to a circular arc)."""
+    cross = h0[0] * h3[1] - h0[1] * h3[0]
+    dx, dy = p3[0] - p0[0], p3[1] - p0[1]
+    t = u = math.hypot(dx, dy) / 3.0
+    if abs(cross) > 0.2:
+        tt, uu = (dx * h3[1] - dy * h3[0]) / cross, (h0[0] * dy - h0[1] * dx) / cross   # p0 + tt h0 = p3 - uu h3
+        if tt > 0 and uu > 0:
+            t, u = 0.55 * tt, 0.55 * uu
+    c1, c2 = add(p0, mul(h0, t)), add(p3, mul(h3, -u))
+    out = []
+    for i in range(n + 1):
+        a = i / n
+        b = 1 - a
+        out.append(tuple(b ** 3 * p0[k] + 3 * b * b * a * c1[k] + 3 * b * a * a * c2[k] + a ** 3 * p3[k] for k in (0, 1)))
+    return out
+
+
+def blend_path(path, p0, p3, step=2.0):
+    """A traced polyline with its ends moved onto p0 and p3 (the shift fades along the line), smoothed (Catmull-Rom)
+    and resampled every ~step metres."""
+    L = sum(math.dist(path[i], path[i + 1]) for i in range(len(path) - 1)) or 1.0
+    d0, d3 = (p0[0] - path[0][0], p0[1] - path[0][1]), (p3[0] - path[-1][0], p3[1] - path[-1][1])
+    pts, s = [], 0.0
+    for i, q in enumerate(path):
+        s += math.dist(path[i - 1], q) if i else 0.0
+        f = s / L
+        pts.append((q[0] + d0[0] * (1 - f) + d3[0] * f, q[1] + d0[1] * (1 - f) + d3[1] * f))
+    P = [pts[0]] + pts + [pts[-1]]
+    out = [pts[0]]
+    for i in range(1, len(P) - 2):
+        a, b, c, d = P[i - 1], P[i], P[i + 1], P[i + 2]
+        n = max(1, int(math.dist(b, c) / step))
+        for k in range(1, n + 1):
+            t = k / n
+            out.append(tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t
+                                    + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
+    return out
+
+
 class NetworkLayout:
     """Computes junction positions, arm directions, rotation and link geometry."""
 
@@ -713,6 +768,12 @@ class NetworkLayout:
     def arm_dir(self, key):
         return vec_of(self.arm_angle[key] + self.rotation_deg)
 
+    def xy(self, lat, lon):
+        """Model coordinates (rotated local metres) of a latitude / longitude."""
+        R = 6371000.0
+        return rotate((math.radians(lon - self.lon0) * R * math.cos(math.radians(self.lat0)),
+                       math.radians(lat - self.lat0) * R), self.rotation_deg)
+
 
 # ============================================================================
 # 3. Demand model (inputs, compositions, turning ratios)
@@ -893,6 +954,9 @@ class VissimModelBuilder:
         tree = ET.parse(defaults_path)
         root = tree.getroot()
         self.root = root
+        # free-flow speed set by the scenario (target_speed_kmh), else the defaults of vissim_config.json / junction_info
+        self.target_speeds = self._scenario_speeds(scenario)
+        self._custom_distr = set()
 
         # longer external arms for the busiest approaches (queue storage inside the 1 km box)
         priority = {}
@@ -1039,6 +1103,7 @@ class VissimModelBuilder:
             "pcu_factors": self.cfg.get("pcu_factors"),
             "pcu_source": self.cfg.get("pcu_source"),
             "capacity": {k: v for k, v in (self.cfg.get("capacity") or {}).items() if not k.startswith("_")},
+            "emissions": self.cfg.get("emissions"),           # fuel / emission model of the results (vehicle_emissions.py)
             "stage_timing_sources": {n: (payloads.get(n) or {}).get("_stage_timing_source", "traffic payload")
                                      for n in self.junctions},
             "atcs_stage_saturation": {n: (payloads.get(n) or {}).get("_atcs_stage_saturation")
@@ -1096,8 +1161,69 @@ class VissimModelBuilder:
         """Stop line / signal head position: set back from the junction to leave room for the zebra crossing."""
         return max(0.5, link["length"] - float(self.cfg["network"].get("stopline_setback_m", 7.0)))
 
+    def _scenario_speeds(self, scenario):
+        """Free-flow speeds of a scenario: target_speed_kmh for the whole network and target_speed_kmh_by_junction for
+        the approaches of single junctions (5-130 km/h; other values are ignored with a note)."""
+        def kmh(v, what):
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                v = None
+            if v is not None and 5.0 <= v <= 130.0:
+                return v
+            self.manifest["notes"].append(f"Scenario {what} '{v}' ignored: a free-flow speed must be 5-130 km/h")
+            return None
+        out = {"all": None, "junctions": {}}
+        if scenario.get("target_speed_kmh") not in (None, ""):
+            out["all"] = kmh(scenario["target_speed_kmh"], "target_speed_kmh")
+        for name, v in (scenario.get("target_speed_kmh_by_junction") or {}).items():
+            if name in self.junctions and v not in (None, ""):
+                s = kmh(v, f"target_speed_kmh of {name}")
+                if s is not None:
+                    out["junctions"][name] = s
+        if out["all"] is not None or out["junctions"]:
+            per = ", ".join(f"{n} {s:g} km/h" for n, s in out["junctions"].items())
+            self.manifest["notes"].append(
+                "Scenario target speed: every vehicle class drives at "
+                + (f"{out['all']:g} km/h" if out["all"] is not None else "its default speed")
+                + (f" ({per} on the approaches of these junctions)" if per else "")
+                + " when the road is free (desired speed)")
+            self.manifest["target_speeds"] = {"target_speed_kmh": out["all"], "by_junction": out["junctions"]}
+        return out
+
+    def _target_kmh(self, junction):
+        """Free-flow speed the scenario sets for the approaches of a junction, else None (the defaults apply)."""
+        t = getattr(self, "target_speeds", None) or {}
+        return (t.get("junctions") or {}).get(junction, t.get("all"))
+
+    def _class_speed(self, cls, key):
+        """Free-flow (desired) speed of a vehicle class on an approach: the scenario's target speed there, else the lower
+        of the class speed (vissim_config.json vehicle_types) and the road speed."""
+        t = self._target_kmh(key[0])
+        return t if t is not None else min(float(self.cfg["vehicle_types"][cls]["des_speed_kmh"]), self._arm_speed(key))
+
+    def _speed_distr(self, kmh):
+        """Vissim desired speed distribution of a speed: Vissim's own one when it exists (40 = 40-45 km/h), else one made
+        for it with the same shape (from the speed to 12.5 % above)."""
+        near = nearest_speed_distr(kmh)
+        if abs(near - kmh) < 0.5:
+            return near
+        no = 2000 + int(round(kmh * 10))
+        if no not in self._custom_distr:
+            sds = ensure_section(self.root, "speedDistributions")
+            d = sub(sds, "speedDistribution", name=f"{kmh:g} km/h (scenario)", no=no)
+            pts = sub(d, "speedDistrDatPts")
+            sub(pts, "speedDistributionDataPoint", fx="0", x=fmt(kmh, 2))
+            sub(pts, "speedDistributionDataPoint", fx="1", x=fmt(kmh * 1.125, 2))
+            self._custom_distr.add(no)
+        return no
+
     def _arm_speed(self, key):
-        """Road speed (km/h) for an approach: connection speed limit, else OSM maxspeed/class default, else 40."""
+        """Road speed (km/h) for an approach: the scenario's target speed for its junction, else the connection speed
+        limit, else OSM maxspeed/class default, else 40."""
+        t = self._target_kmh(key[0])
+        if t is not None:
+            return float(t)
         road = next((r for r in self.layout.roads.values() if key in r["arms"]), None)
         if road and road.get("speed_limit_kmh"):
             return float(road["speed_limit_kmh"])
@@ -1236,7 +1362,8 @@ class VissimModelBuilder:
                 no = L.jidx[kb[0]] * 100 + int(kb[1][1:]) * 10 + 1
                 nm = f"{ka[0]} -> {kb[0]} ({road['road_name']})"
                 meta = dict(kind="internal", from_arm=list(ka), to_arm=list(kb),
-                            speed_kmh=road.get("speed_limit_kmh", 50), road_distance_m=road.get("distance_m"))
+                            speed_kmh=self._target_kmh(kb[0]) or road.get("speed_limit_kmh", 50),
+                            road_distance_m=road.get("distance_m"))
                 if getattr(self, "split_internal", False):
                     # exact replay: vehicles leaving junction A exit the model at the hand-over point; junction B's
                     # recorded vehicles enter there -> every approach carries exactly the vehicles of the input file
@@ -1311,10 +1438,15 @@ class VissimModelBuilder:
                     if st_a.get("free_left") and st_a.get("free_left_to_stage") == sb and tt != near:
                         self.manifest["notes"].append(f"{name} {sa}->{sb}: free-left flag ignored (movement is '{tt}' in the model)")
                     if free_left:
-                        # slip lane: leaves the kerb lane upstream of the stop line, bypassing the signal head
+                        # slip lane: leaves the kerb lane upstream of the stop line, bypassing the signal head, sweeps
+                        # around the corner outside the junction and joins the kerb lane of the exit road downstream -
+                        # along the real slip road where junction_info gives it (free_left_path, [lat, lon] points)
                         setback = min(float(ncfg.get("free_left_setback_m", 25.0)), lin["length"] - 12.0)
+                        join = min(float(ncfg.get("free_left_join_m", 15.0)), max(0.001, lout["length"] - 10.0))
+                        path = [L.xy(float(p[0]), float(p[1])) for p in st_a.get("free_left_path") or []]
                         self._make_connector(links, no, lin, lout, [n_in if L.lht else 1], [n_out if L.lht else 1],
-                                             f"{name} {sa}->{sb} FREE LEFT", from_pos=lin["length"] - setback)
+                                             f"{name} {sa}->{sb} FREE LEFT", from_pos=lin["length"] - setback,
+                                             to_pos=join, path=path if len(path) >= 2 else None)
                     else:
                         self._make_connector(links, no, lin, lout, fl, tl, f"{name} {sa}->{sb} {tt}")
                     self.movements[(name, sa, sb)] = dict(connector=no, turn=tt, angle=round(ang, 1),
@@ -1328,7 +1460,9 @@ class VissimModelBuilder:
         self.manifest["movements"] = {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in self.movements.items()}
         self.manifest["junction_index"] = L.jidx
 
-    def _make_connector(self, links, no, lin, lout, from_lanes, to_lanes, name, from_pos=None):
+    def _make_connector(self, links, no, lin, lout, from_lanes, to_lanes, name, from_pos=None, to_pos=None, path=None):
+        """Connector from from_lanes of lin (at its end, or at from_pos) to to_lanes of lout (at its start, or at
+        to_pos). path: a traced course (model points) - it then also sets where the connector leaves and joins."""
         def end_dir(link, at_end, pos=None):
             if pos is not None and link.get("pts"):
                 return og.point_at(link["pts"], pos)
@@ -1343,24 +1477,33 @@ class VissimModelBuilder:
             off = ((n + 1) / 2.0 - k) * w
             return add(base, mul(right_normal(h), off))
 
+        if path:
+            from_pos = min(max(project_on(lin["pts"], path[0]), 5.0), lin["length"] - 5.0)
+            to_pos = min(max(project_on(lout["pts"], path[-1]), 1.0), max(1.0, lout["length"] - 5.0))
         start_pos = lin["length"] - 0.001 if from_pos is None else from_pos
+        end_pos = to_pos or 0.001
         p0 = lane_center(lin, from_lanes, True, from_pos)
-        p3 = lane_center(lout, to_lanes, False)
-        h0, h3 = end_dir(lin, True, from_pos)[1], end_dir(lout, False)[1]
-        cross = h0[0] * h3[1] - h0[1] * h3[0]
-        pts = [p0]
-        if abs(cross) > 0.2:
-            # control point = intersection of the two heading rays
-            dx, dy = p3[0] - p0[0], p3[1] - p0[1]
-            t = (dx * h3[1] - dy * h3[0]) / cross
-            ctrl = add(p0, mul(h0, t))
-            if t > 0:
-                for i in range(1, 8):
-                    a = i / 8.0
-                    x = (1 - a) ** 2 * p0[0] + 2 * (1 - a) * a * ctrl[0] + a * a * p3[0]
-                    y = (1 - a) ** 2 * p0[1] + 2 * (1 - a) * a * ctrl[1] + a * a * p3[1]
-                    pts.append((x, y))
-        pts.append(p3)
+        p3 = lane_center(lout, to_lanes, False, to_pos or None)
+        h0, h3 = end_dir(lin, True, from_pos)[1], end_dir(lout, False, to_pos or None)[1]
+        if path:                        # the real course, its two ends moved onto the lanes it connects
+            pts = blend_path(path, p0, p3)
+        elif to_pos:                    # joins the exit road downstream: smooth turn around the corner
+            pts = corner_curve(p0, h0, p3, h3)
+        else:
+            cross = h0[0] * h3[1] - h0[1] * h3[0]
+            pts = [p0]
+            if abs(cross) > 0.2:
+                # control point = intersection of the two heading rays
+                dx, dy = p3[0] - p0[0], p3[1] - p0[1]
+                t = (dx * h3[1] - dy * h3[0]) / cross
+                ctrl = add(p0, mul(h0, t))
+                if t > 0:
+                    for i in range(1, 8):
+                        a = i / 8.0
+                        x = (1 - a) ** 2 * p0[0] + 2 * (1 - a) * a * ctrl[0] + a * a * p3[0]
+                        y = (1 - a) ** 2 * p0[1] + 2 * (1 - a) * a * ctrl[1] + a * a * p3[1]
+                        pts.append((x, y))
+            pts.append(p3)
         # connectors must not carry the 'level' attribute (Vissim rejects the whole file)
         conn_attrs = {k: v for k, v in LINK_ATTRS.items() if k != "level"}
         el = sub(links, "link", **{**conn_attrs, "no": no, "name": name})
@@ -1376,10 +1519,12 @@ class VissimModelBuilder:
             sub(f, "objectRef", key=f"{lin['no']} {fl}")
             t = sub(ln, "toLanes")
             sub(t, "objectRef", key=f"{lout['no']} {tl}")
-        sub(el, "toLinkEndPt", link=lout["no"], pos="0.001")
+        sub(el, "toLinkEndPt", link=lout["no"], pos=fmt(end_pos))
+        if end_pos > 1.0:       # joins the road downstream: routing decisions / counters there must come after it
+            lout["slip_join_m"] = max(lout.get("slip_join_m", 0.0), end_pos)
         length = sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
         self.links[no] = dict(kind="connector", no=no, name=name, lanes=len(from_lanes), length=length,
-                              from_link=lin["no"], to_link=lout["no"], from_pos=start_pos,
+                              from_link=lin["no"], to_link=lout["no"], from_pos=start_pos, to_pos=end_pos,
                               from_lanes=list(from_lanes), to_lanes=list(to_lanes),
                               start=pts[0], end=pts[-1], pts=[[round(x, 3), round(y, 3)] for x, y in pts])
 
@@ -1509,7 +1654,7 @@ class VissimModelBuilder:
                 if share <= 0:
                     continue
                 sub(rf, "vehicleCompositionRelativeFlow",
-                    desSpeedDistr=nearest_speed_distr(min(vt[c]["des_speed_kmh"], self._arm_speed(key))),
+                    desSpeedDistr=self._speed_distr(self._class_speed(c, key)),
                     relFlow=fmt(share, 4), vehType=vt[c]["no"])
             if not len(rf):
                 sub(rf, "vehicleCompositionRelativeFlow", desSpeedDistr=50, relFlow="1", vehType=vt["car"]["no"])
@@ -1593,7 +1738,7 @@ class VissimModelBuilder:
         lk = self.links[link_no]
         arr_dist = float(self.cfg.get("arrival_detector_distance_m", 60.0))
         det_pos = max(min(6.0, lk["length"] * 0.5), lk["length"] - arr_dist)
-        v = min(self.cfg["vehicle_types"][cls]["des_speed_kmh"], self._arm_speed(key)) / 3.6
+        v = self._class_speed(cls, key) / 3.6
         return link_no, det_pos / max(v, 1.0)
 
     def _exact_lead(self, summaries):
@@ -1665,7 +1810,7 @@ class VissimModelBuilder:
             k = (cls, speed)
             if k not in comp_cache:
                 no = 300 + len(comp_cache) + 1
-                vc = sub(comps, "vehicleComposition", name=f"Exact replay {cls} {speed} km/h", no=no)
+                vc = sub(comps, "vehicleComposition", name=f"Exact replay {cls} (speed distribution {speed})", no=no)
                 rf = sub(vc, "vehCompRelFlows")
                 sub(rf, "vehicleCompositionRelativeFlow", desSpeedDistr=speed, relFlow="1", vehType=vt[cls]["no"])
                 comp_cache[k] = no
@@ -1712,7 +1857,7 @@ class VissimModelBuilder:
                 else:
                     zone_times.setdefault(c, []).append(round(t_zone, 2))
             for c, bk in buckets.items():
-                speed = nearest_speed_distr(min(vt[c]["des_speed_kmh"], self._arm_speed(key)))
+                speed = self._speed_distr(self._class_speed(c, key))
                 comp = single_class_comp(c, speed)
                 vi = sub(inputs, "vehicleInput", anmFlag="false", link=link_no, name=f"{key[0]} {key[1]} {c} (exact replay)", no=in_no)
                 tv = sub(vi, "timeIntVehVols")
@@ -1751,14 +1896,20 @@ class VissimModelBuilder:
             if key not in p:
                 continue
             lin = self.links[link_no]
+            pos = min(4.0, lin["length"] * 0.1)
+            if lin.get("slip_join_m"):        # after the point where a free-left slip joins this road
+                pos = min(max(pos, lin["slip_join_m"] + 3.0), lin["length"] - 10.0)
             dec = sub(rds, "vehicleRoutingDecisionStatic", allVehTypes="true", anmFlag="false", combineStaRoutDec="false",
-                      link=link_no, name=f"{key[0]} {key[1]} turning", no=link_no, pos=fmt(min(4.0, lin["length"] * 0.1)),
+                      link=link_no, name=f"{key[0]} {key[1]} turning", no=link_no, pos=fmt(pos),
                       routeChoiceMeth="STATIC")
             vrs = sub(dec, "vehRoutSta")
             for r_no, (sb, share) in enumerate(sorted(p[key].items()), start=1):
                 mv = self.movements[(key[0], key[1], sb)]
                 lout = self.links[mv["out_link"]]
                 dest = min(2.0, lout["length"] * 0.05) if lout["kind"] == "internal" else max(1.0, lout["length"] - 5.0)
+                join = self.links[mv["connector"]].get("to_pos") or 0.0
+                if join > 1.0:                # a slip joining downstream: the route ends just after the join
+                    dest = min(max(dest, join + 1.0), lout["length"] - 0.5)
                 rt = sub(vrs, "vehicleRouteStatic", destLink=lout["no"], destPos=fmt(dest), formula="", name=f"{sb} {mv['turn']}",
                          no=r_no, relFlow=f"2 0:{fmt(share * 100.0, 3)}")
                 seq = sub(rt, "linkSeq")
@@ -1902,26 +2053,104 @@ class VissimModelBuilder:
         return {"phase_s": float(auto if phase in (None, "auto") else phase), "cycle": pc.get("cycle", "extend"),
                 "crossing_m": widest, "walk_speed_mps": speed}
 
-    def _green_wave_offsets(self, plans, route):
-        """Offsets so the through stage along the route turns green when the platoon arrives."""
+    def _green_wave_offsets(self, plans, route, directions="both"):
+        """Offsets for a green wave along the route. "forward": the through stage turns green when the platoon from
+        the previous junction arrives (the reverse direction gets whatever band is left). "both": each junction's
+        offset is searched in 1 s steps for the widest through band of the route and its reverse together, so one
+        direction is not bought with stops in the other. Returns (offsets, {"forward_arrivals_on_green_pct",
+        "reverse_arrivals_on_green_pct"}): share of each direction's upstream green that reaches the next signal on green."""
         L = self.layout
-        offsets = {route[0]: plans[route[0]]["offset"]}
+        amber = float(self.cfg["signals"]["amber_s"])
+
+        def feed(J, arm_stage):                    # stage at J whose through movement exits on arm_stage
+            f = [sa for (jn, sa, sb), m in self.movements.items() if jn == J and sb == arm_stage and m["turn"] == "through"]
+            return f[0] if f else next(iter(plans[J]["windows"]))
+
+        def tt_to(road, B):                        # the scenario's free-flow speed on B's approach, else the road's
+            tB = self._target_kmh(B)
+            if tB:
+                return float(road.get("distance_m") or 400) / (tB / 3.6)
+            return float(road.get("free_flow_sec") or (road.get("distance_m", 400) / (road.get("speed_limit_kmh", 40) / 3.6)))
+
+        legs = []                                  # per road: stages and travel times in both directions
         for A, B in zip(route, route[1:]):
             road = next((r for r in L.roads.values() if {r["arms"][0][0], r["arms"][1][0]} == {A, B}), None)
             if not road:
                 print(f"  [WARN] green wave: no modelled road between {A} and {B}")
-                return offsets
+                route = route[:len(legs) + 1]
+                break
             arm_A = next(a for a in road["arms"] if a[0] == A)
             arm_B = next(a for a in road["arms"] if a[0] == B)
-            # stage at A feeding the road = approach whose through movement exits on arm_A
-            feed = [sa for (jn, sa, sb), m in self.movements.items() if jn == A and sb == arm_A[1] and m["turn"] == "through"]
-            sa = feed[0] if feed else next(iter(plans[A]["windows"]))
-            gA = plans[A]["windows"][sa][0]
-            gB = plans[B]["windows"][arm_B[1]][0]
-            tt = float(road.get("free_flow_sec") or (road.get("distance_m", 400) / (road.get("speed_limit_kmh", 40) / 3.6)))
-            C = plans[B]["cycle"]
-            offsets[B] = round((offsets[A] + gA + tt - gB) % C, 1)
-        return offsets
+            legs.append({"fwd": (feed(A, arm_A[1]), arm_B[1], tt_to(road, B)),
+                         "rev": (feed(B, arm_B[1]), arm_A[1], tt_to(road, A))})
+
+        offsets = {route[0]: plans[route[0]]["offset"]}
+        for (A, B), lg in zip(zip(route, route[1:]), legs):      # one-way solution (also the tie-break below)
+            sa, sb, tt = lg["fwd"]
+            offsets[B] = round((offsets[A] + plans[A]["windows"][sa][0] + tt - plans[B]["windows"][sb][0])
+                               % plans[B]["cycle"], 1)
+
+        def green(J, s, offs, t):                  # stage s of J shows green at time t
+            C = plans[J]["cycle"]
+            a, b = plans[J]["windows"][s]
+            return (t - offs[J] - a) % C < max(1.0, b - a - amber)
+
+        def band(chain, offs, step=0.5):           # chain [(junction, stage, travel time to it)], first tt unused
+            J0, s0, _ = chain[0]
+            a, b = plans[J0]["windows"][s0]
+            n = int(max(1.0, b - a - amber) / step)
+            ok = 0
+            for i in range(n):
+                t = offs[J0] + a + (i + 0.5) * step
+                for J, s, tt in chain[1:]:
+                    t += tt
+                    if not green(J, s, offs, t):
+                        break
+                else:
+                    ok += 1
+            return ok * step
+
+        def green_s(J, s):
+            a, b = plans[J]["windows"][s]
+            return max(1.0, b - a - amber)
+
+        def bands(offs):                           # per road: green of the upstream stage that arrives on green
+            f = r = 0.0                            # at the next signal, summed per direction (seconds per cycle)
+            for (A, B), lg in zip(zip(route, route[1:]), legs):
+                f += band([(A, lg["fwd"][0], 0.0), (B, lg["fwd"][1], lg["fwd"][2])], offs)
+                r += band([(B, lg["rev"][0], 0.0), (A, lg["rev"][1], lg["rev"][2])], offs)
+            return f, r
+
+        if not legs:
+            return offsets, {}
+        if directions == "both" and len({plans[J]["cycle"] for J in route}) > 1:
+            print("  [WARN] green wave: junction cycles differ, two-way offsets need a common cycle - one-way offsets used")
+            directions = "forward"
+        if directions == "both":
+            # A band through every junction in both directions is often impossible with the given stage orders,
+            # so each road counts on its own: widest total band, then the more even split between directions,
+            # then the offset nearest the one-way solution. Coordinate search, junction by junction.
+            ideal = dict(offsets)
+            for _ in range(3):
+                moved = False
+                for B in route[1:]:
+                    C, best, prev = plans[B]["cycle"], None, offsets[B]
+                    for o in [prev] + list(range(int(C))):   # the current offset first: kept unless beaten
+                        offsets[B] = float(o)
+                        f, r = bands(offsets)
+                        d = abs((o - ideal[B] + C / 2) % C - C / 2)
+                        key = (f + r, min(f, r), -d)
+                        if best is None or key > best[0]:
+                            best = (key, float(o))
+                    offsets[B] = best[1]
+                    moved |= best[1] != prev
+                if not moved:
+                    break
+        f, r = bands(offsets)
+        fg = sum(green_s(A, lg["fwd"][0]) for A, lg in zip(route, legs))
+        rg = sum(green_s(B, lg["rev"][0]) for B, lg in zip(route[1:], legs))
+        return offsets, {"forward_arrivals_on_green_pct": round(100 * f / fg, 1),
+                         "reverse_arrivals_on_green_pct": round(100 * r / rg, 1)}
 
     def _build_signals(self, root, summaries, mode, plan, sim_period, warmup, t0):
         scfg = self.cfg["signals"]
@@ -1940,10 +2169,11 @@ class VissimModelBuilder:
                 plans[name] = {"cycle": c, "offset": off, "windows": win, "order": order}
         coord = plan.get("coordination") or {}
         if mode == "plan" and coord.get("route"):
-            offs = self._green_wave_offsets(plans, coord["route"])
+            offs, bw = self._green_wave_offsets(plans, coord["route"], coord.get("directions", "both"))
             for n, o in offs.items():
                 plans[n]["offset"] = o
-            self.manifest["notes"].append(f"Green-wave offsets along {' -> '.join(coord['route'])}: {offs}")
+            self.manifest["notes"].append(f"Green-wave offsets along {' -> '.join(coord['route'])} "
+                                          f"({coord.get('directions', 'both')}): {offs}, green-band arrivals {bw}")
 
         concurrent_peds = self._peds_enabled() and (self.ped_cfg or {}).get("mode", "concurrent") == "concurrent"
         for name, j in self.junctions.items():
@@ -2054,6 +2284,17 @@ class VissimModelBuilder:
             if not mv.get("free_left"):
                 continue
             slip = self.links[mv["connector"]]
+            if (slip.get("to_pos") or 0.0) > 1.0:
+                # the slip joins the exit road downstream of the junction: it gives way to the traffic on that road
+                sub(cas, "conflictArea", addStopDist="0", anticipRout="0", avoidBlockMajor="true", avoidBlockMinor="1",
+                    conflTypDetmAuto="true", conflTypMan="MERGING", frontGapDef="0.5", linkA=mv["out_link"],
+                    linkB=slip["no"], mesoCritGap="3", minGapBlockDef="2", no=no, obsAdjLns="false", rearGapDef="0.5",
+                    safDistFactDef="1.5", status="AHASRIGHTOFWAY", visibLinkA="100", visibLinkB="100")
+                merges.append({"no": no, "junction": jn, "slip": f"{sa}->{sb}", "slip_connector": slip["no"],
+                               "gives_way_to": f"the traffic on the exit road ({sb})", "priority_link": mv["out_link"],
+                               "joins_at_m": round(slip["to_pos"], 1)})
+                no += 1
+                continue
             for (jn2, sa2, sb2), mv2 in sorted(self.movements.items(), key=lambda kv: kv[1]["connector"]):
                 if jn2 != jn or mv2 is mv or mv2["out_link"] != mv["out_link"] or mv2.get("free_left"):
                     continue
@@ -2070,7 +2311,7 @@ class VissimModelBuilder:
         self.manifest["free_left_merges"] = merges
         if merges:
             self.manifest["notes"].append(f"Free-left slips: vehicles give way where the slip joins the exit road to the traffic "
-                                          f"released by the signal onto the same lane ({len(merges)} merge points)")
+                                          f"on it ({len(merges)} merge points)")
 
     def _build_pedestrians(self, root):
         """Pedestrians walking across every arm on its zebra crossing (both directions).
@@ -2252,6 +2493,8 @@ class VissimModelBuilder:
             arr_pos = max(min(6.0, lk["length"] * 0.5), lk["length"] - arr_dist)
             ids = {"stopline": [], "arrival": [], "entry": []}
             entry_pos = min(1.0, lk["length"] * 0.05)
+            if lk.get("slip_join_m"):         # after the join of a free-left slip, so its vehicles count as demand too
+                entry_pos = min(max(entry_pos, lk["slip_join_m"] + 2.0), arr_pos - 1.0)
             for lane in range(1, lk["lanes"] + 1):
                 no_stop = j * 1000 + s * 100 + lane
                 no_arr = j * 1000 + s * 100 + 50 + lane
@@ -2286,13 +2529,20 @@ class VissimModelBuilder:
             start = max(min(5.0, lin["length"] * 0.3), lin["length"] - tt_dist)
             if lin.get("kind") == "internal":
                 start = min(start, tt_internal)
+            if lin.get("slip_join_m"):        # vehicles joining from a free-left slip are measured too
+                start = min(max(start, lin["slip_join_m"] + 2.0), lin["length"] - 5.0)
             no = 100000 + L.jidx[name] * 100 + int(sa[1:]) * 10 + int(sb[1:])
+            conn = self.links[mv["connector"]]
+            # the section ends just after the connector joins the exit road (a free-left slip joins it downstream)
+            join = conn.get("to_pos") or 0.001
+            end = min(join + 1.5, lout["length"] - 0.5) if join > 1.0 else min(1.5, lout["length"] * 0.5)
             tt = sub(tts, "vehicleTravelTimeMeasurement", name=f"{name} {sa}->{sb} {mv['turn']}", no=no)
-            sub(tt, "end", link=lout["no"], pos=fmt(min(1.5, lout["length"] * 0.5)))
+            sub(tt, "end", link=lout["no"], pos=fmt(end))
             sub(tt, "start", link=lin["no"], pos=fmt(start))
             movement_tt[str(no)] = dict(junction=name, from_stage=sa, to_stage=sb, turn=mv["turn"],
                                         in_link=lin["no"], start_pos=round(start, 2),
-                                        ideal_distance_m=round(lin["length"] - start + self.links[mv["connector"]]["length"] + 1.5, 1))
+                                        ideal_distance_m=round(min(conn.get("from_pos") or lin["length"], lin["length"])
+                                                               - start + conn["length"] + max(0.0, end - join), 1))
 
         corridor_tt = {}
         k = 1

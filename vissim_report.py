@@ -179,6 +179,19 @@ code{font-family:Consolas,monospace;font-size:12px;background:var(--hd);padding:
 """
 
 
+def free_left_summary(m):
+    """Which junctions of the run have free-left slips (junction_info.json free_left, via the manifest) and which do not."""
+    slips, none = [], []
+    for name, jd in (m.get("junction_details") or {}).items():
+        fl = [f"{s}→{st.get('free_left_to_stage')}" for s, st in (jd.get("stages") or {}).items() if st.get("free_left")]
+        if fl:
+            slips.append(f"{e(name)}: {', '.join(fl)}")
+        else:
+            none.append(e(name))
+    return ((("Free-left slips: " + "; ".join(slips) + ". ") if slips else "No junction of this run has a free-left slip. ")
+            + (f"Junctions without a slip lane ({', '.join(none)}) turn left with their stage's green." if none else ""))
+
+
 def build_report(model_dir, kpis, manifest, clean=None):
     m = manifest
     sc = m.get("scenario") or {}
@@ -341,9 +354,7 @@ def build_report(model_dir, kpis, manifest, clean=None):
     h.append("<div class='card'><h3>Free-left turns</h3><ul>"
              "<li>Free-left slip lanes bypass the signal: every left-turning vehicle of such an approach leaves the kerb lane before the "
              "stop line and turns on the slip without waiting for green; where the slip joins the exit road it gives way to the traffic the "
-             "signal releases onto the same lane (Vissim conflict areas). Raja Rani Square: OpenStreetMap slip roads on all four approaches; "
-             "Ladies Club Square: channelised slip lanes S2→S1 and S4→S3 seen in satellite imagery. Junctions without a slip lane turn "
-             "left with their stage's green.</li>"
+             "signal releases onto the same lane (Vissim conflict areas). " + free_left_summary(m) + "</li>"
              "<li>How many vehicles turn left is not in the ATCS feed. The left-turn share starts at the default and is fitted so the next "
              "junction receives its recorded count, kept within realistic limits per movement: " +
              ", ".join(f"{e(t)} {v[0] * 100:.0f}–{v[1] * 100:.0f} %" for t, v in bounds.items()) +

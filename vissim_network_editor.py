@@ -427,9 +427,10 @@ def build(model_dir, kpis=None, clean=None):
     return path
 
 
-def portable_html(model_dir, request_id=None, embed=("report.html",)):
+def portable_html(model_dir, request_id=None, embed=("report.html",), ids=None):
     """network_editor.html of a run as one page for another system (sent over RabbitMQ by vissim_queue_worker.py):
-    the run data is already inside; this adds the report and switches the page to viewer-only (no Vissim controls)."""
+    the run data is already inside; this adds the report and switches the page to viewer-only (no Vissim controls).
+    ids: ATCS ids of the run kept in the page (window.SIM_EMBED), e.g. simulation_id, simulation_ids, run_id."""
     res = os.path.join(model_dir, "results")
     with open(os.path.join(res, "network_editor.html"), "r", encoding="utf-8") as f:
         html = f.read()
@@ -439,7 +440,7 @@ def portable_html(model_dir, request_id=None, embed=("report.html",)):
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 files[name] = {"type": "text/html" if name.endswith(".html") else "application/json", "text": f.read()}
-    extra = json.dumps({"remote": True, "request_id": request_id, "files": files}, separators=(",", ":"))
+    extra = json.dumps({"remote": True, "request_id": request_id, **(ids or {}), "files": files}, separators=(",", ":"))
     # "<" escaped so embedded HTML can never end or restart this script element
     tag = "<script>window.SIM_EMBED = " + extra.replace("<", "\\u003c") + ";</script>"
     if "<!--EMBEDDED_EXTRA-->" in html:

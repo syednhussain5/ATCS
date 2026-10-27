@@ -1,0 +1,36 @@
+# Vissim result receiver in Docker (any Docker host, e.g. the ATCS Linux server). Copy this tools/ folder there, then:
+#   cp .env.example .env           # broker login, queues to read (see the notes in it)
+#   docker compose up -d --build
+# Results page: http://<host>:8780/   health: /health   logs: docker compose logs -f   stop: docker compose down
+# The results stay in the volume vissim_results (docker compose down -v deletes them).
+name: vissim-receiver
+
+services:
+  receiver:
+    build: .
+    image: vissim-result-receiver:latest
+    container_name: vissim-result-receiver
+    hostname: vissim-receiver
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VISSIM_RESULTS_DIR: /data
+    ports:
+      - "${RECEIVER_PORT:-8780}:8780"
+    volumes:
+      - vissim_results:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  vissim_results:

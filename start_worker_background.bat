@@ -14,6 +14,9 @@ start "ATCS Vissim worker" /min cmd /c ""%~f0" --loop"
 exit /b 0
 
 :loop
+rem the Python of .venv as soon as setup_windows.bat has made it (also for a loop started before the setup)
+set "PY=python"
+if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
 rem The worker writes worker.log itself, and only it may hold that file open (cmd cannot append to a file another
 rem process writes). Errors from before its log is open (a crash at start) go to a file of this start, added to the
 rem log once the worker has stopped. Exit code 3 = another worker is already running: this copy stops.

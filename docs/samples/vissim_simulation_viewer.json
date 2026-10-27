@@ -1,0 +1,30 @@
+{
+  "type": "vissim-simulation-viewer",
+  "mode": "scenario",
+  "request_id": "prodcopy-cad6f4dd",
+  "scenario_id": "prodcopy-cad6f4dd",
+  "run_id": "1362af16-b098-4210-bdfc-ee0650bb7ad5",
+  "vissim_run": "scenario_ladies_gpo_20261002_223230",
+  "simulation_id": null,
+  "simulation_ids": {},
+  "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+  "corridors": [
+    {
+      "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+      "corridor": "Palm Road: Ladies Club Square - GPO Square"
+    }
+  ],
+  "created_at": "2026-10-05T14:20:09+05:30",
+  "expires_at": "2026-10-05T16:20:09+05:30",
+  "files": [
+    {
+      "name": "network_editor.html",
+      "role": "visualization",
+      "content_type": "text/html; charset=utf-8",
+      "encoding": "gzip+base64",
+      "size_bytes": 967692,
+      "sha256": "8a932d53981425a7cd210fb70d5c841f39b4fcadb07240efe55ff97835101f3e",
+      "data": "H4sIAAAAAAAC/+y965Jcx5Em…"
+    }
+  ]
+}

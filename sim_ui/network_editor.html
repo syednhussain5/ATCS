@@ -176,7 +176,7 @@ const SERVER = !window.SIM;           // served by atcs_sim_server.py (can run n
 // set when the page is delivered to another system (vissim_queue_worker.py -> RabbitMQ): viewer only, report embedded
 const EMBED = window.SIM_EMBED || {};
 const STYLES = ["https://tiles.openfreemap.org/styles/liberty", "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"];
-const RUN_LAYERS = ["roads", "conns", "lanes", "marks-dash", "marks-edge", "fl-glow", "stops", "dcp", "queue", "input", "route", "tt", "veh"];
+const RUN_LAYERS = ["roads", "conns", "lanes", "marks-dash", "marks-edge", "fl-glow", "stops", "dcp", "queue", "input", "route", "tt", "veh", "veh3d"];
 const FL = "#8e24aa", FL_LIGHT = "#d9a7e6";
 let flTags = [];
 const NAGPUR = [79.0658, 21.1540];
@@ -194,7 +194,11 @@ const CAR_COLORS = ["#1b1b1b", "#e9e9e9", "#b9bdc3", "#8b1a1a", "#c0392b", "#274
 // ---------------------------------------------------------------- geometry: model metres -> lon/lat
 function makeGeo(g) {
   const rot = -g.rot * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot), R = g.R, k = R * Math.cos(g.lat0 * Math.PI / 180);
-  return {ll: (x, y) => { const xr = x * c - y * s, yr = x * s + y * c; return [g.lon0 + xr / k * 180 / Math.PI, g.lat0 + yr / R * 180 / Math.PI]; }};
+  return {ll: (x, y) => { const xr = x * c - y * s, yr = x * s + y * c; return [g.lon0 + xr / k * 180 / Math.PI, g.lat0 + yr / R * 180 / Math.PI]; },
+          en: (x, y) => [x * c - y * s, x * s + y * c],                     // model metres -> metres east / north of lon0, lat0
+          xy: (lon, lat) => { const xr = (lon - g.lon0) * Math.PI / 180 * k, yr = (lat - g.lat0) * Math.PI / 180 * R;
+                              return [xr * c + yr * s, -xr * s + yr * c]; },
+          rotDeg: -g.rot};
 }
 const ring = (r) => r.map((p) => geo.ll(p[0], p[1]));
 function fc(features) { return {type: "FeatureCollection", features}; }
@@ -405,6 +409,7 @@ async function start(d) {
   for (const id of RUN_LAYERS) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
   if (map.getSource("marks")) map.removeSource("marks");
   flTags.forEach((m) => m.remove()); flTags = [];
+  V3 = null;
   buildLayers();
   setBg(BG);
   refreshJunctionMarkers();
@@ -438,8 +443,9 @@ function buildLayers() {
   map.addSource("fl-glow", {type: "geojson", data: fc((d.slips || []).map((s, i) => ({type: "Feature", id: i, properties: {i},
     geometry: {type: "LineString", coordinates: s.line.map((p) => geo.ll(p[0], p[1]))}})))});
   map.addLayer({id: "fl-glow", type: "line", source: "fl-glow", layout: {"line-cap": "round", "line-join": "round", visibility: vis.fl !== false ? "visible" : "none"},
+    // ~4.5 m wide on the ground (the slip lane + a thin margin) from zoom 17; at least 3 px below
     paint: {"line-color": FL, "line-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17.5, 0.55, 19, 0.35],
-            "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 3, 16, 6, 18, 14, 20, 40]}}, B);
+            "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 3, 16.5, 3, 18, 8, 20, 32, 22, 128]}}, B);
   for (const s of d.slips || []) {
     const el = document.createElement("div"); el.className = "fltag";
     el.innerHTML = `FREE LEFT ${esc(s.from)}→${esc(s.to)} <small>${s.k && s.k.share_pct != null ? fmt(s.k.share_pct, 0) + "%" : ""}</small>`;
@@ -470,6 +476,7 @@ function buildLayers() {
   map.addSource("veh", {type: "geojson", data: fc([])});
   map.addLayer({id: "veh", type: "fill-extrusion", source: "veh", paint: {"fill-extrusion-color": ["get", "c"],
     "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-opacity": 1}});
+  if (THREE) addVeh3d();                        // 3D vehicle models (else the boxes of the "veh" layer)
   for (const o of OBJ) if (vis[o.key] === false) for (const l of o.layers) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", "none");
 }
 // free-left labels only where the slips are big enough to see
@@ -506,6 +513,156 @@ function vehParts(v, cx, cy, hdg, id) {
       return [P(-half, half, 1.75, 0.22, 1.02, col), P(-half * 0.55, half * 0.35, 1.58, 1.02, 1.48, "#2c3440")]; }
   }
 }
+// ---------------------------------------------------------------- 3D vehicle models (three.js)
+// Car-shaped models instead of boxes: painted body with glass, wheels and lights; buses, trucks, auto-rickshaws and
+// two-wheelers with riders. Drawn by three.js in a MapLibre custom layer, one instanced mesh per part and class.
+// three.js comes from unpkg like MapLibre; without it (offline) the vehicles stay boxes.
+let THREE = null, V3 = null;
+import("https://unpkg.com/three@0.160.0/build/three.module.min.js").then((m) => {
+  THREE = m;
+  if (SIM && map && map.getSource("veh") && !V3) { addVeh3d(); frame(true); }
+}).catch(() => {});
+const PAL = {car: CAR_COLORS, two_wheeler: ["#2a2a2a", "#8b0000", "#1f3f7a", "#3b3b3b", "#6d6d6d"],
+  bus: ["#c0392b", "#d35400", "#1f4e79", "#e6e6e6"], truck: ["#1f4e79", "#b03a2e", "#d68910"], auto: ["#f4c20d", "#e8b80b"],
+  rider: ["#34495e", "#7f8c8d", "#c0392b", "#2980b9", "#27ae60", "#8e44ad", "#d35400", "#ecf0f1"],
+  helmet: ["#111111", "#f2f2f2", "#c0392b", "#1f4e79", "#f1c40f"]};
+function v3Models() {
+  const T = THREE;
+  const box = (lx, ly, lz, x, y, z) => new T.BoxGeometry(lx, ly, lz).translate(x, y, z);
+  const wheel = (r, w, x, y) => new T.CylinderGeometry(r, r, w, 14).translate(x, y, r);
+  const side = (pts, w) =>                // side profile [[x, z], ...] (metres) extruded across the width w
+    new T.ExtrudeGeometry(new T.Shape(pts.map(([x, z]) => new T.Vector2(x, z))), {depth: w, bevelEnabled: false})
+      .rotateX(Math.PI / 2).translate(0, w / 2, 0);
+  const merge = (list) => {               // one geometry (positions + normals) per part
+    const gs = list.map((g) => g.index ? g.toNonIndexed() : g);
+    const n = gs.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    let o = 0;
+    for (const g of gs) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+    const m = new T.BufferGeometry();
+    m.setAttribute("position", new T.BufferAttribute(pos, 3)); m.setAttribute("normal", new T.BufferAttribute(nor, 3));
+    return m;
+  };
+  const pair = (f, y) => merge([f(y), f(-y)]);
+  // vehicle frame: x forward, y left, z up (metres); L0 = the length the model is drawn for (scaled to each vehicle)
+  return {
+    car: {L0: 4.4, parts: {
+      paint: side([[-2.2, 0.3], [2.2, 0.3], [2.22, 0.62], [1.95, 0.8], [1.12, 0.9], [0.44, 1.38], [-0.98, 1.42], [-1.72, 1.0], [-2.16, 0.94], [-2.22, 0.62]], 1.74),
+      glass: side([[-1.96, 0.93], [1.18, 0.93], [0.615, 1.33], [-1.257, 1.33]], 1.8),
+      tyre: merge([[1.36, 0.79], [1.36, -0.79], [-1.36, 0.79], [-1.36, -0.79]].map(([x, y]) => wheel(0.32, 0.24, x, y))),
+      head: pair((y) => box(0.05, 0.36, 0.13, 2.215, y, 0.68), 0.56),
+      tail: pair((y) => box(0.05, 0.32, 0.12, -2.215, y, 0.76), 0.6)}},
+    bus: {L0: 11, parts: {
+      paint: merge([box(11, 2.5, 2.65, 0, 0, 1.68), box(10.6, 2.3, 0.12, 0, 0, 3.06)]),
+      glass: box(10.45, 2.56, 1.0, 0.3, 0, 1.98),
+      tyre: merge([[3.7, 1.02], [3.7, -1.02], [-3.3, 1.02], [-3.3, -1.02]].map(([x, y]) => wheel(0.5, 0.32, x, y))),
+      head: pair((y) => box(0.05, 0.4, 0.18, 5.51, y, 0.72), 0.85),
+      tail: pair((y) => box(0.05, 0.3, 0.25, -5.51, y, 0.9), 0.9)}},
+    truck: {L0: 7.5, parts: {
+      paint: box(2.1, 2.36, 2.1, 2.65, 0, 1.6),
+      glass: merge([box(0.05, 2.1, 0.75, 3.715, 0, 2.08), box(1.3, 2.4, 0.62, 2.9, 0, 2.1)]),
+      cargo: box(5.2, 2.44, 2.6, -1.05, 0, 2.05),
+      dark: box(7.2, 1.9, 0.35, 0, 0, 0.62),
+      tyre: merge([[2.75, 1.0], [2.75, -1.0], [-1.6, 1.0], [-1.6, -1.0], [-2.75, 1.0], [-2.75, -1.0]].map(([x, y]) => wheel(0.48, 0.34, x, y))),
+      head: pair((y) => box(0.05, 0.32, 0.16, 3.72, y, 0.85), 0.85),
+      tail: pair((y) => box(0.05, 0.25, 0.2, -3.67, y, 0.9), 0.95)}},
+    auto: {L0: 2.9, parts: {
+      paint: merge([box(2.3, 1.3, 0.6, -0.2, 0, 0.62), box(0.55, 0.7, 0.55, 1.2, 0, 0.62)]),
+      canopy: merge([box(1.9, 1.3, 0.08, -0.35, 0, 1.78), box(0.08, 1.3, 0.85, -1.26, 0, 1.33), box(0.07, 1.26, 0.07, 0.58, 0, 1.72)]),
+      glass: box(0.05, 1.1, 0.62, 0.6, 0, 1.28),
+      tyre: merge([wheel(0.22, 0.12, 1.15, 0), wheel(0.22, 0.12, -0.85, 0.56), wheel(0.22, 0.12, -0.85, -0.56)]),
+      head: box(0.05, 0.22, 0.12, 1.49, 0, 0.8)}},
+    two_wheeler: {L0: 1.9, parts: {
+      paint: merge([box(1.3, 0.3, 0.32, 0.05, 0, 0.62), box(0.5, 0.26, 0.2, 0.3, 0, 0.84)]),
+      dark: merge([box(0.62, 0.3, 0.1, -0.3, 0, 0.83), box(0.06, 0.62, 0.05, 0.62, 0, 1.08), box(0.08, 0.06, 0.34, 0.6, 0, 0.9)]),
+      rider: merge([box(0.34, 0.42, 0.56, -0.2, 0, 1.18), box(0.44, 0.34, 0.18, -0.05, 0, 0.92)]),
+      helmet: new T.SphereGeometry(0.15, 12, 8).translate(-0.12, 0, 1.62),
+      tyre: merge([wheel(0.3, 0.1, 0.66, 0), wheel(0.3, 0.1, -0.66, 0)])}}};
+}
+function addVeh3d() {
+  if (!THREE || !SIM || V3 || !map) return;
+  const T = THREE, g = SIM.meta.geo, models = v3Models();
+  const mat = {paint: new T.MeshPhongMaterial({color: 0xffffff, shininess: 80, specular: 0x4a4a4a}),
+    glass: new T.MeshPhongMaterial({color: 0x1a2330, shininess: 120, specular: 0x8899aa}),
+    tyre: new T.MeshLambertMaterial({color: 0x151515}), dark: new T.MeshLambertMaterial({color: 0x2b2b2b}),
+    head: new T.MeshBasicMaterial({color: 0xfff3c4}), tail: new T.MeshBasicMaterial({color: 0xd01b1b}),
+    cargo: new T.MeshLambertMaterial({color: 0xa7a28f}), canopy: new T.MeshLambertMaterial({color: 0x1e5631}),
+    rider: new T.MeshLambertMaterial({color: 0xffffff}), helmet: new T.MeshPhongMaterial({color: 0xffffff, shininess: 90}),
+    halo: new T.MeshBasicMaterial({color: FL_LIGHT, transparent: true, opacity: 0.85, depthWrite: false})};
+  const colored = {paint: 1, rider: 1, helmet: 1};             // parts with a colour per vehicle
+  const cap = {};
+  for (const v of SIM.vehicles) { const k = models[v.c] ? v.c : "car"; cap[k] = (cap[k] || 0) + 1; }
+  const scene = new T.Scene();
+  scene.add(new T.HemisphereLight(0xffffff, 0x5c5c5c, 2.4));
+  const sun = new T.DirectionalLight(0xffffff, 1.8); sun.position.set(-120, -80, 220); scene.add(sun);
+  const cls = {};
+  for (const [k, mdl] of Object.entries(models)) {
+    if (!cap[k]) continue;
+    cls[k] = {L0: mdl.L0, i: 0, parts: Object.entries(mdl.parts).map(([pn, geom]) => {
+      const mesh = new T.InstancedMesh(geom, mat[pn], cap[k]);
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      if (colored[pn]) mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap[k] * 3), 3);
+      mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
+      return {pn, mesh};
+    })};
+  }
+  const nfl = SIM.vehicles.filter((v) => v.fl).length;
+  const halo = nfl ? new T.InstancedMesh(new T.BoxGeometry(1, 1, 0.04).translate(0, 0, 0.03), mat.halo, nfl) : null;
+  if (halo) { halo.frustumCulled = false; halo.count = 0; scene.add(halo); }
+  const mc = maplibregl.MercatorCoordinate.fromLngLat([g.lon0, g.lat0], 0), s = mc.meterInMercatorCoordinateUnits();
+  const base = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(s, -s, s));   // metres east/north/up
+  const camera = new T.Camera(), dummy = new T.Object3D(), colors = {};
+  const color = (hex) => colors[hex] || (colors[hex] = new T.Color(hex));
+  let renderer = null;
+  map.addLayer({id: "veh3d", type: "custom", renderingMode: "3d",
+    onAdd(m, gl) { renderer = new T.WebGLRenderer({canvas: m.getCanvas(), context: gl, antialias: true}); renderer.autoClear = false; },
+    render(gl, matrix) {
+      camera.projectionMatrix = new T.Matrix4().fromArray(matrix).multiply(base);
+      renderer.resetState();
+      renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      renderer.render(scene, camera);
+    }});
+  map.setLayoutProperty("veh", "visibility", "none");
+  map.getSource("veh").setData(fc([]));
+  V3 = {h: 0,
+    begin() { for (const c of Object.values(cls)) c.i = 0; this.h = 0; },
+    add(v, smp, onSlip) {
+      const c = cls[v.c] || cls.car; if (!c) return;
+      const i = c.i++, [e, n] = geo.en(smp[0], smp[1]), hv = hash(v.id), pal = PAL[v.c] || PAL.car;
+      dummy.position.set(e, n, 0);
+      dummy.rotation.set(0, 0, (smp[2] + geo.rotDeg) * Math.PI / 180);
+      dummy.scale.set(Math.min(1.6, Math.max(0.7, (v.L || c.L0) / c.L0)), 1, 1);
+      dummy.updateMatrix();
+      for (const {pn, mesh} of c.parts) {
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (pn === "paint") mesh.setColorAt(i, color(onSlip ? FL : pal[hv % pal.length]));
+        else if (pn === "rider") mesh.setColorAt(i, color(PAL.rider[(hv >>> 5) % PAL.rider.length]));
+        else if (pn === "helmet") mesh.setColorAt(i, color(PAL.helmet[(hv >>> 9) % PAL.helmet.length]));
+      }
+      if (onSlip && halo) {                       // violet patch on the road under a vehicle taking the free left
+        const w = v.c === "two_wheeler" ? 0.62 : v.c === "bus" || v.c === "truck" ? 2.5 : 1.8;
+        dummy.scale.set(Math.max(1.5, v.L) + 1.6, w + 1.4, 1); dummy.updateMatrix();
+        halo.setMatrixAt(this.h++, dummy.matrix);
+      }
+    },
+    end() {
+      for (const c of Object.values(cls)) for (const {mesh} of c.parts) {
+        mesh.count = c.i; mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+      if (halo) { halo.count = this.h; halo.instanceMatrix.needsUpdate = true; }
+      map.triggerRepaint();
+    }};
+}
+function vehicleAt(lngLat) {                      // 3D models: the vehicle nearest to a click (map features cannot be queried)
+  const q = geo.xy(lngLat.lng, lngLat.lat);
+  let best = null, bd = Infinity;
+  for (const v of SIM.vehicles) {
+    const s = sampleAt(v, simT); if (!s) continue;
+    const d = Math.hypot(s[0] - q[0], s[1] - q[1]);
+    if (d < bd) { bd = d; best = v; }
+  }
+  return best && bd <= Math.max(2.5, best.L / 2 + 1.2) ? best : null;
+}
 function sampleAt(tr, t) {
   const n = tr.p.length / 3, f = t - tr.t;
   if (f < 0 || f > n - 1) return null;
@@ -524,15 +681,17 @@ function frame(force) {
     if (sgState[sg] !== st || force) { sgState[sg] = st; for (const id of ids) map.setFeatureState({source: "stops", id}, {st}); }
   }
   const now = performance.now();
-  if (!force && now - lastVehUpdate < 45) return;
+  if (!V3 && !force && now - lastVehUpdate < 45) return;      // 3D models: every frame; boxes: GeoJSON at ~20 Hz
   lastVehUpdate = now;
   const feats = [];
   let nv = 0, nfl = 0, nflUsed = 0;
+  if (V3) V3.begin();
   for (const v of SIM.vehicles) {
     if (v.fl && v.fl[0] <= t) nflUsed++;
     if (vis.veh === false) continue;
     const s = sampleAt(v, t); if (!s) continue; nv++;
     const onSlip = v.fl && vis.fl !== false && t >= v.fl[0] - 0.6 && t <= v.fl[1] + 0.6;
+    if (V3) { if (onSlip) nfl++; V3.add(v, s, onSlip); continue; }
     const parts = vehParts(v, s[0], s[1], s[2], v.id);
     if (onSlip) {           // vehicle taking the free left: violet body + halo on the road
       nfl++;
@@ -543,7 +702,7 @@ function frame(force) {
     }
     feats.push(...parts);
   }
-  map.getSource("veh").setData(fc(feats));
+  if (V3) V3.end(); else map.getSource("veh").setData(fc(feats));
   $("stV").textContent = nv; $("stFL").textContent = nfl; $("stFLu").textContent = nflUsed;
   $("stT").textContent = t.toFixed(1); $("simclock").textContent = clockText(t); $("stClock").textContent = clockText(t, true);
   $("timeline").value = t;
@@ -583,7 +742,7 @@ const OBJ = [
   {key: "tt", label: "Travel time sections", icon: "#1db954", layers: ["tt"], count: () => (SIM.objects.tt || []).length},
   {key: "labels", label: "Nodes (all Nagpur junctions)", icon: "#1f5fbf", layers: [], count: () => (NET ? NET.junctions.length : 0)},
   {key: "corr", label: "Corridor routes (OSM)", icon: "#8fb0e8", layers: ["corr-hl"], count: () => (NET ? NET.corridors.length : 0)},
-  {key: "veh", label: "Vehicles in network", icon: "#c0392b", layers: ["veh"], count: () => SIM.vehicles.length},
+  {key: "veh", label: "Vehicles in network", icon: "#c0392b", layers: ["veh", "veh3d"], count: () => SIM.vehicles.length},
 ];
 Object.assign(vis, {lanes: true, conns: true, marks: true, stops: true, veh: true, labels: true, corr: true, fl: true,
                     dcp: false, queue: false, input: false, route: false, tt: false});
@@ -682,19 +841,21 @@ function showSlip(s) {
     ["Travel time / delay", `${fmt(k.avg_travel_time_s, 1)} s / ${fmt(k.avg_delay_s, 1)} s per vehicle (from 80 m before the stop line)`],
     ["On it now", `${SIM.vehicles.filter((v) => v.fl && v.fl[2] === s.id && simT >= v.fl[0] - 0.6 && simT <= v.fl[1] + 0.6).length} vehicles (drawn violet)`]]);
 }
+function showVehicle(v) {
+  if (!v) return;
+  const s = sampleAt(v, simT), sl = v.fl ? (SIM.slips || []).find((x) => x.id === v.fl[2]) : null;
+  qv("Vehicle", [["No", esc(v.id)], ["Type", esc(String(v.c).replace("_", "-"))], ["Vissim vehicle type", v.vt],
+    ["Length", fmt(v.L, 1) + " m"], ["Speed", s ? fmt(s[3], 1) + " km/h" : "–"], ["In network since", v.t + " s"],
+    ["Free left", sl ? `<b style="color:${FL}">yes</b> · ${esc(sl.j)} ${esc(sl.from)}→${esc(sl.to)} at ${fmt(v.fl[0], 0)}–${fmt(v.fl[1], 0)} s` : "no"]]);
+}
 function onMapClick(e) {
   if (!SIM) return;
+  if (V3 && vis.veh !== false) { const v = vehicleAt(e.lngLat); if (v) return showVehicle(v); }
   const layers = ["veh", "stops", "fl-glow", "lanes", "conns", "dcp", "queue", "input", "route", "tt"].filter((l) => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
   const f = map.queryRenderedFeatures(e.point, {layers})[0];
   if (!f) return;
   const p = f.properties, L = f.layer.id;
-  if (L === "veh") {
-    const v = SIM.vehicles.find((x) => x.id === p.id), s = v && sampleAt(v, simT);
-    const sl = v && v.fl ? (SIM.slips || []).find((x) => x.id === v.fl[2]) : null;
-    return qv("Vehicle", [["No", esc(p.id)], ["Type", esc(p.cls.replace("_", "-"))], ["Vissim vehicle type", v ? v.vt : "–"],
-      ["Length", v ? fmt(v.L, 1) + " m" : "–"], ["Speed", s ? fmt(s[3], 1) + " km/h" : "–"], ["In network since", v ? v.t + " s" : "–"],
-      ["Free left", sl ? `<b style="color:${FL}">yes</b> · ${esc(sl.j)} ${esc(sl.from)}→${esc(sl.to)} at ${fmt(v.fl[0], 0)}–${fmt(v.fl[1], 0)} s` : "no"]]);
-  }
+  if (L === "veh") return showVehicle(SIM.vehicles.find((x) => x.id === p.id));
   if (L === "stops") return showStage(p.j, p.s);
   if (L === "fl-glow") return showSlip(SIM.slips[p.i]);
   if (L === "conns" && p.fl) { const sl = (SIM.slips || []).find((x) => x.id === p.id); if (sl) return showSlip(sl); }
@@ -773,6 +934,7 @@ function renderTab() {
   } else if (currentTab === "freeleft") {
     const sl = SIM.slips || [];
     const others = NET.junctions.filter((j) => !SIM.junctions.some((x) => x.name === j.name) && j.stages.some((s) => s.fl));
+    const noSlip = NET.junctions.filter((j) => SIM.junctions.some((x) => x.name === j.name) && !j.stages.some((s) => s.fl)).map((j) => j.name);
     let h = `<table class="list"><tr><th class="l">Junction</th><th class="l">Free left</th><th class="l">From (approach)</th><th class="l">To (exit)</th>
       <th>Vehicles</th><th>veh/h</th><th>Share of approach %</th><th>Left-turn share used %</th><th>Travel time s</th><th>Delay s</th><th class="l">Type · source</th></tr>`;
     for (const s of sl) { const k = s.k || {};
@@ -787,13 +949,18 @@ function renderTab() {
       releases onto that lane (drawn violet on the map, with the vehicles taking it).
       The ATCS feed does not record turning movements, so how many vehicles turn left is not measured: the left-turn share starts at 18 % and is
       fitted so the next junction receives its recorded count, kept within 5–40 %. The vehicles, share, travel time and delay are measured on the slip in Vissim.
-      Junctions without a slip lane (Mohd Rafi, GPO, Ahinsa) turn left with their stage's green.</p>`;
+      ${noSlip.length ? `Junctions without a slip lane (${esc(noSlip.join(", "))}) turn left with their stage's green.` : ""}</p>`;
     B.innerHTML = h;
     for (const tr of B.querySelectorAll("tr[data-slip]")) tr.onclick = () => { const s = sl.find((x) => x.id === +tr.dataset.slip); showSlip(s);
       if (map) map.flyTo({center: geo.ll(s.p[0], s.p[1]), zoom: 18.6, pitch: map.getPitch() > 5 ? 60 : 0, bearing: map.getBearing(), speed: 1.4}); };
   } else if (currentTab === "inputs") {
     const s = R.simulation || {};
-    B.innerHTML = `<table class="list"><tr><th class="l">Item</th><th class="l">Value</th></tr>` + [["Run", s.run_id], ["Scenario", s.scenario_name], ["Network", s.corridor_id || s.network],
+    // ATCS ids: of the delivered page (SIM_EMBED), else of the run's results (simulation_results.json)
+    const sids = Object.entries(EMBED.simulation_ids || s.simulation_ids || {});
+    const atcs = [["Scenario ID", EMBED.scenario_id || s.scenario_id], ["ATCS run ID", EMBED.run_id || s.atcs_run_id],
+      ["Simulation ID", EMBED.simulation_id || s.simulation_id || (sids.length ? sids.map(([j, v]) => `${j}: ${v}`).join(" · ") : null)],
+      ["Request ID", EMBED.request_id]].filter(([, v]) => v);
+    B.innerHTML = `<table class="list"><tr><th class="l">Item</th><th class="l">Value</th></tr>` + [...atcs, ["Run", s.run_id], ["Scenario", s.scenario_name], ["Network", s.corridor_id || s.network],
       ["Simulator", s.simulator], ["Signal control", s.signal_control], ["Demand", s.demand], ["Recorded date", s.recorded_date], ["Simulated period", s.simulated_period_s + " s (warm-up " + s.warmup_s + " s)"],
       ["Capacity method", s.capacity_method], ["PCU factors", JSON.stringify(s.pcu_factors)], ["Base map", "OpenStreetMap (OpenFreeMap vector tiles, 3D buildings) · CARTO · Esri World Imagery"]]
       .map(([k, v]) => `<tr><td class="l">${esc(k)}</td><td class="l">${esc(v)}</td></tr>`).join("") +

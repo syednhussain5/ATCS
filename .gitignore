@@ -52,3 +52,10 @@ vissim_models/
 
 # Results saved by vissim_result_receiver.py
 vissim_results/
+
+# Local Claude Code settings
+.claude/
+
+# Generated demo runs and outputs
+priority_demo/runs/
+priority_demo/vissim_demo/output/

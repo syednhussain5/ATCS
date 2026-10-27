@@ -29,7 +29,8 @@ Scenario JSON (all keys optional):
                   "green_splits_s": {"GPO Square": {"S1": 30, "S2": 25, "S3": 20, "S4": 35}},
                   "stage_order": {"GPO Square": ["S1", "S2", "S3", "S4"]},
                   "offsets_s": {"Ladies Club Square": 0, "GPO Square": 30},
-                  "coordination": {"route": ["Mohd Rafi Square", "Ladies Club Square", "Ahinsa Chowk"]}},
+                  "coordination": {"route": ["Mohd Rafi Square", "Ladies Club Square", "Ahinsa Chowk"],
+                                   "directions": "both" | "forward"}},     # both: two-way offsets (default)
   "simulation": {"warmup_s": 60, "duration_s": 480, "random_seed": 42}
 }
 RabbitMQ 'simulation_scenario' requests are accepted too: 'common_cycle_time_s' and
