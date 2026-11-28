@@ -4,7 +4,7 @@ Every ATCS simulation input arrives over RabbitMQ and is simulated in PTV Vissim
 The results go back over RabbitMQ as JSON messages with every calculated metric, including fuel use and exhaust
 emissions (CO2, CO, HC, NOx, PM) of every approach, junction, road and corridor (7–11 KB per junction or corridor,
 about 25 KB for a 2-junction scenario or forecast), and the self-contained 3D replay page of every run as a separate
-message that is kept for 2 hours.
+message that is kept for 24 hours.
 Message formats, every metric key and samples: [docs/VISSIM_INTEGRATION_GUIDE.md](docs/VISSIM_INTEGRATION_GUIDE.md),
 section 8, and [docs/samples/](docs/samples/).
 
@@ -14,7 +14,7 @@ section 8, and [docs/samples/](docs/samples/).
 | | | `corridor_performance_queue` | `corridor-performance`, one per corridor (directions, roads, green wave) |
 | Scenario | `simulation_scenario` | `simulation_scenario_response` | `scenario-simulation`, one per scenario |
 | Forecast (per junction, collected per forecast slot) | `simulation-forecast` | `forecast-response` | `forecast-simulation`, one per corridor of each slot |
-| 3D replay page (HTML) of every run above | – | `vissim_simulation_viewer` | `vissim-simulation-viewer`, deleted by RabbitMQ after 2 h |
+| 3D replay page (HTML) of every run above | – | `vissim_simulation_viewer` | `vissim-simulation-viewer`, deleted by RabbitMQ after 24 h |
 | Direct Vissim request (tests) | `vissim_simulation_request` | `vissim_simulation_response` | `vissim-simulation-result` |
 
 ## Deploy on a Windows PC
@@ -97,5 +97,7 @@ a non-root user on a read-only file system, and Docker shows it as unhealthy whi
 | `vissim_scenarios/` | Example scenarios |
 | `tools/` | `vissim_request_publisher.py` (test sender), `vissim_result_receiver.py` (viewing machine, Linux or any OS) with its `Dockerfile`, `compose.yaml` and `.env.example` |
 | `vissim_models/` | Run folders (`5min_…`, `scenario_…`, `forecast_…`, `rmq_…`, deleted after `keep_runs_days`) and `_queue/` (worker state, `worker.log`) |
-| `docs/` | Integration guide (message formats: section 8), metrics notes |
-| `_archive/` | Removed: old formula-based workers, GIS dashboard, local web UI, their Docker setup, one-off scripts, old runs |
+| `docs/` | Integration guide (message formats: section 8), KT handover, metrics notes |
+| `tools/` analysis scripts | `forecast_vs_actual.py`, `validate_corridor_kpis.py`, `corridor_trend_check.py`: checks of forecasts and corridor metrics |
+| `sumo_sim/` | Experimental SUMO engine (not connected to RabbitMQ; see its README) |
+| `frontend_handoff/` | Junction map geometry for the ATCS frontend team |

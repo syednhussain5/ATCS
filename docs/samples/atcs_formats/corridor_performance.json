@@ -1,0 +1,397 @@
+{
+  "type": "corridor-performance",
+  "status": "completed",
+  "request_id": "periodic_file_20261002_215055",
+  "timestamp": "2026-11-25T13:35:21+05:30",
+  "corridor_id": "847e19e5-9202-4786-b599-535e634c47e7",
+  "corridor_name": "West High Court Road: Ahinsa Chowk - Ladies Club Square - Mohd Rafi Square",
+  "total_corridor_length_m": 951.5,
+  "window": {
+    "start": "2026-09-17T12:34:44+05:30",
+    "end": "2026-09-17T12:41:42+05:30"
+  },
+  "period_summary": {
+    "time_range": "12:34:44 - 12:41:42",
+    "duration_minutes": 7,
+    "cycles_aggregated": 4,
+    "title": "5-minute corridor performance"
+  },
+  "both_directions": {
+    "direction": "BOTH",
+    "los": "C",
+    "vehicles": 26,
+    "total_vehicles": 228,
+    "travel_time_s": 124.3,
+    "avg_delay_s": 41.2,
+    "avg_speed_kmh": 27.5,
+    "green_wave_efficiency_pct": 38.5,
+    "corridor_pcu": 171.3,
+    "combined_capacity_pcu": 255.9,
+    "pcu_demand": 171.3,
+    "capacity_pcu": 255.9,
+    "vc_ratio": 0.67,
+    "queued_vehicles": 32.1,
+    "stopped_delay_s": 28.9,
+    "stops_per_vehicle": 1.04,
+    "green_band_s": 11.3,
+    "flow_status": "stable",
+    "emissions": {
+      "co2_kg_h": 252.3,
+      "fuel_l_h": 100.35,
+      "nox_g_h": 1241.6,
+      "co_g_h": 2038.8,
+      "pm_g_h": 102.52,
+      "hc_g_h": 561.8,
+      "idling_co2_pct": 9.2,
+      "vehicle_km_h": 2262.4
+    }
+  },
+  "directions": [
+    {
+      "direction": "northbound",
+      "dir_code": "NB",
+      "route_key": "NB",
+      "from_junction": "Ahinsa Chowk",
+      "from_junction_id": "226b07b1-419b-449a-8e2b-f11122223333",
+      "to_junction": "Mohd Rafi Square",
+      "to_junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+      "entry_stage": "S3",
+      "exit_stage": "S1",
+      "length_m": 950.5,
+      "vehicles": 10,
+      "total_vehicles": 136,
+      "travel_time_s": 133.7,
+      "avg_delay_s": 50.2,
+      "avg_speed_kmh": 25.6,
+      "green_wave_efficiency_pct": 0.0,
+      "corridor_pcu": 85.3,
+      "capacity_pcu": 102.1,
+      "pcu_demand": 85.3,
+      "vc_ratio": 0.84,
+      "los": "C",
+      "level_of_service": "C",
+      "queued_vehicles": 21.3,
+      "total_queue_length_meters": 42.1,
+      "avg_queue_length_meters": 21.1,
+      "queue_analytics": {
+        "source": "roads",
+        "total_queue_length_meters": 42.1,
+        "avg_queue_length_meters": 21.1,
+        "max_queue_meters": 65.8,
+        "queue_storage_m": 861.5,
+        "total_queued_vehicles": 21.3
+      },
+      "progression_efficiency_pct": 27.1,
+      "green_band_s": 4.9,
+      "stopped_delay_s": 32.7,
+      "stops_per_vehicle": 1.9,
+      "free_flow_travel_time_s": 83.5,
+      "speed_pct_of_free_flow": 62.5,
+      "travel_time_index": 1.6,
+      "arrivals_on_green_pct": 15.0,
+      "notes": [
+        "fewer than 20 vehicles drove the whole corridor in this direction during the window"
+      ],
+      "roads": [
+        {
+          "road": "West High Court Road (South)",
+          "from_junction": "Ahinsa Chowk",
+          "from_junction_id": "226b07b1-419b-449a-8e2b-f11122223333",
+          "to_junction": "Ladies Club Square",
+          "to_junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+          "from_stage": "S3",
+          "to_stage": "S4",
+          "length_m": 419.0,
+          "vehicles": 10,
+          "los": "C",
+          "avg_delay_s": 33.0,
+          "avg_speed_kmh": 21.7,
+          "travel_time_s": 69.3,
+          "free_flow_travel_time_s": 36.3,
+          "travel_time_index": 1.91,
+          "speed_pct_of_free_flow": 52.4,
+          "arrivals_on_green_pct": 0.0,
+          "avg_queue_length_m": 19.0,
+          "max_queue_length_m": 56.4,
+          "queue_length_meters": 19.0,
+          "queue_length_m": 19.0,
+          "queue_storage_m": 386.7,
+          "green_wave_efficiency_pct": 0.0,
+          "green_band_s": 0.0,
+          "emissions": {
+            "co2_kg_h": 43.3,
+            "fuel_l_h": 17.81,
+            "nox_g_h": 196.2,
+            "co_g_h": 443.3,
+            "pm_g_h": 10.39,
+            "hc_g_h": 138.1,
+            "idling_co2_pct": 15.6,
+            "vehicle_km_h": 511.0
+          },
+          "progression": {
+            "cycles": 3,
+            "ideal_offset_s": 35.6,
+            "actual_offset_s": 73.7,
+            "offset_error_s": 38.1,
+            "progression_time_s": 35.6,
+            "progression_speed_kmh": 42.0,
+            "green_band_pct_of_cycle": 0.0
+          }
+        },
+        {
+          "road": "West High Court Road (North)",
+          "from_junction": "Ladies Club Square",
+          "from_junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+          "to_junction": "Mohd Rafi Square",
+          "to_junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+          "from_stage": "S4",
+          "to_stage": "S3",
+          "length_m": 498.0,
+          "vehicles": 10,
+          "los": "B",
+          "avg_delay_s": 17.1,
+          "avg_speed_kmh": 29.4,
+          "travel_time_s": 61.6,
+          "free_flow_travel_time_s": 44.6,
+          "travel_time_index": 1.38,
+          "speed_pct_of_free_flow": 72.3,
+          "arrivals_on_green_pct": 30.0,
+          "avg_queue_length_m": 23.1,
+          "max_queue_length_m": 65.8,
+          "queue_length_meters": 23.1,
+          "queue_length_m": 23.1,
+          "queue_storage_m": 474.8,
+          "green_wave_efficiency_pct": 10.0,
+          "green_band_s": 9.8,
+          "emissions": {
+            "co2_kg_h": 66.0,
+            "fuel_l_h": 27.03,
+            "nox_g_h": 338.3,
+            "co_g_h": 699.1,
+            "pm_g_h": 22.26,
+            "hc_g_h": 214.1,
+            "idling_co2_pct": 10.4,
+            "vehicle_km_h": 786.2
+          },
+          "progression": {
+            "cycles": 3,
+            "ideal_offset_s": 44.7,
+            "actual_offset_s": 51.7,
+            "offset_error_s": 9.4,
+            "progression_time_s": 44.7,
+            "progression_speed_kmh": 40.7,
+            "green_band_pct_of_cycle": 9.8
+          }
+        }
+      ],
+      "junctions_passed": [
+        {
+          "junction": "Ahinsa Chowk",
+          "junction_id": "226b07b1-419b-449a-8e2b-f11122223333",
+          "stage": "S3",
+          "los": "A",
+          "vc_ratio": 0.24,
+          "avg_delay_s": 7.7
+        },
+        {
+          "junction": "Ladies Club Square",
+          "junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+          "stage": "S4",
+          "los": "C",
+          "vc_ratio": 0.79,
+          "avg_delay_s": 32.9
+        },
+        {
+          "junction": "Mohd Rafi Square",
+          "junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+          "stage": "S3",
+          "los": "B",
+          "vc_ratio": 0.85,
+          "avg_delay_s": 17.0
+        }
+      ]
+    },
+    {
+      "direction": "southbound",
+      "dir_code": "SB",
+      "route_key": "SB",
+      "from_junction": "Mohd Rafi Square",
+      "from_junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+      "to_junction": "Ahinsa Chowk",
+      "to_junction_id": "226b07b1-419b-449a-8e2b-f11122223333",
+      "entry_stage": "S1",
+      "exit_stage": "S3",
+      "length_m": 951.5,
+      "vehicles": 16,
+      "total_vehicles": 92,
+      "travel_time_s": 118.5,
+      "avg_delay_s": 35.6,
+      "avg_speed_kmh": 28.9,
+      "green_wave_efficiency_pct": 62.5,
+      "corridor_pcu": 86.0,
+      "capacity_pcu": 153.8,
+      "pcu_demand": 86.0,
+      "vc_ratio": 0.56,
+      "los": "B",
+      "level_of_service": "B",
+      "queued_vehicles": 10.8,
+      "total_queue_length_meters": 36.7,
+      "avg_queue_length_meters": 18.4,
+      "queue_analytics": {
+        "source": "roads",
+        "total_queue_length_meters": 36.7,
+        "avg_queue_length_meters": 18.4,
+        "max_queue_meters": 103.6,
+        "queue_storage_m": 861.7,
+        "total_queued_vehicles": 10.8
+      },
+      "progression_efficiency_pct": 71.6,
+      "green_band_s": 15.6,
+      "stopped_delay_s": 26.5,
+      "stops_per_vehicle": 0.5,
+      "free_flow_travel_time_s": 82.9,
+      "speed_pct_of_free_flow": 70.0,
+      "travel_time_index": 1.43,
+      "arrivals_on_green_pct": 75.0,
+      "notes": [
+        "fewer than 20 vehicles drove the whole corridor in this direction during the window"
+      ],
+      "roads": [
+        {
+          "road": "West High Court Road (North)",
+          "from_junction": "Mohd Rafi Square",
+          "from_junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+          "to_junction": "Ladies Club Square",
+          "to_junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+          "from_stage": "S1",
+          "to_stage": "S2",
+          "length_m": 498.0,
+          "vehicles": 16,
+          "los": "A",
+          "avg_delay_s": 4.9,
+          "avg_speed_kmh": 37.2,
+          "travel_time_s": 48.9,
+          "free_flow_travel_time_s": 44.0,
+          "travel_time_index": 1.11,
+          "speed_pct_of_free_flow": 90.0,
+          "arrivals_on_green_pct": 93.8,
+          "avg_queue_length_m": 26.2,
+          "max_queue_length_m": 103.6,
+          "queue_length_meters": 26.2,
+          "queue_length_m": 26.2,
+          "queue_storage_m": 475.4,
+          "green_wave_efficiency_pct": 87.5,
+          "green_band_s": 20.0,
+          "emissions": {
+            "co2_kg_h": 112.9,
+            "fuel_l_h": 44.01,
+            "nox_g_h": 558.6,
+            "co_g_h": 707.8,
+            "pm_g_h": 58.15,
+            "hc_g_h": 163.9,
+            "idling_co2_pct": 5.5,
+            "vehicle_km_h": 729.8
+          },
+          "progression": {
+            "cycles": 3,
+            "ideal_offset_s": 44.1,
+            "actual_offset_s": 43.7,
+            "offset_error_s": 1.0,
+            "progression_time_s": 44.1,
+            "progression_speed_kmh": 41.3,
+            "green_band_pct_of_cycle": 21.7
+          }
+        },
+        {
+          "road": "West High Court Road (South)",
+          "from_junction": "Ladies Club Square",
+          "from_junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+          "to_junction": "Ahinsa Chowk",
+          "to_junction_id": "226b07b1-419b-449a-8e2b-f11122223333",
+          "from_stage": "S2",
+          "to_stage": "S1",
+          "length_m": 419.0,
+          "vehicles": 14,
+          "los": "C",
+          "avg_delay_s": 34.3,
+          "avg_speed_kmh": 21.3,
+          "travel_time_s": 70.4,
+          "free_flow_travel_time_s": 36.1,
+          "travel_time_index": 1.95,
+          "speed_pct_of_free_flow": 51.3,
+          "arrivals_on_green_pct": 56.2,
+          "avg_queue_length_m": 10.5,
+          "max_queue_length_m": 36.6,
+          "queue_length_meters": 10.5,
+          "queue_length_m": 10.5,
+          "queue_storage_m": 386.3,
+          "green_wave_efficiency_pct": 62.5,
+          "green_band_s": 10.6,
+          "emissions": {
+            "co2_kg_h": 29.3,
+            "fuel_l_h": 11.24,
+            "nox_g_h": 143.5,
+            "co_g_h": 181.2,
+            "pm_g_h": 11.31,
+            "hc_g_h": 43.6,
+            "idling_co2_pct": 11.6,
+            "vehicle_km_h": 228.1
+          },
+          "progression": {
+            "cycles": 4,
+            "ideal_offset_s": 35.6,
+            "actual_offset_s": 22.8,
+            "offset_error_s": 12.8,
+            "progression_time_s": 35.6,
+            "progression_speed_kmh": 42.1,
+            "green_band_pct_of_cycle": 10.6
+          }
+        }
+      ],
+      "junctions_passed": [
+        {
+          "junction": "Mohd Rafi Square",
+          "junction_id": "204d02f4-64da-4602-9846-3d5709852aa5",
+          "stage": "S1",
+          "los": "D",
+          "vc_ratio": 1.25,
+          "avg_delay_s": 45.9
+        },
+        {
+          "junction": "Ladies Club Square",
+          "junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+          "stage": "S2",
+          "los": "A",
+          "vc_ratio": 0.61,
+          "avg_delay_s": 4.7
+        },
+        {
+          "junction": "Ahinsa Chowk",
+          "junction_id": "226b07b1-419b-449a-8e2b-f11122223333",
+          "stage": "S1",
+          "los": "C",
+          "vc_ratio": 0.45,
+          "avg_delay_s": 30.2
+        }
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "junction": "Ahinsa Chowk",
+      "junction_id": "226b07b1-419b-449a-8e2b-f11122223333"
+    },
+    {
+      "junction": "Ladies Club Square",
+      "junction_id": "fc687dac-0063-44eb-8c64-075f5fb6407c"
+    },
+    {
+      "junction": "Mohd Rafi Square",
+      "junction_id": "204d02f4-64da-4602-9846-3d5709852aa5"
+    }
+  ],
+  "warnings": [
+    "Ahinsa Chowk: 100 % of the recorded vehicles enter the detection zone while their own stage is green: the detector logs vehicles as they discharge, not when they arrive, so the simulated delays and queues of Ahinsa Chowk come out too low",
+    "Ahinsa Chowk: the data says 310 vehicles but holds 122 vehicle records; the 122 records are simulated"
+  ]
+}

@@ -1,0 +1,4 @@
+# Eclipse SUMO (simulator binaries: sumo, sumo-gui, netconvert) and its Python APIs
+eclipse-sumo==1.24.0
+traci==1.24.0
+sumolib==1.24.0

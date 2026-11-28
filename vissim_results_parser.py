@@ -64,6 +64,7 @@ VEH_TYPE_CLASS = {100: "car", 190: "car", 200: "truck", 300: "bus", 610: "two_wh
 PED_TYPES = {510, 520}
 CLASSES = ["two_wheeler", "car", "auto", "bus", "truck"]
 DEFAULT_PCU = {"two_wheeler": 0.4, "car": 1.0, "auto": 0.5, "bus": 1.6, "truck": 1.6}
+SERIES_S = 60.0          # bin length of the per-minute series (demand_series, flow_series)
 MIN_SAT_HEADWAY_S = 15.0  # measured saturated discharge time needed before an approach reports its Vissim discharge rate
 DECEL_MARGIN_M = 30.0    # vehicles slow down this far before the back of a queue
 LOS_ORDER = "ABCDEF"
@@ -832,6 +833,81 @@ class VissimResults:
         return out
 
     # -----------------------------------------------------------------------
+    # -- per-minute series -----------------------------------------------------------------------------------
+    def demand_events(self, j, s, C):
+        """[(sim time, class)] of an approach's demand in the window, counted as for its demand_vph: the recorded
+        vehicles at their recorded arrival time; an approach fed by an upstream junction: the vehicles entering it,
+        at their unimpeded arrival time at the stop line; else the vehicles at the ATCS detection zone. Vehicles that
+        could not enter the model have no time and are left out."""
+        m, arm, a, b = self.m, f"{j}|{s}", self.warm, self.end
+        ex = ((m.get("exact_replay") or {}).get("approaches") or {}).get(arm)
+        if ex and ex.get("zone_times_s") is not None:
+            return [(float(t), c) for c in CLASSES for t in ex["zone_times_s"].get(c, []) if a <= t <= b]
+        d_det = m["detectors"].get(arm) or {}
+        pas = C["passages"][arm]
+        if pas.get("entry"):
+            v_free = max(1.0, float(d_det.get("speed_kmh") or 40.0) / 3.6)
+            run = max(0.0, float(d_det.get("stop_pos") or 0.0) - float(d_det.get("entry_pos") or 1.0)) / v_free
+            evs = [(r["t"] + run, r["type"]) for r in pas["entry"]]
+        else:
+            evs = [(r["t"], r["type"]) for r in pas["arrival"]]
+        return [(t, VEH_TYPE_CLASS.get(ty, "car")) for t, ty in evs if a <= t <= b]
+
+    def _series_counts(self, events):
+        """(bins [(t0, t1)] of SERIES_S over the window, the last one shorter when the window is not whole minutes;
+        {class: vehicles} per bin)."""
+        edges, t = [], self.warm
+        while t < self.end - 0.5:
+            edges.append((t, min(t + SERIES_S, self.end)))
+            t += SERIES_S
+        counts = [{c: 0 for c in CLASSES} for _ in edges]
+        for t, c in events:
+            if edges and self.warm <= t <= self.end:
+                counts[min(len(edges) - 1, int((t - self.warm) // SERIES_S))][c if c in CLASSES else "car"] += 1
+        return edges, counts
+
+    def _series_bins(self, edges, counts, junction):
+        def num(v):
+            return v if isinstance(v, int) else _r(v, 1)
+        base = self.t0_of.get(junction, self.t0) if junction else self.t0
+        out = []
+        for (t0, t1), mix in zip(edges, counts):
+            n, dur = sum(mix.values()), t1 - t0
+            pcu = sum(v * self.pcu.get(c, 1.0) for c, v in mix.items())
+            out.append({"from_ms": self.epoch(t0, junction) if base is not None else None,
+                        "to_ms": self.epoch(t1, junction) if base is not None else None,
+                        "duration_s": _r(dur), "vehicles": num(n), "pcu": _r(pcu, 1),
+                        "vehicles_per_hour": _r(n / dur * 3600.0) if dur > 0 else None,
+                        "pcu_per_hour": _r(pcu / dur * 3600.0) if dur > 0 else None,
+                        "vehicle_mix": {c: num(v) for c, v in mix.items()}})
+        return out
+
+    def series(self, events, junction=None):
+        """Per-minute bins of [(sim time, class)] over the window: [{from_ms, to_ms, duration_s, vehicles, pcu (in the
+        bin), vehicles_per_hour, pcu_per_hour, vehicle_mix}] (times of the junction's recording)."""
+        return self._series_bins(*self._series_counts(events), junction)
+
+    def series_mean(self, lists, junction=None):
+        """The per-minute series of several event lists, averaged (a corridor direction over its roads)."""
+        if not lists:
+            return None
+        parts = [self._series_counts(evs) for evs in lists]
+        edges = parts[0][0]
+        counts = parts[0][1] if len(parts) == 1 else \
+            [{c: sum(p[1][i][c] for p in parts) / len(parts) for c in CLASSES} for i in range(len(edges))]
+        return self._series_bins(edges, counts, junction)
+
+    @staticmethod
+    def series_sum(lists):
+        """Per-minute series added bin by bin (the two directions of a corridor: same window, same bins)."""
+        out = []
+        for bins in zip(*lists):
+            add = lambda k: _r(sum(b.get(k) or 0 for b in bins), 1)   # noqa: E731
+            out.append(dict(bins[0], vehicles=add("vehicles"), pcu=add("pcu"), vehicles_per_hour=add("vehicles_per_hour"),
+                            pcu_per_hour=add("pcu_per_hour"),
+                            vehicle_mix={c: _r(sum((b.get("vehicle_mix") or {}).get(c) or 0 for b in bins), 1) for c in CLASSES}))
+        return out
+
     def _stage_kpis(self, j, s, C):
         """All metrics of one approach (stage) over the junction's window (self.warm .. self.end)."""
         m = self.m
@@ -1178,6 +1254,8 @@ class VissimResults:
         for s in stages:
             j_out["stages"][s] = self._stage_kpis(j, s, C)
         st = list(j_out["stages"].values())
+        # demand per minute of all approaches together (demand_vph over time)
+        j_out["demand_series"] = self.series([e for s in stages for e in self.demand_events(j, s, C)], j)
         n_d = sum(x["delay_vehicles"] for x in st if x["avg_control_delay_s"] is not None)
         jd = sum(x["avg_control_delay_s"] * x["delay_vehicles"] for x in st if x["avg_control_delay_s"] is not None) / n_d if n_d else None
         j_out["avg_control_delay_s"] = _r(jd)
@@ -1187,6 +1265,10 @@ class VissimResults:
         j_out["throughput_pcu_h"] = _r(sum(x["discharged_pcu_h"] or 0 for x in st), 0)
         j_out["demand_vph"] = _r(sum(x["demand_vph"] or 0 for x in st))
         j_out["demand_pcu_h"] = _r(sum(x["demand_pcu_h"] or 0 for x in st), 0)
+        # junction capacity: sum of its stages' capacity (each stage's own green share of the cycle), so the
+        # junction-level demand_pcu_h / capacity_pcu_h matches the v/c ratio reported for its busiest stage
+        j_out["capacity_pcu_h"] = _r(sum(x["capacity_pcu_h"] or 0 for x in st if x["capacity_pcu_h"] is not None), 0) \
+            if any(x["capacity_pcu_h"] is not None for x in st) else None
         w = [(x["delay_vehicles"], x) for x in st]
         n_w = sum(n for n, x in w if x["stopped_delay_s"] is not None)
         j_out["stopped_delay_s"] = _r(sum(n * x["stopped_delay_s"] for n, x in w if x["stopped_delay_s"] is not None) / n_w) if n_w else None
@@ -1397,6 +1479,7 @@ class VissimResults:
         jx = [{"delays": [], "prof": [], "arr": 0, "green": 0} for _ in moves]
         lx = [{"recs": [], "checked": 0, "no_stop": 0} for _ in legs]
         n_wave = n_wave_ok = 0
+        after_prof = []                          # (stops, standstill s) after the first signal, as the green wave
         # speed after the first signal: from crossing the first junction's stop line to the end of the corridor
         arm0 = f"{seq[0]}|{d['entry']['stage']}"
         det0, st_r = m["detectors"].get(arm0), d["entry"].get("start_pos")
@@ -1444,6 +1527,7 @@ class VissimResults:
                 if prof is not None:
                     n_wave += 1
                     n_wave_ok += prof[0] == 0
+                    after_prof.append(prof)
         pct = lambda a, b: _r(100.0 * a / b) if b else None   # noqa: E731
         junctions = [{"corridor_vehicles": len(x["delays"]), "avg_delay_s": _r(_mean(x["delays"])),
                       "stops_per_vehicle": _r(sum(p[0] for p in x["prof"]) / len(x["prof"]), 2) if x["prof"] else None,
@@ -1459,6 +1543,8 @@ class VissimResults:
                 # per vehicle: the same vehicles and the same
                 # stretch as the green wave and the speed, so the delay falls when the green wave improves
                 "signal_delays": sig_d,
+                # stops and standstill after the first signal: the same vehicles and stretch as the green wave
+                "stops_after_first_signal": after_prof,
                 "arrivals_on_green_pct": pct(sum(x["green"] for x in downstream), sum(x["arr"] for x in downstream))}
 
     def _corridor_kpis(self, C):
@@ -1474,6 +1560,15 @@ class VissimResults:
                 recs = self.in_window(C["route_tt"].get(str(rno), [])) if rno else []
                 dm = self.db_delay(C["db"], C["dm_idx"].get(("corridor", str(rno)), ""), self.warm, self.end) if rno else None
                 trip = self._trip_metrics(recs, dm) if rno else {"vehicles": None}
+                if rno:
+                    # the vehicles that drove this whole direction, by class, and as an hourly rate of the window
+                    # (comparable between runs of different length; vehicles is a count)
+                    mix = {c: 0 for c in CLASSES}
+                    for r in recs:
+                        mix[VEH_TYPE_CLASS.get(int(r["type"]) if r["type"] is not None else None, "car")] += 1
+                    span = self.end - self.warm
+                    trip["vehicle_mix"] = mix
+                    trip["vehicles_per_hour"] = _r(len(recs) / span * 3600.0) if span > 0 else None
                 legs = []
                 for lg in d.get("legs", []):
                     lk = C["corridors"].get(str(lg["travel_time_no"])) or {}
@@ -1535,6 +1630,26 @@ class VissimResults:
                         trip["free_flow_after_first_signal_s"] = _r(_mean([x[2] for x in sd]))
                         trip["time_after_first_signal_s"] = _r(_mean([x[3] for x in sd]))
                     trip["signal_delay_vehicles"] = len(sd)
+                    # travel time, distance and stops on the same stretch as the speed, delay, green wave and LOS
+                    # (after the first signal), so distance / travel time = speed and the stops agree with the green
+                    # wave; the whole trip (entry signal wait included) is kept as end_to_end_*. The travel time
+                    # percentiles (p95, buffer and planning time index) stay whole-trip.
+                    if sd:
+                        tt_a, ff_a = trip["time_after_first_signal_s"], trip["free_flow_after_first_signal_s"]
+                        trip.update(end_to_end_travel_time_s=trip.get("avg_travel_time_s"),
+                                    end_to_end_free_flow_travel_time_s=trip.get("free_flow_travel_time_s"),
+                                    end_to_end_travel_time_index=trip.get("travel_time_index"),
+                                    avg_travel_time_s=tt_a, free_flow_travel_time_s=ff_a,
+                                    travel_time_index=_r(tt_a / ff_a, 2) if ff_a else None)
+                    if n_run:
+                        trip["end_to_end_distance_m"] = trip.get("distance_m")
+                        trip["distance_m"] = _r(run_d / n_run)
+                    st = cv["stops_after_first_signal"]
+                    if st:
+                        trip.update(end_to_end_stops_per_vehicle=trip.get("stops_per_vehicle"),
+                                    end_to_end_stopped_delay_s=trip.get("stopped_delay_s"),
+                                    stops_per_vehicle=_r(sum(p[0] for p in st) / len(st), 2),
+                                    stopped_delay_s=_r(sum(p[1] for p in st) / len(st)))
                 over = any((p["vc_ratio"] or 0) > 1.0 for p in path)
                 if trip.get("speed_pct_of_free_flow") is not None:
                     trip["los"] = urban_street_los(trip["speed_pct_of_free_flow"], over)
@@ -1557,10 +1672,14 @@ class VissimResults:
                 # fuel and exhaust emissions of all traffic on the roads of this direction
                 emis = self.emis.links([x for lg in legs for x in self.road_links(lg["link"])], self.warm, self.end) \
                     if self.emis else None
+                # traffic on the corridor road per minute (the queue worker's corridor_flow_veh_h over time): the demand
+                # of the approach by which the direction enters each junction after the first, averaged over the roads
+                roads = [p for p in path[1:] if p.get("stage")] or [p for p in path[:1] if p.get("stage")]
+                flow_series = self.series_mean([self.demand_events(p["junction"], p["stage"], C) for p in roads], names[0])
                 dirs.append({"direction": d["direction"], "from_junction": d["from_junction"], "to_junction": d["to_junction"],
                              "junctions": d["junctions"], "entry_stage": d["entry"]["stage"], "exit_stage": d["exit"]["stage"],
                              "window_s": [self.warm, self.end], "trip": trip, "junctions_passed": path, "legs": legs,
-                             "emissions": emis, "notes": notes})
+                             "flow_series": flow_series, "emissions": emis, "notes": notes})
             # cumulative (both directions): vehicle-weighted
             tot = sum((x["trip"].get("vehicles") or 0) for x in dirs)
 
@@ -1577,9 +1696,34 @@ class VissimResults:
                 d = sum(n * b for n, _, b in xs)
                 return sum(n * a for n, a, _ in xs) / d if d else None
 
-            sms = ratio_of_sums("distance_m", "avg_travel_time_s")
+            def e2e(key):
+                """the whole-trip value of key: end_to_end_<key> where the direction has it (after-first-signal
+                values replaced key), else key itself"""
+                full = "end_to_end_" + key.replace("avg_travel_time_s", "travel_time_s")
+                for x in dirs:
+                    t = x["trip"]
+                    if t.get(full) is not None:
+                        t["_e2e_" + key] = t[full]
+                    elif t.get(key) is not None:
+                        t["_e2e_" + key] = t[key]
+                return "_e2e_" + key
+
+            sms = ratio_of_sums(e2e("distance_m"), e2e("avg_travel_time_s"))
+            e2e_cum = {"end_to_end_travel_time_s": _r(wavg(e2e("avg_travel_time_s"))),
+                       "end_to_end_travel_time_index": _r(ratio_of_sums(e2e("avg_travel_time_s"),
+                                                                        e2e("free_flow_travel_time_s")), 2),
+                       "end_to_end_stops_per_vehicle": _r(wavg(e2e("stops_per_vehicle")), 2),
+                       "end_to_end_stopped_delay_s": _r(wavg(e2e("stopped_delay_s")))}
+            for x in dirs:
+                for k in [k for k in x["trip"] if k.startswith("_e2e_")]:
+                    del x["trip"][k]
             run_t = sum(t for _, t in runs)
-            cum = {"vehicles": tot or None, "avg_travel_time_s": _r(wavg("avg_travel_time_s")),
+            mixes = [x["trip"]["vehicle_mix"] for x in dirs if x["trip"].get("vehicle_mix")]
+            rates = [x["trip"]["vehicles_per_hour"] for x in dirs if x["trip"].get("vehicles_per_hour") is not None]
+            cum = {"vehicles": tot or None,
+                   "vehicle_mix": {c: sum(mx.get(c, 0) for mx in mixes) for c in CLASSES} if mixes else None,
+                   "vehicles_per_hour": _r(sum(rates)) if rates else None,
+                   "avg_travel_time_s": _r(wavg("avg_travel_time_s")), **e2e_cum,
                    "avg_delay_s": _r(wavg("avg_delay_s")),
                    "entry_signal_delay_s": _r(wavg("entry_signal_delay_s")),
                    "end_to_end_delay_s": _r(wavg("end_to_end_delay_s")),
@@ -1614,6 +1758,8 @@ class VissimResults:
                 cum["green_wave_vehicles"] = sum(x["trip"].get("green_wave_vehicles") or 0 for x in dirs)
             cum["emissions"] = self.emis.links([x for lg in legs_all for x in self.road_links(lg["link"])],
                                                *self.window_of(*names)) if self.emis else None
+            fs = [x["flow_series"] for x in dirs if x.get("flow_series")]
+            cum["flow_series"] = self.series_sum(fs) if fs else None
             out[cid] = {"corridor_id": cid, "name": cdef.get("name"), "junctions": names, "window_s": [self.warm, self.end],
                         "cumulative": cum, "directions": dirs}
         self.set_window(self.warm0, self.end0)
@@ -1872,9 +2018,20 @@ def build_clean_results(kpis, manifest, model_dir):
         for d in c["directions"]:
             t = d["trip"]
             dirs.append({"direction": d["direction"], "from_junction": d["from_junction"], "to_junction": d["to_junction"],
-                         "metrics": {"vehicles": t.get("vehicles"), "length_m": t.get("distance_m"),
+                         # length, travel time, speed, delay, stops and LOS after the first signal (one stretch, so
+                         # length / travel time = speed); the whole trip as end_to_end_*
+                         "metrics": {"vehicles": t.get("vehicles"), "vehicle_mix": t.get("vehicle_mix"),
+                                     "vehicles_per_hour": t.get("vehicles_per_hour"), "length_m": t.get("distance_m"),
+                                     "end_to_end_length_m": t.get("end_to_end_distance_m", t.get("distance_m")),
                                      "avg_travel_time_s": t.get("avg_travel_time_s"),
+                                     "end_to_end_travel_time_s": t.get("end_to_end_travel_time_s", t.get("avg_travel_time_s")),
                                      "free_flow_travel_time_s": t.get("free_flow_travel_time_s"),
+                                     "end_to_end_travel_time_index": t.get("end_to_end_travel_time_index",
+                                                                           t.get("travel_time_index")),
+                                     "end_to_end_stops_per_vehicle": t.get("end_to_end_stops_per_vehicle",
+                                                                           t.get("stops_per_vehicle")),
+                                     "end_to_end_stopped_delay_s": t.get("end_to_end_stopped_delay_s",
+                                                                         t.get("stopped_delay_s")),
                                      "avg_delay_s": t.get("avg_delay_s"), "entry_signal_delay_s": t.get("entry_signal_delay_s"),
                                      "end_to_end_delay_s": t.get("end_to_end_delay_s"), "avg_speed_kmh": t.get("avg_speed_kmh"),
                                      "end_to_end_speed_kmh": t.get("end_to_end_speed_kmh"),
@@ -2033,7 +2190,11 @@ def print_summary(kpis):
             print(f"   {d['direction']:10s} {d['from_junction']} -> {d['to_junction']}: {t.get('vehicles')} trips, "
                   f"{fmt_(t.get('distance_m'), 0)} m, TT {fmt_(t.get('avg_travel_time_s'))} s (free {fmt_(t.get('free_flow_travel_time_s'))}), "
                   f"delay {fmt_(t.get('avg_delay_s'))} s, {fmt_(t.get('avg_speed_kmh'))} km/h, stops {fmt_(t.get('stops_per_vehicle'), 2)}, "
-                  f"LOS {t.get('los') or '-'}")
+                  f"LOS {t.get('los') or '-'} (after the first signal)"
+                  + (f"; whole trip {fmt_(t.get('end_to_end_distance_m'), 0)} m, TT {fmt_(t.get('end_to_end_travel_time_s'))} s, "
+                     f"delay {fmt_(t.get('end_to_end_delay_s'))} s, {fmt_(t.get('end_to_end_speed_kmh'))} km/h, "
+                     f"stops {fmt_(t.get('end_to_end_stops_per_vehicle'), 2)}, LOS {t.get('end_to_end_los') or '-'}"
+                     if t.get("end_to_end_travel_time_s") is not None else ""))
             for lg in d["legs"]:
                 pr = lg.get("progression") or {}
                 print(f"      {lg['leg_id']}: {lg['from_junction']} -> {lg['to_junction']}: {lg.get('vehicles')} veh, "

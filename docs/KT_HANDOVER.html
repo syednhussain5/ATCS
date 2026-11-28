@@ -1,0 +1,2941 @@
+<!doctype html><html><head><meta charset='utf-8'><title>KT Handover</title><style>@page{size:A4;margin:16mm 14mm}body{font-family:Segoe UI,Arial,sans-serif;font-size:10pt;line-height:1.4;color:#1f2933}
+h1{font-size:20pt}h2{font-size:15pt;border-bottom:2px solid #1565c0;padding-bottom:3px;margin-top:22px;page-break-before:always}
+nav h2.toc{page-break-before:avoid}h3{font-size:12pt;margin-top:14px}table{border-collapse:collapse;width:100%;margin:8px 0;font-size:8.6pt;page-break-inside:auto}
+th,td{border:1px solid #c5ccd3;padding:3px 5px;vertical-align:top}th{background:#eef2f6}tr{page-break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.6pt;background:#f3f5f7;padding:0 2px}pre{background:#f3f5f7;padding:6px;font-size:8pt;white-space:pre-wrap;word-break:break-all}
+pre code{background:none}img{max-width:100%}blockquote{border-left:4px solid #e65100;margin:8px 0;padding:2px 10px;background:#fff8f0}ol.toc li{margin:2px 0}</style></head><body><h1>Nagpur ATCS – PTV Vissim Simulation: Knowledge-Transfer Handover</h1><nav><h2 class="toc">Contents</h2><ol class="toc"><li><a href="#s1">1. Project in one page</a></li><li><a href="#s2">2. The big picture</a></li><li><a href="#s3">3. All machines and services</a></li><li><a href="#s4">4. The inputs</a></li><li><a href="#s5">5. How the pipeline works, step by step</a></li><li><a href="#s6">6. The outputs</a></li><li><a href="#s7">7. Configuration</a></li><li><a href="#s8">8. The other components</a></li><li><a href="#s9">9. How to set up, run, update and stop everything</a></li><li><a href="#s10">10. Monitoring and troubleshooting</a></li><li><a href="#s11">11. What was done, and why (history and decisions)</a></li><li><a href="#s12">12. Known limitations and risks</a></li><li><a href="#s13">13. Open issues and unfinished work</a></li><li><a href="#s14">14. Access, accounts and contacts</a></li><li><a href="#s15">15. A &quot;first week&quot; plan for the new owner</a></li><li><a href="#s16">16. Glossary and file map</a></li><li><a href="#s17">17. Appendix</a></li><li><a href="#s18">18. Confidence and gaps</a></li></ol></nav>
+<p>Prepared 25 Nov 2026 for the new owner of the project. Project folder: <code>ATCS_SIMULATION - VISSIM</code>. Git repository:
+<code>https://github.com/syednhussain5/ATCS.git</code> (branch <code>main</code>).</p>
+<p><strong>How to read the source tags.</strong> Every statement carries one tag:</p>
+<ul>
+<li><strong>[V] VERIFIED</strong>: checked in the files or by running a command while writing this document (25 Nov 2026).</li>
+<li><strong>[H] FROM HISTORY</strong>: from earlier working sessions or from output pasted from the Nagpur PC; not re-checked now.</li>
+<li><strong>[U] UNSURE</strong>: believed but not confirmed. Section 18 lists every one of these and the questions to settle.</li>
+</ul>
+<p>No passwords, tokens or keys appear in this document. Where a secret is needed, its name and storage place are given.</p>
+<hr />
+<h2 id="s1">1. Project in one page</h2>
+<p><strong>What it is.</strong> Nagpur's Adaptive Traffic Control System (ATCS) runs the signals at five junctions in central Nagpur and
+records every vehicle that its cameras see. This project takes that recorded data and replays it in <strong>PTV Vissim</strong>, a
+traffic simulation program that moves every vehicle individually. From the simulation it calculates what the cameras
+cannot measure directly: delay per vehicle, queue lengths, stops, capacity and v/c (how full each road is), Level of
+Service grades, corridor travel times, green-wave quality, fuel use and emissions. [V]</p>
+<p><strong>Who uses the results.</strong> The ATCS team (backend and dashboard developers, a separate team) stores our result messages
+and shows them on the ATCS web dashboard (<code>atcs.itms.katomaran.co.in</code>): Monitoring, Analytics → Performance, Reports,
+and the Simulation pages (what-if scenarios and Live Prediction). [V] (pages checked 24–25 Nov)</p>
+<p><strong>What problem it solves.</strong> The ATCS knows counts and signal times but not the consequences. The simulation turns them
+into performance measures every 5 minutes, predicts the next 2 hours from the ATCS traffic forecasts, and lets
+engineers test other signal plans (&quot;scenarios&quot;) on recorded traffic before using them on the street. [V]</p>
+<p><strong>How it runs.</strong> One Python program, <code>vissim_queue_worker.py</code>, runs non-stop on a Windows PC with Vissim (the &quot;Nagpur
+PC&quot;). It reads input messages from a RabbitMQ message broker, runs Vissim, and publishes the results back to RabbitMQ.
+[V]</p>
+<p><strong>Current status (25 Nov 2026): working.</strong></p>
+<ul>
+<li>The 5-minute feed, forecasts and scenarios are processed in production. The newest worker version (fingerprint
+<code>bcf8a24c24a1</code>) was deployed on 25 Nov at 12:34 IST. [H]</li>
+<li><strong>Last real run checked:</strong> batch <code>periodic_20261125_123510_ad7990</code> (data 12:30–12:35 IST, 25 Nov 2026). Its results
+were seen stored in the ATCS backend through the dashboard's API. [V] (checked via the API on 25 Nov) [H] (worker output)</li>
+<li><strong>Partly working:</strong>
+<ul>
+<li>Some periods arrive with fewer than five junctions (input side).</li>
+<li>Forecast counts from the ATCS are 1.3–2× the recorded counts.</li>
+<li>The dashboard shows some of our values with wrong units or periods (a frontend issue; section 13). [H]</li>
+</ul>
+</li>
+<li><strong>Licence:</strong> it runs on the free PTV Vissim <strong>Student</strong> licence, which limits each run to 600 s and a 1 km network.
+A full licence is advisable for production (section 12). [V]</li>
+<li><strong>Code state:</strong> almost all work since 27 Oct 2026 is <strong>not committed to git</strong> (section 13). [V]</li>
+</ul>
+<hr />
+<h2 id="s2">2. The big picture</h2>
+<p><img src="kt_assets/kt_pipeline.png" alt="End-to-end data flow" /></p>
+<p>In words:</p>
+<ol>
+<li><strong>Junctions:</strong> the controllers and cameras at five junctions record signal timing and every vehicle (class and time
+it entered the camera zone). [V]</li>
+<li><strong>ATCS backend:</strong> every 5 minutes, for each junction, it publishes a <code>simulation-data</code> message on RabbitMQ.
+<ul>
+<li>Often the message holds only a link; the data file itself is on the ATCS file store (MinIO, <code>10.11.50.111:9000</code>).</li>
+<li>It also publishes traffic forecasts, scenario requests and forecast requests. [V]</li>
+</ul>
+</li>
+<li><strong>RabbitMQ broker</strong> (<code>10.11.50.111:5672</code>): carries all messages, both ways. [V]</li>
+<li><strong>Vissim worker</strong> (Windows PC):
+<ul>
+<li>collects the five junctions of each period and downloads their data;</li>
+<li>builds a Vissim model, runs Vissim, calculates the measures;</li>
+<li>publishes one result per junction and one per corridor, plus a 3D replay page of the run. [V]</li>
+</ul>
+</li>
+<li><strong>ATCS backend and dashboard:</strong> read the result queues, store the results and show them. [V]</li>
+<li><strong>Result receiver</strong> (Docker on the Linux host <code>10.11.50.113</code>, port 8780): stores the 3D replay pages for 24 hours,
+for embedding in the dashboard. [V] (docs) [U] (still running)</li>
+</ol>
+<h3>2.1 The five junctions</h3>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Junction</th>
+<th>Approaches (stage → side traffic comes from, road)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>J1</td>
+<td>Raja Rani Square</td>
+<td>S1 East (Temple Road East), S2 North (East High Court Road, from GPO), S3 West (Temple Road, from Ahinsa), S4 South (EHC Road South)</td>
+<td>4 free-left slips; ids <code>a68d9958…</code> [V]</td>
+</tr>
+<tr>
+<td>J2</td>
+<td>Mohd Rafi Square</td>
+<td>S1 South (West High Court Road, from Ladies), S2 East (Sadar Bazar Link), S3 North (WHC Road North Ext.), S4 West (Seminary Hills Road)</td>
+<td>no free lefts; the Sadar link to Raja Rani (1440 m) is outside the model; id <code>204d02f4…</code> [V]</td>
+</tr>
+<tr>
+<td>J3</td>
+<td>Ladies Club Square</td>
+<td>S1 West (Law College Link), S2 South (WHC Road, from Ahinsa), S3 East (Palm Road, from GPO), S4 North (WHC Road, from Mohd Rafi)</td>
+<td>ids <code>fc687dac…</code> (controller) / <code>50a24db2…</code> (junction) [V]</td>
+</tr>
+<tr>
+<td>J4</td>
+<td>Ahinsa Chowk</td>
+<td>S1 South (WHC Road South), S2 East (Temple Road, from Raja Rani), S3 North (WHC Road, from Ladies), S4 West (North Bazar Road, 1 lane)</td>
+<td>free left on all four stages; id <code>226b07b1…</code> [V]</td>
+</tr>
+<tr>
+<td>J5</td>
+<td>GPO Square</td>
+<td>S1 East (Palm Road East), S2 North (GPO North Road), S3 West (Palm Road, from Ladies), S4 South (East High Court Road, from Raja Rani)</td>
+<td>ids <code>0346232c…</code> / <code>4067624e…</code> [V]</td>
+</tr>
+</tbody>
+</table>
+<p>Stage numbers are per junction: &quot;S2&quot; is a different road at each junction. [V]</p>
+<h3>2.2 The three corridors</h3>
+<table>
+<thead>
+<tr>
+<th>Config id</th>
+<th>ATCS corridor id</th>
+<th>Name</th>
+<th>Junctions</th>
+<th>Directions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ladies_gpo</code></td>
+<td><code>e2239407-5868-4973-9427-a00019902875</code></td>
+<td>Palm Road (Ladies to GPO)</td>
+<td>Ladies Club – GPO (444 m)</td>
+<td>eastbound / westbound</td>
+</tr>
+<tr>
+<td><code>raja_rani_gpo</code></td>
+<td><code>4e2b50ab-51f5-4a5c-be35-b32816d52cf1</code></td>
+<td>East High Court Road (GPO to Rajarani)</td>
+<td>Raja Rani – GPO (460 m)</td>
+<td>northbound / southbound</td>
+</tr>
+<tr>
+<td><code>ahinsa_mohd_rafi</code></td>
+<td><code>847e19e5-9202-4786-b599-535e634c47e7</code></td>
+<td>West High Court Road (Mohd Rafi to Ahinsa)</td>
+<td>Ahinsa – Ladies Club – Mohd Rafi (419 m + 498 m)</td>
+<td>northbound / southbound</td>
+</tr>
+</tbody>
+</table>
+<p>[V] (<code>vissim_config.json</code>, <code>junction_info.json</code>, <code>docs/CORRIDOR_PCU_HANDOFF.md</code>)</p>
+<hr />
+<h2 id="s3">3. All machines and services</h2>
+<table>
+<thead>
+<tr>
+<th>Machine / service</th>
+<th>Address</th>
+<th>What runs there</th>
+<th>How to reach it</th>
+<th>Where its files are</th>
+<th>Must stay running</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Vissim Windows PC</strong> (&quot;Nagpur PC&quot;)</td>
+<td><code>10.11.50.115</code> [V] (docs/ATCS_HANDOVER.md) [U] (that the RustDesk PC is this IP)</td>
+<td>the worker, PTV Vissim 2026 Student, Python 3</td>
+<td>RustDesk remote desktop (credentials held by the leaving owner / IT; not written here) [H]</td>
+<td><code>C:\Users\Pc\Desktop\ATCS_SIMULATION - VISSIM</code> (log in <code>vissim_models\_queue\worker.log</code>) [H]</td>
+<td>the worker's minimized window, a logged-in Windows session, Vissim licence</td>
+<td>this project [U] (formal owner of the hardware)</td>
+</tr>
+<tr>
+<td><strong>RabbitMQ broker</strong></td>
+<td><code>10.11.50.111:5672</code>, vhost <code>/</code>, user <code>atcs</code></td>
+<td>message broker for all inputs and results</td>
+<td>AMQP; password in <code>.env</code> (<code>RABBITMQ_PASS</code>), from the broker administrator</td>
+<td>on the server (not in this project)</td>
+<td>yes, always</td>
+<td>ATCS / server team [U]</td>
+</tr>
+<tr>
+<td><strong>File store (MinIO)</strong></td>
+<td><code>http://10.11.50.111:9000</code>, bucket <code>atcs-simulation</code></td>
+<td>the ATCS traffic data files the worker downloads</td>
+<td>HTTP (no login used by the worker) [V]</td>
+<td>on the server</td>
+<td>yes</td>
+<td>ATCS team [U]</td>
+</tr>
+<tr>
+<td><strong>Result receiver</strong> (Linux, Docker)</td>
+<td><code>10.11.50.113:8780</code></td>
+<td><code>tools/vissim_result_receiver.py</code> in Docker: stores and serves the 3D replay pages</td>
+<td>browser / SSH [U]</td>
+<td>Docker volume <code>vissim_results</code>; <code>tools/.env</code> on that host</td>
+<td>for the replay pages only</td>
+<td>this project [H] [U] (still running)</td>
+</tr>
+<tr>
+<td><strong>ATCS dashboard + API</strong></td>
+<td><code>https://atcs.itms.katomaran.co.in</code>, API <code>https://atcs-api.itms.katomaran.co.in</code></td>
+<td>the users' web application</td>
+<td>browser with an ATCS account</td>
+<td>ATCS servers</td>
+<td>(not ours)</td>
+<td>ATCS team [V] (used 24–25 Nov)</td>
+</tr>
+<tr>
+<td><strong>Development laptop</strong></td>
+<td>—</td>
+<td>a full copy of the project, PTV Vissim Student, Python 3.10, SUMO, Docker Desktop</td>
+<td>local</td>
+<td><code>C:\Users\Syed Noorul Hussain\OneDrive\Desktop\ATCS_SIMULATION - VISSIM</code> (in OneDrive)</td>
+<td>no</td>
+<td>leaving owner's laptop: <strong>copy what you need before it is returned</strong> [V]</td>
+</tr>
+<tr>
+<td><strong>GitHub</strong></td>
+<td><code>github.com/syednhussain5/ATCS</code></td>
+<td>source code (last commit 27 Oct 2026)</td>
+<td>GitHub account of the leaving owner</td>
+<td>—</td>
+<td>—</td>
+<td><strong>personal account: transfer it</strong> [V] (remote URL) [U] (visibility, access list)</td>
+</tr>
+</tbody>
+</table>
+<p>The laptop cannot reach <code>10.11.50.x</code> from outside the office network (tested 25 Nov: broker, file store and receiver
+timed out). [V] The Nagpur PC's Windows clock is set to a Pacific time zone; the worker itself uses IST. [H]</p>
+<h2 id="s4">4. The inputs</h2>
+<p>Everything the worker simulates arrives as a JSON message on a RabbitMQ queue. RabbitMQ is a message broker: one
+program puts a message on a named queue, another takes it off. Each message is taken by exactly one reader, so the
+Vissim worker must be the only program reading its input queues. [V] (<code>rabbitmq_config.json</code>, <code>docs/ATCS_HANDOVER.md</code>)</p>
+<h3>4.1 The five input feeds at a glance</h3>
+<table>
+<thead>
+<tr>
+<th>Feed (name in the code)</th>
+<th>Input queue</th>
+<th>Message <code>type</code></th>
+<th>Who sends it</th>
+<th>How often</th>
+<th>What the worker does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>periodic</code> (5-minute data)</td>
+<td><code>simulation_data</code></td>
+<td><code>simulation-data</code></td>
+<td>ATCS backend (the &quot;input team&quot;)</td>
+<td>one message per junction every 5 minutes, i.e. 5 messages per period</td>
+<td>Collects the 5 junctions of the same 5-minute period, simulates them together, sends one result per junction and one per corridor [V]</td>
+</tr>
+<tr>
+<td><code>scenario</code></td>
+<td><code>simulation_scenario</code></td>
+<td><code>simulation-scenario</code></td>
+<td>ATCS backend, when a user runs a &quot;what-if&quot; on the Simulation page</td>
+<td>on demand</td>
+<td>Simulates the junctions of one corridor with the scenario's signal plan, sends one result [V]</td>
+</tr>
+<tr>
+<td><code>forecast</code></td>
+<td><code>simulation-forecast</code></td>
+<td><code>simulation-forecast</code></td>
+<td>ATCS forecasting service</td>
+<td>per junction; on 24 Nov there were 40 forecast batches between 00:00 and 14:45 (roughly one every 20 minutes) [H]</td>
+<td>Collects the junctions of the same forecast slot, simulates the slot about 2 hours ahead, sends one result per corridor [V]</td>
+</tr>
+<tr>
+<td><code>forecast_request</code></td>
+<td><code>forecast-request</code></td>
+<td><code>forecast-request</code></td>
+<td>ATCS backend</td>
+<td>on demand</td>
+<td>Answers &quot;what will corridor X look like at time T&quot; from the latest forecast kept for each junction [V]</td>
+</tr>
+<tr>
+<td><code>request</code> (direct)</td>
+<td><code>vissim_simulation_request</code></td>
+<td><code>vissim-simulation-request</code></td>
+<td>test tools only (<code>tools/vissim_request_publisher.py</code>)</td>
+<td>on demand</td>
+<td>One run exactly as requested, full result format [V]</td>
+</tr>
+</tbody>
+</table>
+<p>Which feeds are switched on, and which demand mode each uses, is set in <code>vissim_config.json</code> → <code>queue_worker.feeds</code>
+and <code>demand_mode_by_feed</code> (all five are on). [V]</p>
+<h3>4.2 <code>simulation-data</code> (5-minute data), field by field</h3>
+<p>This is the main feed. Example: <code>gpo.json</code> in the project root is one real message (GPO Square, 17 Sep 2026). [V]</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Example</th>
+<th>Meaning</th>
+<th>What the worker does with it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code></td>
+<td><code>&quot;simulation-data&quot;</code></td>
+<td>message kind</td>
+<td>used to recognise the format [V]</td>
+</tr>
+<tr>
+<td><code>simulation_id</code>, <code>simulation_no</code></td>
+<td>uuid, <code>1</code></td>
+<td>ATCS ids of this data window</td>
+<td>echoed back in results (<code>simulation_id</code>) [V]</td>
+</tr>
+<tr>
+<td><code>junction</code>, <code>junction_id</code></td>
+<td><code>&quot;GPO Square&quot;</code>, <code>&quot;0346232c-…&quot;</code></td>
+<td>junction name and ATCS id (in this feed the id is the <strong>controller</strong> id)</td>
+<td>matched to <code>junction_info.json</code> by name; if the name is unknown or misspelt, by the first 8 characters of the id (<code>atcs_junction_ids</code> in <code>vissim_config.json</code>) [V]</td>
+</tr>
+<tr>
+<td><code>slot_id</code></td>
+<td><code>&quot;2026-11-24 13:55:00&quot;</code></td>
+<td>the 5-minute period label</td>
+<td>not required; the period is computed from <code>window_end</code> [H]</td>
+</tr>
+<tr>
+<td><code>window_start</code>, <code>window_end</code></td>
+<td>epoch milliseconds</td>
+<td>start and end of the recorded window (about 300–330 s)</td>
+<td>sets the simulated time window; batches are grouped by <code>window_end</code> rounded to 300 s [V]</td>
+</tr>
+<tr>
+<td><code>window_sec</code>, <code>cycles</code>, <code>vehicles</code></td>
+<td><code>318.6</code>, <code>4</code>, <code>492</code></td>
+<td>length, number of signal cycles, number of vehicles</td>
+<td><code>vehicles</code> is cross-checked against the records; a mismatch gives a warning [V]</td>
+</tr>
+<tr>
+<td><code>stage_timing</code></td>
+<td><code>{&quot;1&quot;: {&quot;S3&quot;: {&quot;start_time&quot;: ms, &quot;end_time&quot;: ms}, …}, …}</code></td>
+<td>for each signal cycle, for each stage, when it started and ended. A stage's time <strong>includes its 3 s amber</strong></td>
+<td>replayed exactly in Vissim (section 5.4) [V]</td>
+</tr>
+<tr>
+<td><code>vehicle_count</code></td>
+<td><code>{&quot;S1&quot;: {&quot;15&quot;: {&quot;zone_entry_time&quot;: ms, &quot;class&quot;: &quot;car&quot;}, …}, …}</code></td>
+<td>one record per vehicle per approach: the time it entered the camera's detection zone (about 60 m before the stop line) and its class</td>
+<td>each vehicle is injected into Vissim so that it reaches the detection zone at its recorded time (section 5.5) [V]</td>
+</tr>
+</tbody>
+</table>
+<p>Vehicle classes used: <code>two_wheeler</code>, <code>car</code>, <code>auto</code> (auto-rickshaw), <code>bus</code>, <code>truck</code>. [V] (<code>pcu_factors</code> in
+<code>vissim_config.json</code>)</p>
+<p><strong>On the Nagpur deployment, the message often holds only a link to the data</strong>, not the data itself: <code>url</code> or
+<code>payload_url</code> (a MinIO file-store address such as
+<code>http://10.11.50.111:9000/atcs-simulation/&lt;junction&gt;/&lt;date&gt;/sim_0168_135500.json</code>), or <code>payload_path</code> /
+<code>local_path</code> (<code>/data/simulation/...</code>, a path on the ATCS server). The worker downloads the file. A <code>payload_path</code>
+is turned into a download address with <code>queue_worker.payload_path_urls</code>
+(<code>/data/simulation/</code> → <code>http://10.11.50.111:9000/atcs-simulation/</code>). [V] (<code>load_payload</code>, <code>payload_path_url</code> in
+<code>vissim_queue_worker.py</code>; config) The downloaded data is saved as
+<code>vissim_models/_queue/&lt;batch&gt;/traffic_&lt;junction&gt;.json</code>. [H]</p>
+<p>Checks the worker runs on every 5-minute payload (each gives a warning in the result, not a failure) [V]:</p>
+<ul>
+<li><strong>Detector logs on discharge:</strong> if ≥ 95 % of an approach's vehicles enter the zone while their own stage is green,
+the camera is logging vehicles as they leave, not as they arrive. Counts are still right; simulated delays and
+queues come out too low.</li>
+<li><strong>Placeholder data:</strong> every approach has exactly the same non-zero count (seen in historic-replay scenarios).</li>
+<li><strong>Count mismatch:</strong> <code>vehicles</code> differs from the number of vehicle records.</li>
+<li><strong>Recordings far apart:</strong> the junctions' windows start minutes apart.</li>
+</ul>
+<h3>4.3 <code>simulation-scenario</code>, field by field</h3>
+<p>A scenario is a &quot;what-if&quot;: the recorded traffic of a past period, replayed with a different signal plan or speed.
+Example: <code>vissim_scenarios/rabbitmq_style_request.json</code>. [V]</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scenario_id</code>, <code>run_id</code></td>
+<td>ATCS ids of the scenario and of this run</td>
+<td>echoed back; <code>scenario_id</code> is the request id [V]</td>
+</tr>
+<tr>
+<td><code>scenario_name</code></td>
+<td>label</td>
+<td>not used in the calculation [V]</td>
+</tr>
+<tr>
+<td><code>corridor_id</code></td>
+<td>ATCS corridor id</td>
+<td>chooses the junctions (via <code>atcs_corridor_ids</code> in <code>vissim_config.json</code>) [V]</td>
+</tr>
+<tr>
+<td><code>from_time</code>, <code>to_time</code></td>
+<td>period asked for (e.g. 17:00–18:00)</td>
+<td>the Student licence simulates only the first ~440 s of it; counts are then scaled up to the whole period (section 5.10) [V]</td>
+</tr>
+<tr>
+<td><code>demand_source</code></td>
+<td>e.g. <code>&quot;historical&quot;</code></td>
+<td>informational [U]</td>
+</tr>
+<tr>
+<td><code>common_cycle_time_s</code></td>
+<td>one cycle length for every junction</td>
+<td>switches the signals to &quot;plan&quot; mode (fixed-time) [V]</td>
+</tr>
+<tr>
+<td><code>junction_strategies[]</code></td>
+<td>per junction: <code>offset_s</code> (and stage durations)</td>
+<td>offsets of the plan [V]</td>
+</tr>
+<tr>
+<td><code>target_speed_kmh</code></td>
+<td>free-flow speed for the whole run (default 40 km/h)</td>
+<td>the desired speed of every vehicle [V]</td>
+</tr>
+<tr>
+<td><code>junctions[]</code></td>
+<td>per junction: the 5-minute-style payload (embedded or <code>payload_url</code>), and optionally <code>offset_s</code>, <code>cycle_time_s</code>, <code>target_speed_kmh</code></td>
+<td>the traffic and per-junction settings [V]</td>
+</tr>
+</tbody>
+</table>
+<p>A scenario that names a corridor but sends only some of its junctions is simulated with what was sent, with a
+warning. [V]</p>
+<h3>4.4 <code>simulation-forecast</code>, field by field</h3>
+<p>Counts only (no individual vehicles), per approach and class, for the coming 5-minute &quot;slots&quot; about 2 hours ahead,
+plus the junction's latest recorded signal timing. [V] (worker code, <code>docs/CORRIDOR_PCU_HANDOFF.md</code> §3.2)</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>junction</code>, <code>junction_id</code></td>
+<td>junction</td>
+<td>matched as in 4.2 [V]</td>
+</tr>
+<tr>
+<td><code>forecast.slots[]</code></td>
+<td>the coming 5-minute slots (24 slots = 2 h)</td>
+<td>the worker simulates <strong>one</strong> slot: <code>queue_worker.forecast_slot</code> = <code>-1</code>, the last (farthest ahead) [V]</td>
+</tr>
+<tr>
+<td><code>slots[].slot_id</code>, <code>slot_start</code>, <code>slot_end</code></td>
+<td>slot label and times (epoch ms)</td>
+<td>groups the junctions of the same slot into one run [V]</td>
+</tr>
+<tr>
+<td><code>slots[].available</code></td>
+<td>whether the slot has counts</td>
+<td>slots without counts are skipped with a warning [V]</td>
+</tr>
+<tr>
+<td><code>slots[].vehicle_count</code></td>
+<td>per approach: <code>{&quot;motorcycle&quot;: 96, &quot;car&quot;: 43, &quot;truck&quot;: 2, &quot;bus&quot;: 1, &quot;emergency_vehicle&quot;: 0, &quot;total&quot;: 142}</code></td>
+<td>converted to hourly flows. Class mapping: motorcycle/scooter → two_wheeler; car, emergency_vehicle, ambulance → car; auto/three_wheeler → auto; truck/lcv/hcv → truck. <code>total</code> is ignored [V]</td>
+</tr>
+<tr>
+<td><code>stage.stage_timing</code></td>
+<td>the signal timing recorded when the message was sent</td>
+<td>only a fallback: the worker uses the timing recorded at the slot's time of day on an earlier day (section 5.4) [V]</td>
+</tr>
+<tr>
+<td><code>forecast.vehicle_count</code> (beside the list)</td>
+<td>total over all slots</td>
+<td><strong>not used</strong> [V]</td>
+</tr>
+</tbody>
+</table>
+<h3>4.5 <code>forecast-request</code></h3>
+<p><code>{&quot;corridor_id&quot;: &quot;&lt;ATCS corridor id&gt;&quot;, &quot;timestamp&quot;: &quot;&lt;ISO time&gt;&quot;, &quot;horizon&quot;: &quot;30m&quot; | &quot;2h&quot; | minutes, &quot;interval&quot;: 5}</code> → the worker takes, for each junction of that corridor, the slot of the latest kept forecast that
+contains timestamp + horizon, simulates it and answers on <code>forecast-response</code> (or the message's <code>reply_queue</code>). If a
+junction has never sent a forecast, the request fails with &quot;no simulation-forecast received yet from …&quot;. [V]
+(<code>forecast_request_target</code>, <code>forecast_request_inputs</code>)</p>
+<h3>4.6 Direct request (<code>vissim-simulation-request</code>, tests only)</h3>
+<pre><code class="language-json">{&quot;type&quot;: &quot;vissim-simulation-request&quot;, &quot;request_id&quot;: &quot;REQ-0001&quot;,
+ &quot;network&quot;: &quot;ladies_gpo&quot; | &quot;all&quot; | &quot;&lt;ATCS corridor id&gt;&quot; | [&quot;Ladies Club Square&quot;, &quot;GPO Square&quot;],
+ &quot;junctions&quot;: [ &lt;simulation-data payload&gt; | {&quot;junction&quot;: &quot;GPO Square&quot;, &quot;payload_url&quot;: &quot;http://...&quot;} ],
+ &quot;junction_info&quot;: { ... optional ... }, &quot;options&quot;: {&quot;demand_mode&quot;: &quot;continuous&quot; | &quot;exact&quot;},
+ &quot;scenario&quot;: { ... optional, same as a scenario file ... }}
+</code></pre>
+<p>Answered with the full (long) result format on <code>vissim_simulation_response</code>. [V] (worker docstring)</p>
+<h3>4.7 The junction survey file <code>junction_info.json</code></h3>
+<p>The fixed description of the five junctions, written by the project from a site survey and the ATCS map. It is the
+geometry source of truth: OpenStreetMap does not have lane widths for these roads. [V] (file, guide §2a)</p>
+<ul>
+<li><code>junctions.&lt;name&gt;</code>: <code>junction_name</code>, <code>junction_code</code> (J1–J5), <code>latitude</code>, <code>longitude</code>, and <code>stages.S1..S4</code>. Each
+stage is one approach: <code>stage_name</code>, <code>approach_direction</code> (the side traffic comes <strong>from</strong>), <code>road_name</code>,
+<code>destination_junction</code>, <code>curb_to_curb_width_m</code>, <code>inbound_lanes</code>, <code>stopline_flare_width_m</code>, <code>has_median</code>,
+<code>free_left</code> (+ <code>free_left_to_stage</code>, <code>free_left_type</code>, <code>free_left_path</code> = the real slip-road shape as
+[lat, lon] points), <code>pedestrian_crossing</code>. [V]</li>
+<li><code>connections[]</code> (11 entries): the roads between junctions: <code>from</code>, <code>to</code>, <code>from_stage</code>, <code>to_stage</code> (the approach of
+the downstream junction where traffic on that road is counted), <code>road_name</code>, <code>distance_m</code>, <code>width_m</code>,
+<code>speed_limit_kmh</code>, <code>free_flow_sec</code>. [V]</li>
+<li><code>junction_info_enriched.json</code> is the same file after automatic OpenStreetMap checks (real arm directions, slip lanes,
+road class) by <code>osm_junction_enrichment.py</code>; it is regenerated, do not hand-edit it. [V] (guide §2a)</li>
+</ul>
+<p>Junction codes: Raja Rani Square J1, Mohd Rafi Square J2, Ladies Club Square J3, Ahinsa Chowk J4, GPO Square J5. [V]</p>
+<h3>4.8 OpenStreetMap data (<code>osm_cache/</code>)</h3>
+<p>Road centrelines, junction surroundings and map tiles downloaded once from OpenStreetMap and cached:
+<code>network_roads.json</code> (road shapes used to draw curved roads), one file per junction, <code>pedestrian_features.json</code>, and
+<code>tiles/</code> (map images for the 3D viewer). The worker does <strong>not</strong> need internet access in normal operation; the cache
+is enough. <code>--refresh</code> on the scenario runner re-downloads. [V] (folder listing, guide §2a) [U] whether every map tile
+the viewer needs is cached; the guide says the viewing browser needs internet access for map tiles.</p>
+<h3>4.9 Sample input files in the project root</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Junction</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rafi.json</code></td>
+<td>Mohd Rafi Square</td>
+<td>one real 5-minute <code>simulation-data</code> message (17 Sep 2026) [V for format; date H]</td>
+</tr>
+<tr>
+<td><code>lcs.json</code></td>
+<td>Ladies Club Square</td>
+<td>same [V]</td>
+</tr>
+<tr>
+<td><code>rajrani.json</code></td>
+<td>Raja Rani Square</td>
+<td>same [V]</td>
+</tr>
+<tr>
+<td><code>gpo.json</code></td>
+<td>GPO Square</td>
+<td>same (window 17 Sep 2026, 492 vehicles, 4 cycles) [V]</td>
+</tr>
+<tr>
+<td><code>ahinsa.json</code></td>
+<td>Ahinsa Chowk</td>
+<td>same [V]</td>
+</tr>
+</tbody>
+</table>
+<p>They are used for tests and manual runs (<code>vissim_scenario_runner.py all</code> uses them by default; <code>vissim_queue_worker.py --feed periodic gpo.json lcs.json rafi.json rajrani.json ahinsa.json</code> simulates them as one 5-minute batch without
+RabbitMQ). The production worker never falls back to them: a missing junction is left out with a warning. [V]</p>
+<h2 id="s5">5. How the pipeline works, step by step</h2>
+<p>Short version: <strong>message arrives → wait for all junctions of the same period → download each junction's data → build
+a Vissim road model → run Vissim for 600 s → read Vissim's output files → calculate the traffic measures → publish
+one result message per junction and per corridor, plus the 3D replay page.</strong> One run at a time; a 5-junction run
+takes about 1–2 minutes. [V] (code) [H] (timing)</p>
+<h3>5.1 Message collection and batching</h3>
+<ul>
+<li>The 5-minute data arrives <strong>one junction at a time</strong>. The worker groups messages by their 5-minute period
+(<code>window_end</code> rounded to 300 s; if missing, the arrival time). [V] (<code>Collector</code>, <code>data_period</code> in
+<code>vissim_queue_worker.py</code>; <code>queue_worker.period_s</code>)</li>
+<li>A batch is closed and simulated when (a) every junction of <code>collect_network</code> (&quot;all&quot; = the five junctions) has sent
+its data, or (b) data of a later period arrives, or (c) <code>collect_wait_s</code> has passed since its first message
+(300 s for 5-minute data, 120 s for forecasts). Junctions that did not arrive are named in the result's
+<code>warnings</code>. [V] (config <code>_collect_comment</code>)</li>
+<li><strong>Nothing is lost on a restart or a broker outage.</strong> 5-minute and forecast messages are acknowledged to RabbitMQ
+as soon as they are written to disk in <code>vissim_models/_queue/_collect</code>; closed batches wait in <code>_queue/_pending</code>;
+results wait in <code>_queue/_outbox</code> until the broker accepts them. Scenarios and direct requests are acknowledged
+only after their result is published; if the connection drops mid-run they are redelivered and answered from the
+stored response. [V] (guide §8, <code>Worker.flush_outbox</code>, <code>Job.stored_response</code>)</li>
+<li><strong>Only the newest 5-minute batch is simulated</strong> when several are waiting (a run took longer than 5 minutes, or a
+backlog after downtime). Each older batch gets one <code>failed</code> junction-performance message per junction with
+<code>error.stage = &quot;skipped&quot;</code>. Set <code>queue_worker.periodic_latest_only: false</code> to simulate every batch in order. [V]</li>
+<li>Data of a period that has already been simulated is logged as &quot;arrived after its period had been simulated - left
+out&quot;. [V] (log text in code)</li>
+<li>Messages that cannot be used are kept (last 100 per feed) in <code>_queue/_skipped/&lt;feed&gt;</code> with the reason. [V]</li>
+</ul>
+<p>Work folders under <code>vissim_models/_queue/</code> [V] (folder listing + code):</p>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_collect/</code></td>
+<td>messages received, waiting for the rest of their batch</td>
+</tr>
+<tr>
+<td><code>_pending/</code></td>
+<td>closed batches waiting for Vissim (<code>_pending/bad</code> = unreadable ones)</td>
+</tr>
+<tr>
+<td><code>_outbox/</code></td>
+<td>results the broker has not accepted yet</td>
+</tr>
+<tr>
+<td><code>_skipped/&lt;feed&gt;/</code></td>
+<td>unusable messages with the reason</td>
+</tr>
+<tr>
+<td><code>_signal_timing/</code></td>
+<td>the signal timing of every 5-minute payload, per junction and time of day (used by forecasts, kept 8 days)</td>
+</tr>
+<tr>
+<td><code>_forecast/</code></td>
+<td>the latest <code>simulation-forecast</code> of each junction (used by <code>forecast-request</code>)</td>
+</tr>
+<tr>
+<td><code>_forecast_results/</code></td>
+<td>completed forecast results per corridor and slot</td>
+</tr>
+<tr>
+<td><code>&lt;request id&gt;/</code></td>
+<td>one folder per batch/request: <code>request.json</code>, downloaded <code>traffic_&lt;junction&gt;.json</code>, <code>runner.log</code>, <code>response.json</code></td>
+</tr>
+<tr>
+<td><code>worker.log</code> (+ <code>.1</code>…<code>.5</code>)</td>
+<td>the worker's log, rolled over at 20 MB</td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 Matching junctions and corridors (ids and names)</h3>
+<ul>
+<li>A junction is matched to <code>junction_info.json</code> <strong>by name</strong> (case and spaces ignored). If the name does not match (the
+ATCS sometimes sends &quot;Ladies Club Sqaure&quot;, &quot;Raja Rani Sqaure&quot;), it is matched <strong>by the first 8 characters of its
+ATCS id</strong>, using <code>atcs_junction_ids</code> in <code>vissim_config.json</code>. The result then carries the warning &quot;junction 'X' taken
+as Y (by its ATCS junction id)&quot;. [V] (<code>canonical_junction</code>)</li>
+<li>Each junction has <strong>two ATCS ids</strong>: the junction id and the signal controller id (for example Ladies Club Square
+<code>50a24db2…</code> / <code>fc687dac…</code>, GPO Square <code>4067624e…</code> / <code>0346232c…</code>). The 5-minute data sends the controller id as
+<code>junction_id</code>; scenarios send both. Both prefixes are in the map. Results repeat the ids of their input. [V] (config,
+<code>docs/ATCS_HANDOVER.md</code>)</li>
+<li>A corridor is named by the config id (<code>ladies_gpo</code>, <code>raja_rani_gpo</code>, <code>ahinsa_mohd_rafi</code>), by its ATCS corridor id
+(<code>atcs_corridor_ids</code>), by <code>all</code>, or by a list of junction names. [V] (<code>resolve_network</code>)</li>
+</ul>
+<h3>5.3 Downloading the traffic data</h3>
+<p>If a message carries a link instead of the data (section 4.2), the worker downloads it over HTTP with a 30 s timeout.
+A failure is reported as <code>&lt;junction&gt;: could not fetch the traffic data from &lt;url&gt;: &lt;reason&gt;</code> (for example &quot;HTTP
+Error 404: Not Found&quot;). In a 5-minute batch that junction is left out of the run and gets a <code>failed</code>
+junction-performance message; the other junctions are still simulated. [V] (<code>fetch_payload</code>, <code>load_payload</code>)</p>
+<h3>5.4 Building the road model (<code>vissim_model_builder.py</code>)</h3>
+<p>The builder writes a Vissim network file (<code>nagpur_atcs.inpx</code>, plain XML) from scratch for every run, plus
+<code>model_manifest.json</code> (everything it decided, for the parser) and one signal file per junction (<code>sc1_…sig</code> …
+<code>sc5_…sig</code>). [V] (run folder listing)</p>
+<ul>
+<li><strong>Layout</strong> (<code>NetworkLayout</code>): junction positions from latitude/longitude; arm directions from OpenStreetMap; roads
+follow the OSM centrelines (<code>osm_geometry.py</code>), with the first 30 m at each junction kept straight. [V] (guide)</li>
+<li><strong>Student licence box</strong>: the five junctions span 553 × 984 m; the model is <strong>rotated about 44°</strong> so it fits the
+licence's 1 km × 1 km limit (990 m in the config). Outer approach roads are grown from 40 m up to 300 m, the busiest
+first, as long as the box allows (longer roads hold longer queues). The 1440 m Mohd Rafi ↔ Raja Rani (Sadar) link
+cannot fit and is left out: both ends become model edges. [V] (config <code>excluded_connections</code>, guide §6)</li>
+<li><strong>Lanes and widths</strong> from <code>junction_info.json</code> (lane width kept between 3.0 and 4.5 m), left-hand traffic, stop
+lines 7 m back from the junction. [V] (config <code>network</code>)</li>
+<li><strong>Turn lane discipline</strong> on: left turns only from the left lane, right turns only from the right lane. This removed
+most vehicles crossing through each other in the 3D replay but costs some capacity on these 2-lane approaches. [V]
+(config comment, with the measured effect)</li>
+<li><strong>Free-left slip roads</strong> (14 free lefts in the network, none at Mohd Rafi): each becomes a separate connector that
+follows the real slip road, is not signal-controlled, and gives way where it joins the exit road. [V] (guide §2a)</li>
+<li><strong>Measurement points</strong>: a detector 60 m before each stop line (where the ATCS camera zone is), travel-time sections
+per movement and per corridor, queue counters, delay measurements, corridor routes. [V] (config, <code>_build_measurements</code>)</li>
+<li><strong>Vehicles</strong>: five classes (2-wheeler, auto, car, bus, truck) with a desired speed of 40 km/h (or the scenario's
+<code>target_speed_kmh</code>); car-following model Wiedemann 74 with calibrated values (section 7). [V]</li>
+<li><strong>Visual dressing</strong> for the 3D replay (medians, footpaths, zebra crossings, signal masts, labels). [V]</li>
+</ul>
+<h3>5.5 Replaying the signals</h3>
+<ul>
+<li>One Vissim signal controller per junction (controller number = junction code: J1 → SC 1). Each ATCS stage is one
+signal group serving one approach (split phasing). [V] (guide §3)</li>
+<li><strong>Replay mode</strong> (5-minute data and forecasts): every recorded stage start and end is copied into one long
+fixed-time program, with amber 3 s and red-amber 1 s. Before and after the recorded window the typical cycle repeats.
+In Vissim this program shows a &quot;cycle time&quot; of 600 s; that is the program length, not the real cycle. [V] (config
+<code>signals</code>) [H] (600 s remark)</li>
+<li><strong>Keeping real offsets:</strong> the five junctions record their windows a few seconds to minutes apart. The windows are
+aligned by shifting whole signal cycles, so the real time offsets between neighbouring signals are kept
+(<code>align_junction_windows</code>, <code>phase_preserving_alignment</code>). [V] (config)</li>
+<li><strong>Plan mode</strong> (scenarios with a strategy): fixed-time plan with a common or per-junction cycle, green splits
+(observed averages, Webster from observed flows, or given seconds), offsets, and an automatic green-wave offset search
+along a route. [V] (guide §3–4)</li>
+<li><strong>Forecasts</strong> use the timing recorded <strong>at the same time of day on an earlier day of the same kind</strong> (weekday or
+weekend), at most 8 days old (<code>queue_worker.forecast_signal_timing</code>). Reason: the controllers switch plans at fixed
+times of day, and the timing inside the forecast message is ~2 hours older than the slot. Until such a timing is kept,
+the message's own timing is used, with a warning. [V] (config comment) This was deployed on 24 Nov 19:49 IST. [H]</li>
+</ul>
+<h3>5.6 Feeding the vehicles in (demand modes)</h3>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Used for</th>
+<th>How vehicles enter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>continuous</code> (default)</td>
+<td>5-minute data, scenarios</td>
+<td>Every recorded vehicle enters at its <strong>model-edge</strong> approach at its recorded time, timed so it reaches the detection zone when the camera saw it. Approaches <strong>inside</strong> the network (fed by a neighbouring junction) get their traffic from that junction through turning shares (5.7). Earlier cycles are repeated during the warm-up so the roads are filled. [V]</td>
+</tr>
+<tr>
+<td><code>exact</code></td>
+<td>optional (<code>options.demand_mode</code>)</td>
+<td>Every approach, including inside ones, gets exactly its recorded vehicles; roads between junctions are split 45 m after the upstream junction (<code>handover_after_junction_m</code>). Accurate per approach, but no vehicle drives the whole corridor, so corridor travel times are not available. [V]</td>
+</tr>
+<tr>
+<td><code>flow</code></td>
+<td>forecasts (counts only)</td>
+<td>Vissim generates random arrivals at the forecast hourly volume, in 60 s steps. A single 5-minute slot varies by about ±20 % per approach from the forecast counts because of this randomness. [V] (config) [H] (±20 %)</td>
+</tr>
+</tbody>
+</table>
+<p>Warm-up (simulated time before measuring starts): at most 160 s in <code>continuous</code> mode; in <code>flow</code> mode about 177–220 s
+(drive-in time + one cycle + drive between junctions + 10 s). So a 600 s Student run measures about 380–440 s.
+[V] (config <code>demand</code>) [H] (440 s)</p>
+<h3>5.7 Estimating turning shares</h3>
+<p>The ATCS data says how many vehicles arrived on each approach, but not where they went (left, straight, right).
+Vissim needs a direction for every vehicle, so the builder estimates the split. [V] (<code>_build_demand</code>)</p>
+<ol>
+<li>Every approach starts at 18 % left, 65 % straight, 17 % right (<code>default_turning_ratios</code>).</li>
+<li>For every road between two junctions A → B, the count recorded on B's approach facing A is a target: that many
+vehicles must leave A towards B. The shares at A towards that road are raised or lowered (multiplied by
+√(target / supply), limited to ×0.5–×2) and the others rescaled so each approach adds up to 100 %. This is repeated
+40 times for all roads together.</li>
+<li>Shares are kept within realistic limits: left 5–40 %, straight 30–85 %, right 5–40 %
+(<code>turning_ratio_bounds_by_turn</code>).</li>
+<li>If A cannot send enough even at the limits, the missing vehicles enter at the start of the road (&quot;mid-block&quot;: side
+streets, parking). If it sends too many, the extra vehicles cannot be removed and that approach ends up a little
+high.</li>
+<li>What A can pass on is capped by A's own capacity, so an overloaded junction does not deliver its whole demand.</li>
+</ol>
+<p>Each run saves its fitted shares in <code>vissim_models/&lt;run&gt;/model_manifest.json</code> → <code>demand.turning_ratios</code>, and the
+results report the fit quality as <code>data_quality.internal_match_pct</code>. [V] Consequence: counts and vehicle mix on
+approaches inside the network are built from upstream traffic, not copied from their own camera. On 24 Nov Raja Rani
+S3 (fed from Ahinsa) came out about 30 % under its camera count over 2 hours. [H]</p>
+<h3>5.8 Running Vissim</h3>
+<ul>
+<li>The worker starts <code>vissim_scenario_runner.py all</code> as a separate process (build → run → parse) and kills it if the
+whole run takes more than <code>run_timeout_s</code> (1200 s). [V] (<code>Job.simulate</code>)</li>
+<li>The runner starts <code>Vissim260.exe -s nagpur_atcs.inpx</code> (batch mode: a Vissim window opens, runs and closes by
+itself; no COM interface, which the Student licence does not have). [V] (<code>cmd_run</code>)</li>
+<li>If Vissim is still running after the runner's own limit, a dialog is probably waiting on screen; the runner reads
+the dialog's text with Windows UI Automation, prints it, and kills Vissim. [V]</li>
+<li>Random seed 42: the same input, code and Vissim version give the same result. [V] (config <code>simulation.random_seed</code>)</li>
+<li>Because Vissim opens a window, the worker needs a <strong>logged-in Windows desktop session</strong> (a locked screen is fine;
+logging off stops it). [V] (README)</li>
+</ul>
+<h3>5.9 What Vissim writes (run folder <code>vissim_models/&lt;run&gt;/</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>*.lsa</code></td>
+<td>every signal change (signal group, time, new state)</td>
+<td>measured green, amber, cycle lengths [V]</td>
+</tr>
+<tr>
+<td><code>*.mer</code></td>
+<td>raw data-collection records: each vehicle passing each detector (model entry, ATCS zone, stop-line discharge per lane), with class</td>
+<td>arrivals, discharges, demand per approach, saturation flow check [V]</td>
+</tr>
+<tr>
+<td><code>*.rsr</code></td>
+<td>raw travel-time records: each vehicle through each travel-time section</td>
+<td>control delay, corridor travel times, arrivals on green [V]</td>
+</tr>
+<tr>
+<td><code>*.fzp</code></td>
+<td>vehicle record: every vehicle every simulated second (position, speed, lane, in-queue flag, coordinates) — 16 MB per run</td>
+<td>stops, standstill time, emissions, the 3D replay [V]</td>
+</tr>
+<tr>
+<td><code>&lt;model&gt;.results/&lt;n&gt;.db</code></td>
+<td>Vissim's results database (SQLite): queue counters every 10 s, delay measurements, network performance</td>
+<td>queues, delays, network totals [V]</td>
+</tr>
+<tr>
+<td><code>*.err</code></td>
+<td>Vissim's own messages: errors and warnings, e.g. &quot;Vehicle input … could not be finished completely&quot; or a vehicle &quot;was removed&quot;</td>
+<td>warnings in the result; real errors fail the run [V]</td>
+</tr>
+<tr>
+<td><code>results/vissim_kpis.json</code></td>
+<td>every calculated measure (parser output)</td>
+<td>the worker's messages [V]</td>
+</tr>
+<tr>
+<td><code>results/simulation_results.json</code></td>
+<td>the same measures, cleaned and with ATCS ids</td>
+<td>the worker's messages [V]</td>
+</tr>
+<tr>
+<td><code>results/report.html</code></td>
+<td>human-readable report (inputs, checks, per-stage results, LOS map)</td>
+<td>sent with the 3D replay [V]</td>
+</tr>
+<tr>
+<td><code>results/network_editor.html</code> (+ <code>viewer_data.json</code>)</td>
+<td>the self-contained 3D replay page</td>
+<td>sent on <code>vissim_simulation_viewer</code> [V]</td>
+</tr>
+<tr>
+<td><code>results/comparison.csv</code>, <code>results/atcs_payloads/</code></td>
+<td>recorded vs simulated per stage; ATCS-format payloads rebuilt from Vissim</td>
+<td>checks [V]</td>
+</tr>
+</tbody>
+</table>
+<p>A 5-minute network run leaves about 37 MB; runs older than 3 days are deleted automatically. [V] (config)</p>
+<h3>5.10 How the traffic measures are calculated (<code>vissim_results_parser.py</code>, <code>vissim_queue_worker.py</code> <code>Metrics</code>)</h3>
+<p>All values are measured on the simulated vehicles inside the evaluation window, except capacity, which comes from
+the road width. [V]</p>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>How</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Control delay</strong> (s/veh)</td>
+<td>per vehicle: time to pass the approach and signal minus the time on a free road; model-edge approaches count from the moment the vehicle was released at the edge (so waiting outside the model counts)</td>
+<td>stage = average of its vehicles; <strong>junction = average over all vehicles of all approaches</strong> (not the plain mean of the 4 stages) [V]</td>
+</tr>
+<tr>
+<td><strong>Junction LOS</strong></td>
+<td>HCM signalised intersection, from delay only: A ≤ 10, B ≤ 20, C ≤ 35, D ≤ 55, E ≤ 80, F &gt; 80 s</td>
+<td>a junction can be E or F with v/c below 1 [V] (<code>hcm_los</code>)</td>
+</tr>
+<tr>
+<td><strong>Stage LOS</strong></td>
+<td>the same scale; F when the stage's v/c &gt; 1</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><strong>Queue</strong> (m, vehicles)</td>
+<td>Vissim queue counters every 10 s; average and maximum; average queued vehicles</td>
+<td>flagged when the queue reaches past the model edge [V]</td>
+</tr>
+<tr>
+<td><strong>Stops per vehicle</strong></td>
+<td>from the vehicle record: a stop = coming to a standstill; counted again only after driving faster than 10 km/h (creeping in a queue is not a new stop)</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><strong>Saturation flow / capacity</strong></td>
+<td>Indo-HCM 2017: S = w × USF0(w), USF0 = 630 PCU/h/m (w &lt; 7 m), 1140 − 60w (7–10.5 m), 500 (w &gt; 10.5 m); w = usable stop-line width per direction; capacity = S × green / cycle, with green and cycle measured from the Vissim signals</td>
+<td>Section 5 of the integration guide still describes an older discharge-based capacity method; the code uses the width method [V]</td>
+</tr>
+<tr>
+<td><strong>PCU</strong></td>
+<td>vehicles × factor: 2-wheeler 0.4, auto 0.5, car 1.0, bus 1.6, truck 1.6</td>
+<td>messages give PCU <strong>in the message window</strong> (e.g. 5 minutes), and separate <code>*_h</code> / <code>demand_pcu_h</code> keys <strong>per hour</strong> [V]</td>
+</tr>
+<tr>
+<td><strong>v/c (stage)</strong></td>
+<td>signalised demand (free-left turners excluded) ÷ capacity</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><strong>v/c (junction)</strong></td>
+<td>junction <code>pcu</code> ÷ junction <code>capacity_pcu</code> (capacity includes free-left turners) — since 25 Nov 2026; before that the HCM critical v/c</td>
+<td>[V] (code) [H] (date)</td>
+</tr>
+<tr>
+<td><strong>v/c (corridor)</strong></td>
+<td><code>corridor_pcu</code> ÷ <code>capacity_pcu</code> (capacity includes free-left turners), the same value in every place it appears</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><strong>Corridor PCU</strong></td>
+<td>for each direction: the simulated arrivals at the <strong>downstream approach of each road</strong> of that direction, averaged over its roads; both directions added</td>
+<td>uses simulated arrivals, so it depends on the turning-share fit [V]</td>
+</tr>
+<tr>
+<td><strong>Corridor travel time, speed, delay</strong></td>
+<td>measured on vehicles that drove the corridor, <strong>after the first signal</strong> (from its stop line to the end)</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><strong>Corridor LOS</strong></td>
+<td>HCM urban street: F when v/c &gt; 1, else from speed as % of free-flow speed: A &gt; 80, B &gt; 67, C &gt; 50, D &gt; 40, E &gt; 30, F ≤ 30</td>
+<td>[V] (<code>street_los</code>, <code>urban_street_los</code>)</td>
+</tr>
+<tr>
+<td><strong>Green wave efficiency</strong></td>
+<td>% of the corridor's vehicles that drove from the first junction to the end without stopping</td>
+<td>also: arrivals on green, green band (s), signal band efficiency = band ÷ green of the upstream stage [V]</td>
+</tr>
+<tr>
+<td><strong>Emissions</strong></td>
+<td><code>vehicle_emissions.py</code>: per vehicle per second, power-based fuel model (Akcelik/ARRB, the SIDRA model); CO₂ from fuel (India GHG Program); CO, HC, NOx, PM from ARAI factors per kg CO₂; idling fuel per class</td>
+<td>the fleet fuel mix is an <strong>assumption</strong> (comment says: replace with VAHAN registration data) [V]</td>
+</tr>
+<tr>
+<td><strong>Data quality</strong></td>
+<td><code>boundary_match_pct</code>: simulated vs recorded vehicles at model edges; <code>internal_match_pct</code>: the same on inside approaches</td>
+<td>[V]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Long scenarios on the Student licence (extrapolation):</strong> a 1–3 hour scenario is simulated as its first ~440 s. With
+<code>queue_worker.extrapolate_counts: true</code> the counts and totals (vehicles, vehicle mix, total hours, stops, distance,
+cycles) are scaled to the whole requested period, each approach by its recorded vehicles in the whole period ÷ in the
+simulated part. Averages, percentages, LOS, per-hour rates and queues stay those of the simulated part. The message
+gets an <code>extrapolation</code> block and a warning. [V] (config comment)</p>
+<h3>5.11 Publishing the results and the 3D replay</h3>
+<ul>
+<li>The <code>Metrics</code> class turns the parser's results into message blocks; the format builders
+(<code>junction_performance_message</code>, <code>corridor_performance_message</code>, <code>scenario_message</code>, <code>simple_forecast_slot</code>) keep
+only the keys of the ATCS formats (section 6). [V]</li>
+<li>Messages are JSON (UTF-8), persistent, <code>correlation_id</code> = the request id. [V] (<code>docs/ATCS_HANDOVER.md</code>)</li>
+<li>The 3D replay (<code>network_editor.html</code>, plus <code>report.html</code>) is gzip-compressed, base64-encoded and sent as its own
+message on <code>vissim_simulation_viewer</code>, with <code>expires_at</code> 24 h later; RabbitMQ deletes it after that if nobody took
+it. A message larger than <code>max_message_mb</code> (15 MB) drops its largest file, with a warning. [V] (<code>Job.response</code>)</li>
+<li>Old run folders are removed hourly after <code>keep_runs_days</code> (3); the worker warns when less than 10 GB is free. [V]</li>
+</ul>
+<h3>5.12 The Python files and how they connect</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+<th>Main functions / classes</th>
+<th>Calls / called by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vissim_queue_worker.py</code> (3400 lines)</td>
+<td>The production worker: RabbitMQ in/out, batching, input checks, forecasts, metric blocks, message formats, extrapolation, logging, <code>--check</code></td>
+<td><code>Worker</code> (<code>serve</code>, <code>handle</code>, <code>collect</code>, <code>run_pending</code>, <code>send</code>, <code>flush_outbox</code>), <code>Collector</code>, <code>Job</code> (<code>prepare</code>, <code>simulate</code>, <code>outputs</code>, <code>extrapolate</code>), <code>Metrics</code>, <code>junction_performance_message</code>, <code>corridor_performance_message</code>, <code>scenario_message</code>, <code>simple_forecast_slot</code>, <code>forecast_to_payload</code>, <code>keep_signal_timing</code>, <code>prune_old_runs</code>, <code>check</code></td>
+<td>imports the builder, runner, network editor; runs the runner as a subprocess [V]</td>
+</tr>
+<tr>
+<td><code>vissim_scenario_runner.py</code></td>
+<td>Command line for one run: <code>build</code>, <code>run</code>, <code>open</code>, <code>parse</code>, <code>all</code>, <code>list</code></td>
+<td><code>cmd_build</code>, <code>cmd_run</code>, <code>cmd_open</code>, <code>cmd_parse</code>, <code>resolve_payloads</code>, <code>resolve_corridor</code></td>
+<td>uses builder and parser [V]</td>
+</tr>
+<tr>
+<td><code>vissim_model_builder.py</code> (2850 lines)</td>
+<td>Writes the <code>.inpx</code> network, signals, demand, measurements</td>
+<td><code>VissimModelBuilder.build</code>, <code>_build_links</code>, <code>_build_demand</code>, <code>_build_signals</code>, <code>_green_wave_offsets</code>, <code>_build_measurements</code>, <code>_setup_evaluation</code>, <code>NetworkLayout</code>, <code>load_config</code></td>
+<td>uses <code>osm_geometry</code>, <code>osm_junction_enrichment</code>, <code>vissim_visuals</code>, <code>map_background</code>, <code>capacity_standards</code> [V for main calls; see section 8 for the side modules]</td>
+</tr>
+<tr>
+<td><code>vissim_results_parser.py</code> (2230 lines)</td>
+<td>Reads Vissim's files and calculates every measure</td>
+<td><code>VissimResults</code> (<code>compute</code>, <code>_stage_kpis</code>, <code>_junction_kpis</code>, <code>_corridor_kpis</code>, <code>queues</code>, <code>travel_times</code>), <code>build_clean_results</code>, <code>write_outputs</code>, <code>hcm_los</code>, <code>urban_street_los</code></td>
+<td>imports <code>capacity_standards</code>, <code>vehicle_emissions</code>, <code>vissim_report</code>, <code>vissim_network_editor</code>; called by the runner [V]</td>
+</tr>
+<tr>
+<td><code>capacity_standards.py</code></td>
+<td>Indo-HCM saturation flow from road width; IRC cross-check</td>
+<td></td>
+<td>imported by builder and parser [V]</td>
+</tr>
+<tr>
+<td><code>vehicle_emissions.py</code></td>
+<td>Fuel and emissions per vehicle per second</td>
+<td></td>
+<td>imported by parser [V]</td>
+</tr>
+<tr>
+<td><code>vissim_report.py</code></td>
+<td>writes <code>report.html</code></td>
+<td></td>
+<td>imported by parser [V]</td>
+</tr>
+<tr>
+<td><code>vissim_network_editor.py</code></td>
+<td>writes the 3D replay page <code>network_editor.html</code></td>
+<td>imports <code>osm_geometry</code></td>
+<td>imported by parser and worker [V]</td>
+</tr>
+<tr>
+<td><code>vissim_visuals.py</code></td>
+<td>3D road dressing (medians, footpaths, signals, labels)</td>
+<td>imports <code>osm_geometry</code>, builder</td>
+<td>imported by builder [V]</td>
+</tr>
+<tr>
+<td><code>osm_geometry.py</code>, <code>osm_junction_enrichment.py</code>, <code>map_background.py</code></td>
+<td>road shapes from OSM; OSM checks of the survey; optional satellite background</td>
+<td></td>
+<td>imported by builder (and <code>osm_geometry</code> by the viewer) [V]</td>
+</tr>
+</tbody>
+</table>
+<p>Import chain [V]: worker → runner → builder (→ capacity_standards, map_background, osm_geometry,
+osm_junction_enrichment, vissim_visuals) and parser (→ capacity_standards, vehicle_emissions, vissim_report,
+vissim_network_editor). The worker also imports the builder (for the config) and the network editor (to package the
+replay page).</p>
+<h2 id="s6">6. The outputs</h2>
+<h3>6.1 Output queues and message types</h3>
+<table>
+<thead>
+<tr>
+<th>Queue</th>
+<th>Message <code>type</code></th>
+<th>When</th>
+<th>One message per</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>junction_performance_queue</code></td>
+<td><code>junction-performance</code></td>
+<td>every 5-minute batch, ~1.5 min after the period</td>
+<td>junction</td>
+<td>ATCS backend [V]</td>
+</tr>
+<tr>
+<td><code>corridor_performance_queue</code></td>
+<td><code>corridor-performance</code></td>
+<td>every 5-minute batch</td>
+<td>corridor (3)</td>
+<td>ATCS backend [V]</td>
+</tr>
+<tr>
+<td><code>simulation_scenario_response</code></td>
+<td><code>scenario-simulation</code> (+ <code>simulation-ack</code> per junction when the run starts)</td>
+<td>every scenario</td>
+<td>scenario</td>
+<td>ATCS backend [V]</td>
+</tr>
+<tr>
+<td><code>forecast-response</code></td>
+<td><code>forecast-simulation</code></td>
+<td>every forecast slot, and every <code>forecast-request</code> (unless it names its own <code>reply_queue</code>)</td>
+<td>corridor of the slot (3; <code>failed</code> for a corridor whose junctions did not all send the slot)</td>
+<td>ATCS backend [V]</td>
+</tr>
+<tr>
+<td><code>vissim_simulation_viewer</code></td>
+<td><code>vissim-simulation-viewer</code></td>
+<td>every run</td>
+<td>run (the 3D replay page, gzip + base64), expires after 24 h</td>
+<td>the result receiver on 10.11.50.113 [V] (docs) [U] (whether it still runs)</td>
+</tr>
+<tr>
+<td><code>vissim_simulation_response</code></td>
+<td><code>vissim-simulation-result</code></td>
+<td>every direct request</td>
+<td>request</td>
+<td>the result receiver / test tools [V]</td>
+</tr>
+</tbody>
+</table>
+<p>Common rules [V] (<code>docs/ATCS_HANDOVER.md</code>, guide §8):</p>
+<ul>
+<li><code>status</code> is <code>completed</code> with the values, or <code>failed</code> with <code>&quot;error&quot;: {&quot;stage&quot;: &quot;input&quot; | &quot;network&quot; | &quot;simulation&quot; | &quot;worker&quot; | &quot;skipped&quot;, &quot;message&quot;: &quot;…&quot;}</code>.</li>
+<li>Units are in the key names: <code>_s</code> seconds, <code>_m</code> metres, <code>_kmh</code> km/h, <code>_pct</code> percent, <code>_veh_h</code> / <code>_pcu_h</code> per hour,
+<code>_kg_h</code> / <code>_g_h</code> / <code>_l_h</code> per hour. Keys without <code>_h</code> that count PCU or vehicles are <strong>for the message window</strong>
+(usually 5 minutes).</li>
+<li><code>null</code> means &quot;not measurable in this window&quot;.</li>
+<li><code>warnings</code> lists anything the user of the result should know (missing junctions, detector problems, placeholder
+data, extrapolation, Vissim errors).</li>
+<li>Since 24 Nov 2026 the four ATCS messages contain <strong>only the keys of the ATCS-agreed formats</strong>, no others. The format
+files are <code>docs/samples/atcs_formats/</code> (and were supplied by the user in <code>Downloads</code>). The junction format changed
+again on 25 Nov 2026. [V] (code, samples) [H] (dates)</li>
+</ul>
+<h3>6.2 <code>junction-performance</code> (format of 25 Nov 2026)</h3>
+<p>Sample: <code>docs/samples/atcs_formats/junction_performance.json</code>. [V]</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning (unit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code>, <code>status</code>, <code>request_id</code> (= batch id, e.g. <code>periodic_20261125_123510_ad7990</code>), <code>timestamp</code> (IST)</td>
+<td>header</td>
+</tr>
+<tr>
+<td><code>report_title</code></td>
+<td>&quot;Junction Performance Feed&quot;</td>
+</tr>
+<tr>
+<td><code>window.start</code> / <code>end</code>, <code>period_summary</code> (<code>time_range</code>, <code>duration_minutes</code>, <code>cycles_aggregated</code>)</td>
+<td>the recorded window simulated</td>
+</tr>
+<tr>
+<td><code>junctions[]</code></td>
+<td><strong>one</strong> junction per message:</td>
+</tr>
+<tr>
+<td><code>junction_id</code>, <code>junction_controller_id</code>, <code>junction_name</code>, <code>junction</code>, <code>cycle_id</code></td>
+<td>ids (as received) and name</td>
+</tr>
+<tr>
+<td><code>pcu</code></td>
+<td>PCU arriving at all its approaches <strong>in the window</strong> (= PCU of <code>vehicle_mix</code>)</td>
+</tr>
+<tr>
+<td><code>capacity_pcu</code></td>
+<td>PCU all its approaches can take in the window (signal capacity + free-left turners)</td>
+</tr>
+<tr>
+<td><code>vc_ratio</code>, <code>saturation_pct</code></td>
+<td><code>pcu</code> ÷ <code>capacity_pcu</code> (× 100)</td>
+</tr>
+<tr>
+<td><code>los</code>, <code>level_of_service</code></td>
+<td>junction LOS from control delay (HCM)</td>
+</tr>
+<tr>
+<td><code>avg_queue_length_m</code>, <code>max_queue_length_m</code></td>
+<td>mean of the approaches' average queues; longest queue (m)</td>
+</tr>
+<tr>
+<td><code>vehicle_mix</code></td>
+<td>vehicles in the window by class (<code>car</code>, <code>two_wheeler</code>, <code>auto</code>, <code>bus</code>, <code>truck</code>)</td>
+</tr>
+<tr>
+<td><code>overall_junction_performance</code></td>
+<td><code>overall_degree_of_saturation_vc</code> (= <code>vc_ratio</code>), <code>level_of_service_los</code>, <code>average_control_delay_sec_veh</code> (s/veh), <code>capacity_pcu</code>, <code>demand_pcu_h</code> (<strong>per hour</strong>)</td>
+</tr>
+<tr>
+<td><code>stages[]</code> (one per approach)</td>
+<td><code>stage</code>, <code>road</code>, <code>approach</code>, <code>lanes</code>, <code>green_s</code>, <code>amber_s</code>, <code>vc_ratio</code>, <code>los</code>, <code>avg_delay_s</code>, <code>avg_queue_length_m</code>, <code>max_queue_length_m</code>, <code>avg_queued_vehicles</code>, <code>demand_veh_h</code>, <code>throughput_veh_h</code>, <code>vehicle_mix</code></td>
+</tr>
+<tr>
+<td><code>network.data_quality</code></td>
+<td><code>boundary_match_pct</code>, <code>internal_match_pct</code></td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>A junction whose data could not be read gets <code>status: &quot;failed&quot;</code>, its ids in <code>junctions[]</code> and an <code>error</code>. [V]</p>
+<p>Keys removed on 25 Nov 2026 (the backend no longer receives them): junction <code>green_s</code>; <code>average_stops_per_vehicle</code>,
+<code>throughput_pcu_h</code>, <code>throughput_veh_h</code>, <code>demand_veh_h</code> in <code>overall_junction_performance</code>; stage <code>cycle_s</code>, <code>cycles</code>,
+<code>demand_pcu_h</code>, <code>capacity_pcu_h</code>, <code>throughput_pcu_h</code>. The Junction report's &quot;Average Stops Per Vehicle&quot; row has no data
+for records after 25 Nov 12:34 IST. [V] (diff of <code>JP_STAGE</code>, check of the stored record via the ATCS API on 25 Nov)</p>
+<h3>6.3 <code>corridor-performance</code></h3>
+<p>Sample: <code>docs/samples/atcs_formats/corridor_performance.json</code>. [V]</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning (unit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>header</td>
+<td><code>type</code>, <code>status</code>, <code>request_id</code>, <code>timestamp</code>, <code>corridor_id</code> (ATCS id), <code>corridor_name</code>, <code>total_corridor_length_m</code>, <code>window</code>, <code>period_summary</code></td>
+</tr>
+<tr>
+<td><code>both_directions</code></td>
+<td>the two directions together: <code>los</code>, <code>vehicles</code> (vehicles that drove the <strong>whole</strong> corridor, both directions added), <code>total_vehicles</code> (all vehicles on the corridor roads in the window), <code>travel_time_s</code>, <code>avg_delay_s</code>, <code>avg_speed_kmh</code>, <code>green_wave_efficiency_pct</code>, <code>corridor_pcu</code> = <code>pcu_demand</code> (PCU on the corridor roads in the window), <code>combined_capacity_pcu</code> = <code>capacity_pcu</code>, <code>vc_ratio</code>, <code>queued_vehicles</code>, <code>stopped_delay_s</code>, <code>stops_per_vehicle</code>, <code>green_band_s</code>, <code>flow_status</code> (from the LOS: A free, B–C stable, D heavy, E–F congested), <code>emissions</code> (8 keys: <code>co2_kg_h</code>, <code>fuel_l_h</code>, <code>nox_g_h</code>, <code>co_g_h</code>, <code>pm_g_h</code>, <code>hc_g_h</code>, <code>idling_co2_pct</code>, <code>vehicle_km_h</code>)</td>
+</tr>
+<tr>
+<td><code>directions[]</code></td>
+<td>each direction (<code>eastbound</code> …, <code>dir_code</code> EB/WB/NB/SB): from/to junction and ids, <code>entry_stage</code>, <code>exit_stage</code>, <code>length_m</code>, <code>vehicles</code>, <code>total_vehicles</code>, travel time / delay / speed (after the first signal), <code>green_wave_efficiency_pct</code>, <code>corridor_pcu</code>, <code>capacity_pcu</code>, <code>pcu_demand</code>, <code>vc_ratio</code>, <code>los</code>, <code>queued_vehicles</code>, <code>total_queue_length_meters</code>, <code>avg_queue_length_meters</code>, <code>queue_analytics</code> (incl. <code>queue_storage_m</code>), <code>progression_efficiency_pct</code>, <code>green_band_s</code>, <code>stopped_delay_s</code>, <code>stops_per_vehicle</code>, <code>free_flow_travel_time_s</code>, <code>speed_pct_of_free_flow</code>, <code>travel_time_index</code>, <code>arrivals_on_green_pct</code>, <code>notes</code>, <code>roads[]</code> (per road: delays, speed, queue, <code>queue_storage_m</code>, green wave, <code>emissions</code>, <code>progression</code>: ideal/actual offset, offset error, progression speed, green band % of cycle), <code>junctions_passed[]</code> (stage, LOS, v/c, delay at each junction)</td>
+</tr>
+<tr>
+<td><code>junctions[]</code></td>
+<td>the corridor's junctions (name and id)</td>
+</tr>
+</tbody>
+</table>
+<p>Rules: <code>vc_ratio</code> = <code>corridor_pcu</code> ÷ <code>capacity_pcu</code> everywhere; LOS is F exactly when that v/c &gt; 1, otherwise from
+speed as % of free-flow (HCM urban street). [V] Do not confuse <code>vehicles</code> (end-to-end trips, small numbers) with
+<code>total_vehicles</code> / <code>corridor_pcu</code> (all traffic on the roads). [V]</p>
+<h3>6.4 <code>scenario-simulation</code></h3>
+<p>Sample: <code>docs/samples/atcs_formats/scenario_response.json</code>. [V] Header: <code>type</code>, <code>status</code>, <code>request_id</code>, <code>run_id</code>,
+<code>scenario_id</code>, <code>simulation_scenario_id</code>, <code>timestamp</code>, <code>corridor_id</code>, <code>corridor</code>, <code>window</code> (the <strong>requested</strong> period
+when counts were extrapolated), <code>period_summary</code>. Then <code>network</code> (whole-network speed, delay, travel time, stops,
+junction LOS and delay, vehicles completed / unable to enter / in network at end, total delay / distance / travel time
+in vehicle-hours and vehicle-km, <code>flow_status</code>, emissions), <code>both_directions</code> and <code>directions[]</code> (as in the corridor
+message, plus <code>vehicle_mix</code>), <code>corridors[]</code> (the same corridor block again), <code>junctions[]</code> (ids, <code>pcu</code>, <code>vc_ratio</code>,
+<code>los</code>, <code>avg_delay_s</code>, <code>throughput_veh_h</code>, <code>demand_veh_h</code>, and per stage <code>los</code>, <code>vc_ratio</code>, <code>green_s</code>, <code>avg_delay_s</code>,
+<code>avg_queued_vehicles</code>), <code>warnings</code>. [V]</p>
+<h3>6.5 <code>forecast-simulation</code></h3>
+<p>Sample: <code>docs/samples/atcs_formats/forecasted_data.json</code>. Values are <strong>strings</strong>, as in the ATCS format. [V]</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code>, <code>status</code>, <code>slot_id</code>, <code>interval</code> (&quot;5mins&quot;), <code>slot.start</code> / <code>end</code>, <code>request_id</code>, <code>timestamp</code>, <code>corridor_id</code>, <code>corridor</code></td>
+<td>header</td>
+</tr>
+<tr>
+<td><code>forecast[]</code> (one entry)</td>
+<td><code>from</code>, <code>to</code>, <code>interval</code>, <code>travel_time_sec</code>, <code>signal_delay</code>, <code>speed_kmh</code>, <code>green_wave</code> (%), <code>queue_length</code> (vehicles queued on the approaches passed, directions added), <code>total_flow_volume</code> (vehicles on the corridor roads in the slot), <code>overall_los</code>, <code>pcu</code>, <code>saturation</code> (v/c), <code>flow</code> (veh/h), <code>avarage_delay</code> (spelt this way in the ATCS format), <code>confidence_low</code> / <code>confidence_high</code> (always <code>null</code>: no confidence band is calculated)</td>
+</tr>
+<tr>
+<td><code>forecast[].direction[]</code></td>
+<td>per direction code (<code>EB</code>, <code>WB</code>, <code>NB</code>, <code>SB</code>): the same keys</td>
+</tr>
+<tr>
+<td><code>forecast[].junctions[]</code></td>
+<td><code>junction_name</code>, <code>flow</code> (veh/h), <code>pcu</code>, <code>delay</code>, <code>saturation</code>, <code>los</code></td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3>6.6 <code>vissim-simulation-viewer</code> (3D replay)</h3>
+<p><code>{&quot;type&quot;, &quot;mode&quot;, &quot;request_id&quot;, &quot;scenario_id&quot;, &quot;run_id&quot;, &quot;vissim_run&quot;, &quot;simulation_id&quot;, &quot;simulation_ids&quot;, &quot;corridor_id&quot;, &quot;corridors&quot;, &quot;created_at&quot;, &quot;expires_at&quot;, &quot;files&quot;: [{&quot;name&quot;: &quot;network_editor.html&quot;, &quot;encoding&quot;: &quot;gzip+base64&quot;, &quot;size_bytes&quot;, &quot;sha256&quot;, &quot;data&quot;}, {&quot;name&quot;: &quot;report.html&quot;, …}]}</code> — about 1.3 MB per message. Sample:
+<code>docs/samples/vissim_simulation_viewer.json</code> (without the data). [V]</p>
+<h3>6.7 Which results the ATCS application actually shows</h3>
+<p>Checked in the ATCS web application (<code>https://atcs.itms.katomaran.co.in</code>) on 24–25 Nov 2026 [V]:</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Uses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monitoring → Live Status</td>
+<td><code>corridor-performance</code> per direction: travel time, delay, speed, green wave, corridor flow (<code>corridor_pcu</code>), capacity, V/C, LOS; junction v/c</td>
+</tr>
+<tr>
+<td>Analytics → Performance (junction)</td>
+<td><code>junction-performance</code>: v/c, queue, control delay, traffic volume (<code>pcu</code>), green allocation (the backend computes it from the stages), LOS, vehicle composition, stage cards (green, amber, v/c, delay, LOS)</td>
+</tr>
+<tr>
+<td>Analytics → Performance (corridor)</td>
+<td><code>corridor-performance</code>: speed, signal delay, travel time, green wave, LOS, corridor flow, capacity, V/C, emissions</td>
+</tr>
+<tr>
+<td>Reports → Junction / Corridor Performance Report</td>
+<td>averages of our 5-minute values (delay, v/c, LOS, &quot;Avg Junction/Corridor Flow Rate&quot;); traffic totals in the reports come from the ATCS camera counts, not from us</td>
+</tr>
+<tr>
+<td>Simulation → Live Prediction</td>
+<td><code>forecast-simulation</code></td>
+</tr>
+<tr>
+<td>Simulation → Scenarios / Run Simulation / Comparison</td>
+<td><code>scenario-simulation</code></td>
+</tr>
+</tbody>
+</table>
+<p>The backend stores our messages in its own database and renames some keys (for example <code>demand_pcu_h</code> is stored as
+<code>demand_pcu</code>; it adds <code>saturation</code>, <code>avg_flow_rate</code>, <code>green_s</code>). [V] (API responses on 25 Nov)</p>
+<h3>6.8 Sample message files</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docs/samples/atcs_formats/junction_performance.json</code></td>
+<td>current junction format (25 Nov)</td>
+</tr>
+<tr>
+<td><code>docs/samples/atcs_formats/corridor_performance.json</code></td>
+<td>current corridor format</td>
+</tr>
+<tr>
+<td><code>docs/samples/atcs_formats/scenario_response.json</code></td>
+<td>current scenario format</td>
+</tr>
+<tr>
+<td><code>docs/samples/atcs_formats/forecasted_data.json</code></td>
+<td>current forecast format</td>
+</tr>
+<tr>
+<td><code>docs/samples/junction_performance_queue.json</code>, <code>corridor_performance_queue.json</code>, <code>simulation_scenario_response.json</code>, <code>simulation_scenario_response-1.json</code>, <code>forecast-response.json</code></td>
+<td>the older, longer formats (before 24 Nov); still the format of direct requests</td>
+</tr>
+<tr>
+<td><code>docs/samples/vissim_simulation_viewer.json</code></td>
+<td>replay message without its data</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s7">7. Configuration</h2>
+<p>Three files hold all settings. Priority for broker settings: environment variable &gt; <code>.env</code> &gt; <code>rabbitmq_config.json</code>.
+[V] (worker docstring) Every setting in <code>vissim_config.json</code> that needs explaining has a <code>_…comment</code> key next to it;
+read those first. [V]</p>
+<blockquote>
+<p><strong>The Nagpur PC's <code>vissim_config.json</code> is not identical to the one in this folder.</strong> On 24 Nov 2026 its fingerprint
+was <code>c0a8e2d92274</code>, this laptop's <code>86afd1946fd4</code>; the difference was never compared. Do not copy this laptop's
+config over the Nagpur one without comparing them line by line first. [H] (fingerprints taken 24 Nov) [V] (local
+fingerprint today)</p>
+</blockquote>
+<h3>7.1 <code>vissim_config.json</code> — the settings that matter</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Current value</th>
+<th>What it does / why</th>
+<th>If you change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vissim_exe</code>, <code>vissim_defaults_inpx</code></td>
+<td><code>C:/Program Files/PTV Vision/PTV Vissim 2026 (Student)/Exe/…</code></td>
+<td>where Vissim is</td>
+<td>must match the PC; <code>.env</code> <code>VISSIM_EXE</code> overrides it [V]</td>
+</tr>
+<tr>
+<td><code>license.type</code></td>
+<td><code>student</code> (990 m box, 600 s, 10 controllers)</td>
+<td>the model is shaped to fit the Student limits</td>
+<td><code>full</code> (or <code>.env</code> <code>VISSIM_LICENSE=full</code>) gives a north-up model with longer approaches and the Sadar link; <strong>untested on a full licence</strong> [V] (config, guide §6) [U] (never run on a full licence)</td>
+</tr>
+<tr>
+<td><code>network.external_arm_length_m</code> / <code>min</code> / <code>max</code></td>
+<td>100 / 40 / 300 m</td>
+<td>length of the model-edge roads (longer = more queue storage)</td>
+<td>limited by the 990 m box [V]</td>
+</tr>
+<tr>
+<td><code>network.excluded_connections</code></td>
+<td>Mohd Rafi → Raja Rani</td>
+<td>the 1440 m Sadar link cannot fit</td>
+<td>remove only with a full licence [V]</td>
+</tr>
+<tr>
+<td><code>network.turn_lane_discipline</code></td>
+<td><code>true</code></td>
+<td>turning vehicles keep to their lane (fewer crossings in the 3D replay); measured cost on one run: discharge 0.93 → 0.88, network delay 61 → 68 s, Raja Rani LOS D → E</td>
+<td><code>false</code> = more capacity, messier replay [V]</td>
+</tr>
+<tr>
+<td><code>network.model_free_left</code>, <code>free_left_setback_m</code>, <code>free_left_join_m</code></td>
+<td><code>true</code>, 25, 15 m</td>
+<td>free-left slips modelled as separate roads</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><code>demand.default_turning_ratios</code></td>
+<td>left 0.18, through 0.65, right 0.17</td>
+<td>start of the turning-share fit (5.7)</td>
+<td>changes every approach inside the network [V]</td>
+</tr>
+<tr>
+<td><code>demand.turning_ratio_bounds_by_turn</code></td>
+<td>left 0.05–0.40, through 0.30–0.85, right 0.05–0.40</td>
+<td>keeps the fit realistic</td>
+<td>wider = better count match, less realistic shares [V]</td>
+</tr>
+<tr>
+<td><code>demand.fit_internal_flows</code></td>
+<td><code>true</code></td>
+<td>fit shares so inside approaches get their recorded count</td>
+<td><code>false</code> = defaults only [V]</td>
+</tr>
+<tr>
+<td><code>demand.continuous_max_warmup_s</code>, <code>flow_max_warmup_s</code></td>
+<td>160, 220 s</td>
+<td>warm-up before measuring (Student 600 s total)</td>
+<td>longer warm-up = shorter measured part [V]</td>
+</tr>
+<tr>
+<td><code>signals.amber_s</code>, <code>red_amber_s</code></td>
+<td>3, 1 s</td>
+<td>as on the Nagpur controllers</td>
+<td>[V] [H] (that the field values are 3/1)</td>
+</tr>
+<tr>
+<td><code>simulation.random_seed</code></td>
+<td>42</td>
+<td>reproducible results</td>
+<td>another value gives slightly different results [V]</td>
+</tr>
+<tr>
+<td><code>simulation.align_junction_windows</code>, <code>phase_preserving_alignment</code></td>
+<td><code>true</code>, <code>true</code></td>
+<td>keep the real offsets between junction recordings</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><code>driving_behavior</code></td>
+<td>Wiedemann 74, <code>w74ax</code> 1.0, <code>w74bxAdd</code> 0.1, <code>w74bxMult</code> 0.4, <code>obsrvAdjLn</code> true, lateral gaps 0.1/0.3 m</td>
+<td>calibrated so Vissim discharges as fast as the recorded Indian mixed traffic (mostly 2-wheelers, very short gaps). Changed after 27 Oct from bxAdd 1.0 / bxMult 1.5 / lateral 0.2/0.4 to stop vehicles overlapping in the replay while keeping capacity (checked on run <code>5min_all_20261002_215055</code>: delay 89.1 s, 92.3 % vehicle match, overlaps −86 %)</td>
+<td>strongly changes delays, queues and LOS — recalibrate and re-check before production [V] (config comments, git diff)</td>
+</tr>
+<tr>
+<td><code>pcu_factors</code></td>
+<td>2-wheeler 0.4, car 1.0, auto 0.5, bus 1.6, truck 1.6</td>
+<td>Indo-HCM 2017 urban signalised intersections; valid while heavy vehicles ≤ 15 %</td>
+<td>every PCU, v/c and capacity value moves [V]</td>
+</tr>
+<tr>
+<td><code>vehicle_types.*.des_speed_kmh</code></td>
+<td>40 for every class</td>
+<td>free-flow speed; scenario <code>target_speed_kmh</code> overrides</td>
+<td>travel times, LOS, emissions [V]</td>
+</tr>
+<tr>
+<td><code>arrival_detector_distance_m</code></td>
+<td>60 m</td>
+<td>where the ATCS camera zone is</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><code>corridors</code></td>
+<td><code>ahinsa_mohd_rafi</code>, <code>ladies_gpo</code>, <code>raja_rani_gpo</code> with their ATCS corridor ids</td>
+<td>which junctions form each corridor</td>
+<td>a new ATCS corridor needs a new entry [V]</td>
+</tr>
+<tr>
+<td><code>atcs_junction_ids</code></td>
+<td>7 id prefixes → junction names</td>
+<td>match junctions by id when names are wrong</td>
+<td>a new junction or controller needs an entry [V]</td>
+</tr>
+<tr>
+<td><code>capacity.method</code></td>
+<td><code>indo_hcm_2017</code> (width-based saturation flow)</td>
+<td>see 5.10; all adjustment factors 1.0</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td><code>pedestrians.enabled</code></td>
+<td><code>false</code></td>
+<td>switched off on 29 Sep 2026: the ATCS feed has no pedestrian counts</td>
+<td><code>true</code> simulates 100 pedestrians/h per crossing (an assumption) [V]</td>
+</tr>
+<tr>
+<td><code>emissions</code></td>
+<td>fuel and emission factors per class and fuel; <strong>fleet fuel mix is an assumption</strong></td>
+<td>see 5.10</td>
+<td>replace the fleet mix with VAHAN registration data when available [V]</td>
+</tr>
+</tbody>
+</table>
+<p><code>queue_worker</code> block (the production worker):</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Current value</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>feeds</code></td>
+<td>all five on</td>
+<td>switch a feed off without touching the code [V]</td>
+</tr>
+<tr>
+<td><code>demand_mode_by_feed</code></td>
+<td>periodic/scenario/request <code>continuous</code>, forecast <code>flow</code></td>
+<td>5.6 [V]</td>
+</tr>
+<tr>
+<td><code>collect_network</code></td>
+<td><code>all</code></td>
+<td>a batch is complete when all 5 junctions arrived [V]</td>
+</tr>
+<tr>
+<td><code>collect_wait_s</code></td>
+<td>periodic 300, forecast 120 s</td>
+<td>how long to wait for missing junctions [V]</td>
+</tr>
+<tr>
+<td><code>period_s</code></td>
+<td>300</td>
+<td>5-minute periods [V]</td>
+</tr>
+<tr>
+<td><code>forecast_slot</code></td>
+<td>-1</td>
+<td>simulate the last slot (2 h ahead) [V]</td>
+</tr>
+<tr>
+<td><code>forecast_signal_timing</code></td>
+<td><code>same_time_earlier_day</code>, <code>same_day_type</code>, max 8 days, keep 8 days</td>
+<td>5.5; <code>source: latest</code> = the old behaviour [V]</td>
+</tr>
+<tr>
+<td><code>payload_path_urls</code></td>
+<td><code>/data/simulation/</code> → <code>http://10.11.50.111:9000/atcs-simulation/</code></td>
+<td>turns ATCS server paths into file-store downloads [V]</td>
+</tr>
+<tr>
+<td><code>run_timeout_s</code></td>
+<td>1200</td>
+<td>kill a run after 20 minutes [V]</td>
+</tr>
+<tr>
+<td><code>max_message_mb</code></td>
+<td>15</td>
+<td>biggest message sent [V]</td>
+</tr>
+<tr>
+<td><code>periodic_latest_only</code></td>
+<td><code>true</code></td>
+<td>skip older waiting 5-minute batches [V]</td>
+</tr>
+<tr>
+<td><code>extrapolate_counts</code></td>
+<td><code>true</code></td>
+<td>scale partly simulated scenarios to the whole period [V]</td>
+</tr>
+<tr>
+<td><code>scenario_ack</code>, <code>send_ack</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td>&quot;started&quot; message per junction for scenarios; no &quot;executing&quot; messages [V]</td>
+</tr>
+<tr>
+<td><code>viewer</code></td>
+<td><code>delivery: queue</code>, <code>keep_hours: 24</code> (was 2 until Nov)</td>
+<td>3D replay messages and their expiry [V]</td>
+</tr>
+<tr>
+<td><code>keep_runs_days</code></td>
+<td>3</td>
+<td>~37 MB per 5-minute run, ~11 GB/day [V]</td>
+</tr>
+<tr>
+<td><code>log_max_mb</code>, <code>log_files_kept</code></td>
+<td>20, 5</td>
+<td>worker.log rotation [V]</td>
+</tr>
+</tbody>
+</table>
+<h3>7.2 <code>rabbitmq_config.json</code></h3>
+<p>Broker address <code>10.11.50.111:5672</code>, virtual host <code>/</code>, user <code>atcs</code>, heartbeat 60 s, and the queue names (list in the
+appendix). <strong>No password is stored in this file.</strong> [V]</p>
+<h3>7.3 <code>.env</code> (one per machine, never in git or in the deploy package)</h3>
+<p>Created by <code>setup_windows.bat</code> from <code>.env.example</code>. Names only [V]:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RABBITMQ_HOST</code>, <code>RABBITMQ_PORT</code>, <code>RABBITMQ_USER</code>, <code>RABBITMQ_VHOST</code></td>
+<td>broker address and user</td>
+</tr>
+<tr>
+<td><code>RABBITMQ_PASS</code></td>
+<td><strong>secret</strong>: the broker password. Stored only in <code>.env</code> on the Vissim PC (and in <code>tools/.env</code> on the receiver host). Ask the broker administrator (see section 14)</td>
+</tr>
+<tr>
+<td><code>VISSIM_LICENSE</code></td>
+<td><code>student</code> (default) or <code>full</code></td>
+</tr>
+<tr>
+<td><code>VISSIM_EXE</code>, <code>VISSIM_DEFAULTS_INPX</code></td>
+<td>only if Vissim is not in the default folder</td>
+</tr>
+<tr>
+<td><code>RABBITMQ_*_QUEUE</code></td>
+<td>override a queue name (defaults in <code>rabbitmq_config.json</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>tools/.env</code> (Docker receiver) adds <code>RABBITMQ_VISSIM_VIEWER_QUEUE</code>, <code>RABBITMQ_RESULT_QUEUES</code>, <code>RECEIVER_PORT</code> (8780),
+<code>VISSIM_RECEIVER_PUBLIC_URL</code>, <code>VISSIM_RESULTS_KEEP_DAYS</code> (30). [V]</p>
+<h3>7.4 Calibration choices and why</h3>
+<ul>
+<li><strong>Driving behaviour (Wiedemann 74, short headways):</strong> Nagpur traffic is mostly two-wheelers that discharge much
+faster than Vissim's European defaults. The values were tuned until Vissim's discharge and the recorded-vehicle match
+were close to the recordings, then tuned again to stop overlapping vehicles in the 3D replay. [V] (config comments)</li>
+<li><strong>PCU factors:</strong> Indo-HCM 2017, the same basis as the capacity formula, so PCU and capacity are consistent. [V]</li>
+<li><strong>Capacity from width only (Indo-HCM 2017):</strong> the ATCS has no measured saturation flows; the width method is the
+Indian standard and is cross-checked against IRC:SP:41 (525 × width). [V]</li>
+<li><strong>Turning shares 18/65/17 with fitting:</strong> no turning counts exist; see 5.7. [V]</li>
+<li><strong>Pedestrians off:</strong> no pedestrian counts in the feed; simulating an assumed volume would bias delays. [V] (config)</li>
+<li><strong>Desired speed 40 km/h:</strong> urban default; scenarios can override. [V]</li>
+</ul>
+<h2 id="s8">8. The other components</h2>
+<p>None of these is needed for the production worker. [V] (none is imported by the worker, runner, builder or parser:
+checked import lists, section 5.12)</p>
+<h3>8.1 SUMO engine (<code>sumo_sim/</code>) — experimental, not connected to RabbitMQ</h3>
+<p>A second simulation engine using Eclipse SUMO (free, open source, no network-size or duration limit). It reads the
+same inputs (it calls the Vissim worker's own input functions) and writes results with the same key names, each run
+with its own replay page. It is not connected to the broker; responses are written to files (<code>responses/&lt;queue&gt;/</code>).
+[V] (<code>sumo_sim/README.md</code>)</p>
+<ul>
+<li>Why it exists: the Vissim Student licence limits runs to 600 s and 1 km. SUMO can simulate whole hours and the full
+network, including the Sadar link, without a licence. [V] (README) [H] (motivation)</li>
+<li>Install: <code>sumo_sim\setup_sumo.bat</code> (pip installs <code>eclipse-sumo</code> 1.24 and TraCI). Run: <code>python -m sumo_sim.run --feed …</code>, see the README's &quot;Run&quot; table for each feed. [V] (README) [U] (exact command line not re-run)</li>
+<li>State: experimental, not in git, 23 MB of runs. It writes the older long message format, not the ATCS short formats of 24–25 Nov. On the laptop it runs SUMO 1.27.1 via <code>SUMO_HOME</code>, although the requirements pin 1.24. Two command paths in its README are corrupted (lost <code> </code>/<code></code> characters). Its results have not been validated against Vissim or the field. [V] (component survey) [U] (validation)</li>
+</ul>
+<h3>8.2 Priority demo (<code>priority_demo/</code>) — demo only</h3>
+<p><code>priority_demo.html</code> is a queue model that runs in the browser, not Vissim; <code>vissim_demo/run_demo.py</code> makes the real Vissim runs with and without priority. Together they demonstrate ambulance and bus
+priority at the junctions in Vissim, built around 22 Oct 2026. <code>runs/</code> and <code>vissim_demo/output/</code> are generated and
+excluded from git. The folder is 103 MB including its own <code>.venv</code>. [V] (listing, <code>.gitignore</code>, component survey) [U] (how it was presented; run <code>python priority_demo\vissim_demo\run_demo.py</code>
+and read its header before relying on it)</p>
+<h3>8.3 EVP mock data (<code>evp_mock_data/</code>, <code>evp_mock_data_atcs_only/</code>) — mock data</h3>
+<p>CSV files per junction for 27 Oct – 17 Nov 2026. <code>_atcs_only</code> holds cycle records in the ATCS report format (&quot;Junction,
+Cycle No., Cycle Start, Cycle End, Cycle Duration (s), Stage Sequence&quot;) with emergency-vehicle-priority cycles and the
+cycles before them; <code>evp_mock_data/</code> is the larger set (11 MB). Made as test data for an EVP feature of the ATCS
+dashboard. [V] (headers) [U] (who asked for it; the generating script was not found)</p>
+<h3>8.4 Frontend handoff (<code>frontend_handoff/</code>) — reference for the ATCS frontend</h3>
+<p><code>junction_info.json</code> with map geometry (<code>center</code>, <code>area_polygon</code>, stages, lanes, in [lat, lon]),
+<code>road_network.geojson</code>, <code>preview.html</code> and a README for drawing the five junctions on a map. Given to the frontend
+team. [V] (README)</p>
+<h3>8.5 Report and viewer pages</h3>
+<p><code>report.html</code> in the root is <strong>not</strong> ours: it is an unrelated ANPR camera dashboard (GD Naidu flyover) and can be deleted. Each run's own <code>results/report.html</code>, <code>sim_ui/network_editor.html</code> (template of the 3D replay
+page), written by <code>vissim_report.py</code> and <code>vissim_network_editor.py</code>. Live: part of every run. [V]</p>
+<h3>8.6 <code>tools/</code></h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vissim_result_receiver.py</code>, <code>Dockerfile</code>, <code>compose.yaml</code>, <code>.env.example</code></td>
+<td>the result receiver (section 9.7)</td>
+<td>live on 10.11.50.113 [U]</td>
+</tr>
+<tr>
+<td><code>vissim_request_publisher.py</code></td>
+<td>sends a test request to the broker</td>
+<td>test tool [V]</td>
+</tr>
+<tr>
+<td><code>forecast_vs_actual.py</code></td>
+<td>compares forecast batches with 5-minute batches (inputs, timing, results): <code>python tools/forecast_vs_actual.py --queue &lt;_queue folder&gt; --date 2026-11-24 --csv out.csv</code></td>
+<td>analysis tool, new 24 Nov, not in git [V]</td>
+</tr>
+</tbody>
+</table>
+<h3>8.7 <code>_archive/</code> — can be ignored</h3>
+<p>839 MB, excluded from git and from the deploy package: the old formula-based workers (<code>old_formula_engine</code>), a GIS
+dashboard and local web UI (<code>gis_dashboard_and_ui</code>), their Docker setup, one-off scripts, old runs, and the pedestrian
+study scenarios (<code>pedestrian_scenarios</code>). Nothing live imports it. [V] (listing, <code>.gitignore</code>, README)</p>
+<blockquote>
+<p><strong>Security:</strong> the live RabbitMQ password is hard-coded in 8 files under <code>_archive/</code> (<code>docker/docker-compose.yml</code>, <code>docker/Dockerfile</code>, <code>docker/DOCKER_GUIDE.md</code> and 5 <code>old_formula_engine</code> scripts). The folder is not in git, but any copy of it carries the password. Remove the password from these files (or delete <code>_archive/</code>) before handing the folder over, and change the broker password. [V] (component survey; value not reproduced)</p>
+</blockquote>
+<h3>8.8 Other folders</h3>
+<p><code>vissim_scenarios/</code> example scenarios [V]; <code>vissim_results/samples</code> results saved by a local receiver [V];
+<code>osm_cache/</code> used by the builder (live) [V]; <code>docs/swarco_comparison/</code> and <code>docs/signal_analytics_features.html</code>
+analysis pages made in Nov 2026 [V] (dates) [U] (purpose); <code>Claude outputs/</code> working backups and deploy packages from
+19–24 Nov (safe to delete after reading) [V]; <code>docs/*.pdf</code> earlier summaries (KPI formula sheet, metric notes, Nagpur
+PC commands) [V].</p>
+<h2 id="s9">9. How to set up, run, update and stop everything</h2>
+<p>Commands below are for <strong>PowerShell</strong> unless marked otherwise. Paths with spaces must be quoted. [V] (from the .bat
+files and README; the steps marked &quot;used on 25 Nov&quot; were run on the Nagpur PC during the last deployment)</p>
+<h3>9.1 Setting up a new Vissim PC</h3>
+<p><strong>Requirements</strong> [V] (README, <code>setup_windows.bat</code>, <code>--check</code>):</p>
+<ul>
+<li>Windows 10/11, a Windows user that stays logged in (Vissim opens a window for every run).</li>
+<li>PTV Vissim installed and licensed, and <strong>opened once by that Windows user</strong> (activation and first-start dialogs
+would otherwise block the batch runs).</li>
+<li>Python 3.10+ from python.org with &quot;Add python.exe to PATH&quot; (tested with 3.10).</li>
+<li>Network access to the broker <code>10.11.50.111:5672</code> and the file store <code>10.11.50.111:9000</code>.</li>
+<li>A <strong>local</strong> disk folder with a <strong>short path</strong> (e.g. <code>C:\ATCS_Vissim</code>), <strong>not OneDrive</strong>: Vissim cannot write its
+results database past the Windows 260-character path limit, and OneDrive syncing locks files and uploads ~11 GB a
+day. ~40 GB free.</li>
+</ul>
+<p><strong>Steps:</strong></p>
+<ol>
+<li>On a PC with the project: <code>make_deploy_package.bat C:\ATCS_Vissim</code> (copies code, config, junction data, OSM cache,
+docs; not <code>_archive</code>, runs, logs, <code>.venv</code>, <code>.git</code> or <code>.env</code>).</li>
+<li>Copy that folder to the Vissim PC's local disk.</li>
+<li>On the Vissim PC, in that folder: <code>setup_windows.bat</code> — creates <code>.venv</code>, installs <code>pika</code>, creates <code>.env</code> from
+<code>.env.example</code> and opens it in Notepad: set <code>RABBITMQ_PASS</code> (and <code>VISSIM_LICENSE=full</code> on a full licence), save,
+close. It then runs the check.</li>
+<li>Check: <code>.venv\Scripts\python.exe vissim_queue_worker.py --check</code> — every line <code>[OK]</code>, then each queue with its
+waiting messages and consumers, then <code>RabbitMQ OK</code>.</li>
+<li>Start: <code>start_worker_background.bat</code>. Autostart at logon: <code>install_autostart.bat</code>.</li>
+</ol>
+<p><strong>Windows settings for unattended running</strong> [V] (README):</p>
+<ul>
+<li>No sleep: <code>powercfg /change standby-timeout-ac 0</code> and <code>powercfg /change hibernate-timeout-ac 0</code>.</li>
+<li>Automatic logon after a restart (e.g. Sysinternals Autologon), so the autostart shortcut runs.</li>
+<li>Windows Update active hours set to cover the ATCS peak hours, so restarts happen outside them.</li>
+<li>Over Remote Desktop: after disconnecting, check <code>worker.log</code> that runs still complete.</li>
+</ul>
+<p>[U] Which of these settings are actually applied on the Nagpur PC was not checked in this handover (see section 18).</p>
+<h3>9.2 Starting, stopping, restarting the worker</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start in the background</td>
+<td><code>start_worker_background.bat</code> — opens a minimized window &quot;ATCS Vissim worker&quot; that runs the worker and restarts it 30 s after any exit. Starting it twice does nothing (exit code 3 = already running). Log: <code>vissim_models\_queue\worker.log</code> [V]</td>
+</tr>
+<tr>
+<td>Start visibly (troubleshooting)</td>
+<td><code>run_vissim_queue_worker.bat</code> — runs <code>--check</code>, then the worker in a visible window [V]</td>
+</tr>
+<tr>
+<td>Start by hand</td>
+<td><code>.venv\Scripts\python.exe vissim_queue_worker.py</code> (Ctrl+C to stop) [V]</td>
+</tr>
+<tr>
+<td><strong>Stop</strong></td>
+<td>close the minimized &quot;ATCS Vissim worker&quot; window (this ends the restart loop), or end its <code>python.exe</code> and then the window [V]</td>
+</tr>
+<tr>
+<td><strong>Restart</strong> (load new code) — used on 25 Nov</td>
+<td>end the worker's Python processes; the restart loop starts it again after 30 s:</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-powershell">Get-CimInstance Win32_Process -Filter &quot;name='python.exe'&quot; | Where-Object { $_.CommandLine -like '*vissim_queue_worker*' } | ForEach-Object { &quot;stopping PID $($_.ProcessId)&quot;; Stop-Process -Id $_.ProcessId -Force }
+</code></pre>
+<p>Wait one full minute, then confirm it is back:</p>
+<pre><code class="language-powershell">Get-CimInstance Win32_Process -Filter &quot;name='python.exe'&quot; | Where-Object { $_.CommandLine -like '*vissim_queue_worker*' } | Select-Object ProcessId, CreationDate
+Get-Content vissim_models\_queue\worker.log -Tail 8
+</code></pre>
+<p>The log should end with <code>READY - waiting on 'vissim_simulation_request', 'simulation_data', 'simulation_scenario', 'simulation-forecast', 'forecast-request'</code>. [V] (output pasted from the Nagpur PC, 24 and 25 Nov)</p>
+<p>Autostart: <code>install_autostart.bat</code> creates <code>ATCS Vissim worker.lnk</code> in the user's Startup folder;
+<code>install_autostart.bat --remove</code> deletes it. [V]</p>
+<h3>9.3 Updating the code</h3>
+<p><strong>The documented way</strong> [V] (README): stop the worker; on the development PC run <code>make_deploy_package.bat &lt;the Vissim PC's folder&gt;</code> (it only adds and overwrites; that PC's <code>.env</code>, <code>.venv</code> and runs stay); start the worker again.</p>
+<p><strong>The way it was actually done on the Nagpur PC (Nov 2026)</strong> — copying single files over RustDesk [H] (25 Nov):</p>
+<ol>
+<li><strong>Back up first</strong>, on the Nagpur PC in the project folder:<pre><code class="language-powershell">cd &quot;C:\Users\Pc\Desktop\ATCS_SIMULATION - VISSIM&quot;
+Copy-Item vissim_queue_worker.py &quot;vissim_queue_worker_backup_before_&lt;change&gt;.py&quot;
+(Get-FileHash &quot;vissim_queue_worker_backup_before_&lt;change&gt;.py&quot; -Algorithm SHA256).Hash.Substring(0,12).ToLower()
+</code></pre>
+The printed fingerprint must be the version currently running.</li>
+<li>Copy the new file with RustDesk → File Transfer, straight into the project folder (overwrite).</li>
+<li>Check the new fingerprint (first 12 characters of SHA-256) matches the one from the development PC:<pre><code class="language-powershell">Get-ChildItem vissim_queue_worker*.py | ForEach-Object { &quot;{0}  {1}&quot; -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.Substring(0,12).ToLower(), $_.Name }
+</code></pre>
+</li>
+<li>Restart (9.2) and check the first result (section 10.1).</li>
+</ol>
+<p>Lesson learned on 24–25 Nov: <strong>run the backup before copying</strong>. Twice the backup command was run after RustDesk had
+already overwritten the file, so the &quot;backup&quot; held the new code; the old version had to be recovered from an earlier
+backup. [H]</p>
+<p>Rollback: copy the backup over <code>vissim_queue_worker.py</code> and restart. Backups on the Nagpur PC as of 25 Nov 2026 [H]
+(fingerprints pasted from the Nagpur PC on 25 Nov):</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Fingerprint</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vissim_queue_worker.py</code></td>
+<td><code>bcf8a24c24a1</code></td>
+<td>running since 25 Nov 12:34 IST (junction format of 25 Nov)</td>
+</tr>
+<tr>
+<td><code>vissim_queue_worker_backup_before_junction_format.py</code></td>
+<td><code>cc708367354c</code></td>
+<td>24 Nov 19:49 – 25 Nov 12:34 version (the rollback)</td>
+</tr>
+<tr>
+<td><code>vissim_queue_worker_backup_before_queue_keys.py</code></td>
+<td><code>cc708367354c</code></td>
+<td>same file</td>
+</tr>
+<tr>
+<td><code>vissim_queue_worker_backup_before_formats.py</code></td>
+<td><code>85be1e342898</code></td>
+<td>version of 24 Nov ~18:56–19:49</td>
+</tr>
+</tbody>
+</table>
+<h3>9.4 Running a manual simulation (no RabbitMQ)</h3>
+<pre><code class="language-powershell"># the 5 sample junctions as one 5-minute batch, exactly as the worker would
+python vissim_queue_worker.py --feed periodic gpo.json lcs.json rafi.json rajrani.json ahinsa.json
+# a scenario message from a file, result written to a file
+python vissim_queue_worker.py --feed scenario --request vissim_scenarios\rabbitmq_style_request.json --response out.json
+# forecast messages from files (one file per junction message)
+python vissim_queue_worker.py --feed forecast &lt;forecast_junction1.json&gt; &lt;forecast_junction2.json&gt;
+# a direct request
+python vissim_queue_worker.py --request &lt;request.json&gt; --response &lt;response.json&gt;
+# the scenario runner: build + run + parse in one go, results in vissim_models\&lt;run&gt;\results\
+python vissim_scenario_runner.py all
+python vissim_scenario_runner.py all --corridor ladies_gpo --scenario vissim_scenarios\green_wave_120s.json
+python vissim_scenario_runner.py open vissim_models\&lt;run folder&gt;      # watch it in the Vissim GUI (F5)
+python vissim_scenario_runner.py parse vissim_models\&lt;run folder&gt;     # re-read the outputs of a run
+</code></pre>
+<p>[V] (worker <code>--help</code> text, guide §2, §8) Each run needs Vissim and takes 1–2 minutes. Manual run folders are <strong>not</strong>
+deleted automatically.</p>
+<h3>9.5 Running the SUMO engine</h3>
+<p>See section 8.1.</p>
+<h3>9.6 Running the priority demo</h3>
+<p>See section 8.2.</p>
+<h3>9.7 The Docker result receiver (Linux host 10.11.50.113 or any Docker host)</h3>
+<pre><code class="language-bash">cd tools
+cp .env.example .env          # set RABBITMQ_PASS; choose the queues to read
+docker compose up -d --build  # restarts after a reboot; results kept in the volume vissim_results
+docker compose logs -f
+docker compose down           # stop
+</code></pre>
+<p>Then <code>http://&lt;host&gt;:8780/</code> lists the results, <code>/latest</code> shows the newest replay, <code>/api/results</code> gives the list as
+JSON, <code>/&lt;request_id&gt;/network_editor.html</code> one replay, <code>/health</code> the broker connection state. Without Docker:
+<code>pip install pika</code> and <code>python3 vissim_result_receiver.py --serve 8780</code> with the <code>RABBITMQ_*</code> variables set. [V]
+(README, guide §8) [U] Whether the receiver is still running on 10.11.50.113: it was not reachable from the laptop
+used for this handover (not on that network).</p>
+<h3>9.8 Licence</h3>
+<ul>
+<li>The project runs on <strong>PTV Vissim 2026 Student</strong> (<code>C:\Program Files\PTV Vision\PTV Vissim 2026 (Student)</code>). Limits:
+network ≤ 990 m across, simulation ≤ 600 s, ≤ 10 signal controllers, no COM interface. Everything is designed
+around these limits (file-based, rotated model, Sadar link left out, 600 s runs, extrapolation). [V]</li>
+<li>The README and the <code>--check</code> warning say a production deployment normally needs a <strong>full</strong> licence and that
+Student licences are meant for study: <strong>check the licence terms with PTV</strong>. With a full licence set
+<code>VISSIM_LICENSE=full</code> in <code>.env</code> (or <code>license.type</code> in the config). [V] [U] who holds the Student licence and whether a
+full licence has been requested (section 14).</li>
+</ul>
+<h3>9.9 Disk clean-up</h3>
+<ul>
+<li>Automatic, hourly: run and request folders older than <code>keep_runs_days</code> (3) are deleted; replay pages after 24 h;
+the log rolls over at 20 MB, 5 old files kept. A 5-minute network run leaves ~37 MB (~11 GB a day). [V]</li>
+<li>The worker logs <code>[WARN] only N GB free…</code> below 10 GB free. Vissim runs fail on a full disk. [V]</li>
+<li>Not cleaned automatically: manual runs (<code>vissim_models\&lt;name&gt;</code> made by the runner), the <code>_collect</code>, <code>_pending</code>,
+<code>_outbox</code> work files, <code>_archive</code>. Delete old manual runs by hand when needed. [V]</li>
+</ul>
+<h2 id="s10">10. Monitoring and troubleshooting</h2>
+<h3>10.1 How to tell the system is healthy</h3>
+<ol>
+<li><strong>The worker is running</strong> (on the Vissim PC):
+<code>Get-CimInstance Win32_Process -Filter &quot;name='python.exe'&quot; | Where-Object { $_.CommandLine -like '*vissim_queue_worker*' }</code>
+shows two processes (the launcher and the worker). [H] (two PIDs seen on 24 and 25 Nov)</li>
+<li><strong>The log shows a result every 5 minutes.</strong> <code>Get-Content vissim_models\_queue\worker.log -Tail 40</code> shows, for each
+batch, lines like <code>RESULT junction-performance … COMPLETED -&gt; 'junction_performance_queue'</code> and
+<code>RESULT corridor-performance … COMPLETED</code>, and for forecasts
+<code>RESULT forecast-simulation 2026-11-25 14:30:00 corridor &lt;id&gt; COMPLETED -&gt; 'forecast-response' (1.8 KB)</code>. [V] (log
+lines pasted from the Nagpur PC on 25 Nov)</li>
+<li><strong>The newest finished batch has five junctions:</strong><pre><code class="language-powershell">$d = Get-ChildItem vissim_models\_queue -Directory -Filter &quot;periodic_*&quot; | Where-Object { Test-Path &quot;$($_.FullName)\response.json&quot; } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$d.Name
+</code></pre>
+then read <code>$d\response.json</code> (the command used on 25 Nov prints one line per junction with pcu, capacity, v/c and
+LOS; see appendix A.3). Fewer than 5 junctions usually means the ATCS did not send some junctions' data. [V]</li>
+<li><strong>The ATCS app updates</strong>: Monitoring → Live Status shows the latest 5-minute window; Analytics → Performance shows
+new records. [V] (checked 24–25 Nov)</li>
+<li><strong>Data quality</strong> in the junction messages: <code>boundary_match_pct</code> close to 100 (simulated vs recorded vehicles at
+model edges). [V]</li>
+<li><strong>Disk</strong>: <code>--check</code> prints free space; the log warns below 10 GB. [V]</li>
+<li><strong>Broker</strong>: <code>python vissim_queue_worker.py --check</code> lists each queue with waiting messages and consumers. A growing
+number of waiting messages on an input queue means the worker is not reading it. [V]</li>
+</ol>
+<h3>10.2 Where the logs are</h3>
+<table>
+<thead>
+<tr>
+<th>Log</th>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>worker.log</code> (+ <code>.1</code>…<code>.5</code>)</td>
+<td><code>vissim_models\_queue\</code> on the Vissim PC</td>
+<td>everything the worker does: messages in, batches, warnings, results out, restarts [V]</td>
+</tr>
+<tr>
+<td><code>runner.log</code></td>
+<td><code>vissim_models\_queue\&lt;request id&gt;\</code></td>
+<td>the full output of one build → Vissim → parse run [V]</td>
+</tr>
+<tr>
+<td><code>request.json</code>, <code>response.json</code></td>
+<td>same folder</td>
+<td>what came in and what went out [V]</td>
+</tr>
+<tr>
+<td><code>*.err</code></td>
+<td><code>vissim_models\&lt;run&gt;\</code></td>
+<td>Vissim's own errors and warnings for that run [V]</td>
+</tr>
+<tr>
+<td><code>results\report.html</code></td>
+<td><code>vissim_models\&lt;run&gt;\results\</code></td>
+<td>per-stage results, input checks, notes on unreliable values [V]</td>
+</tr>
+<tr>
+<td><code>docker compose logs</code></td>
+<td>receiver host</td>
+<td>the result receiver [V]</td>
+</tr>
+</tbody>
+</table>
+<p>The Nagpur PC's Windows clock is set to a <strong>Pacific time zone</strong>, so file times and the restart-loop lines in
+<code>worker.log</code> (e.g. <code>[Tue 11/24/2026 23:04:12.45] worker stopped - exit code -1 - restarting in 30 s</code>) are 13.5 hours
+behind IST, while the worker's own lines are in IST. [H] (seen 24–25 Nov)</p>
+<h3>10.3 Known problems: symptom, cause, fix</h3>
+<table>
+<thead>
+<tr>
+<th>Symptom (log / result text)</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;junction&gt;: could not fetch the traffic data from http://10.11.50.111:9000/atcs-simulation/…: HTTP Error 404: Not Found</code>; failed junction-performance for that junction</td>
+<td>the ATCS did not upload that junction's file to the file store (Ahinsa Chowk, Oct 2026)</td>
+<td>ATCS side: upload the file or send a <code>payload_url</code>. Nothing to fix in the worker [V] (text) [H] (Ahinsa case)</td>
+</tr>
+<tr>
+<td><code>payload_path '…' is not a file in the simulation folder (give a payload_url, or map its folder in … payload_path_urls)</code></td>
+<td>a <code>payload_path</code> outside the known prefix</td>
+<td>add the prefix to <code>queue_worker.payload_path_urls</code> or ask ATCS for a <code>payload_url</code> [V]</td>
+</tr>
+<tr>
+<td><code>no traffic data (embed its simulation-data payload, or give payload_url)</code>, <code>'stage_timing' is missing or empty</code>, <code>no vehicles ('vehicle_count' / 'vehicle_info' is empty)</code></td>
+<td>incomplete message from ATCS</td>
+<td>ATCS side [V]</td>
+</tr>
+<tr>
+<td><code>no &lt;mode&gt; data from &lt;junctions&gt; (…): simulated without …</code></td>
+<td>some junctions did not send data for that period within <code>collect_wait_s</code></td>
+<td>normal when the ATCS misses a junction; persistent gaps → ask ATCS (e.g. Raja Rani and Ladies Club missing 18:35–19:05 on 24 Nov while in ATCS mode) [V] (text) [H] (case)</td>
+</tr>
+<tr>
+<td><code>arrived after its period had been simulated - left out</code></td>
+<td>a junction's data came in after the batch closed</td>
+<td>normal occasionally; frequent → ATCS sends late [V]</td>
+</tr>
+<tr>
+<td>failed junction-performance with <code>error.stage: &quot;skipped&quot;</code></td>
+<td>a backlog: only the newest waiting batch is simulated (<code>periodic_latest_only</code>)</td>
+<td>normal after downtime; frequent → runs take longer than 5 minutes [V]</td>
+</tr>
+<tr>
+<td><code>junction 'X' taken as Y (by its ATCS junction id)</code></td>
+<td>misspelt junction name in the message (&quot;…Sqaure&quot;)</td>
+<td>harmless; ATCS should correct the name [V]</td>
+</tr>
+<tr>
+<td><code>&lt;junction&gt;: N % of the recorded vehicles enter the detection zone while their stage is green…</code></td>
+<td>the camera logs vehicles when they leave, not when they arrive</td>
+<td>counts are fine; simulated delays and queues of that junction are too low. ATCS/detector side [V]</td>
+</tr>
+<tr>
+<td><code>&lt;junction&gt;: every approach has exactly N vehicles…</code></td>
+<td>placeholder data in historic-replay scenarios (e.g. 480 or 320 per approach)</td>
+<td>do not trust that run; ATCS must send recorded counts [V] (text) [H] (480/320)</td>
+</tr>
+<tr>
+<td><code>Vehicle input … could not be finished completely</code> (in <code>.err</code>; runner prints &quot;demand &gt; capacity: latent queue&quot;)</td>
+<td>more vehicles arrive than the approach can discharge, so they queue beyond the modelled road</td>
+<td>a real oversaturation signal, not a model error; reported as <code>vehicles_unable_to_enter</code> / latent vehicles [V]</td>
+</tr>
+<tr>
+<td><code>N vehicles removed after waiting 60 s for a lane change</code> (runner)</td>
+<td>Vissim removes vehicles stuck waiting to change lanes</td>
+<td>a few are normal in dense traffic; many → check lane setup / turn lane discipline [V] (text)</td>
+</tr>
+<tr>
+<td><code>PTV Vissim error: …</code> in warnings</td>
+<td>an <code>Error</code> line in the <code>.err</code> file of a run that still produced results</td>
+<td>read the run's <code>.err</code> and <code>runner.log</code> [V]</td>
+</tr>
+<tr>
+<td><code>PTV Vissim produced no results (see log_tail)</code></td>
+<td>Vissim did not run (licence, dialog, path)</td>
+<td><code>vissim_scenario_runner.py open &lt;run&gt;</code> shows the Vissim message window; check the licence; check the path is short and local [V]</td>
+</tr>
+<tr>
+<td><code>the simulation did not finish within 1200 s</code> / runner &quot;a dialog is probably waiting on screen&quot;</td>
+<td>a modal Vissim dialog (licence, first start, an evaluation not allowed by the Student licence)</td>
+<td>the runner prints the dialog text; open Vissim once by hand as the worker's Windows user and clear the dialog [V]</td>
+</tr>
+<tr>
+<td><code>forecast.slots[i] (…) has no counts (not available)</code>; earlier: every forecast <code>available: false</code></td>
+<td>the ATCS forecast service sent slots without counts</td>
+<td>ATCS side; no forecast result for that slot [V] (text) [H] (Oct 2026: all unavailable)</td>
+</tr>
+<tr>
+<td><code>no simulation-forecast received yet from …</code></td>
+<td>a forecast-request for a corridor whose junction never sent a forecast (e.g. GPO)</td>
+<td>ATCS side [V]</td>
+</tr>
+<tr>
+<td><code>no signal timing recorded at &lt;time&gt; …</code> (forecast warning)</td>
+<td>no 5-minute timing kept yet for that time of day (new PC, or first day after deployment)</td>
+<td>resolves itself after one day of 5-minute data [V]</td>
+</tr>
+<tr>
+<td><code>[WARN] queue 'forecast-request' exists with other settings (… 'x-queue-type' … 'quorum' …); using it as it is</code></td>
+<td>the queue was created on the broker as a quorum queue</td>
+<td>harmless [V] (text) [H] (seen at every start since Nov)</td>
+</tr>
+<tr>
+<td><code>[ERROR] RabbitMQ not reachable</code> / <code>reconnecting in N s</code></td>
+<td>broker down, network, or wrong password</td>
+<td>the worker keeps retrying; results wait in <code>_outbox</code>; check <code>.env</code> and the network [V]</td>
+</tr>
+<tr>
+<td><code>[WARN] only N GB free on the disk…</code></td>
+<td>disk filling up</td>
+<td>lower <code>keep_runs_days</code> or free space [V]</td>
+</tr>
+<tr>
+<td><code>--check</code> warns about OneDrive or a path over 150 characters</td>
+<td>wrong install location</td>
+<td>move to a short local folder (<code>make_deploy_package.bat C:\ATCS_Vissim</code>) [V]</td>
+</tr>
+<tr>
+<td>Results arrive but ATCS pages show zeros</td>
+<td>the backend reads a key the message no longer has (happened on 24 Nov when the first strict formats dropped keys the app used)</td>
+<td>compare the message with <code>docs/samples/atcs_formats/</code>; agree key changes with the backend first [H]</td>
+</tr>
+<tr>
+<td>ATCS pages show PCU 12× too low labelled &quot;PCU/hr&quot;</td>
+<td>the page or report averages per-window PCU and labels it per hour</td>
+<td>backend/frontend: use <code>demand_pcu_h</code> or × 3600 ÷ window [H] (bug T3-07, T6-02)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s11">11. What was done, and why (history and decisions)</h2>
+<h3>11.1 Timeline</h3>
+<table>
+<thead>
+<tr>
+<th>Date (2026)</th>
+<th>Work</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>29–30 Sep</td>
+<td>Pedestrians switched off. First commit: the worker for Windows deployment.</td>
+<td>[V] (config comment, git log)</td>
+</tr>
+<tr>
+<td>2 Oct</td>
+<td>Running in Nagpur: worker on 10.11.50.115, receiver on 10.11.50.113. Open points sent to ATCS (Ahinsa 404, forecasts unavailable, name spelling, two ids, record size).</td>
+<td>[V] (<code>docs/ATCS_HANDOVER.md</code>)</td>
+</tr>
+<tr>
+<td>7 Oct</td>
+<td><strong>Stage-numbering bug fixed</strong>: until then every ATCS stage sat on the wrong arm, so results from before 7 Oct are unreliable.</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>early Oct</td>
+<td>OSM geometry, free-left slips, 3D replay, report, emissions model.</td>
+<td>[V] (file dates) [H]</td>
+</tr>
+<tr>
+<td>22 Oct</td>
+<td>Priority (ambulance/bus) demo.</td>
+<td>[V] (folder date)</td>
+</tr>
+<tr>
+<td>27 Oct</td>
+<td>Second commit: corridor measures after the first signal, HCM urban-street LOS, two-way green wave. Last commit so far.</td>
+<td>[V] (git log)</td>
+</tr>
+<tr>
+<td>Oct–Nov</td>
+<td>Driving behaviour recalibrated (no overlapping vehicles), turn lane discipline, flow-mode warm-up.</td>
+<td>[V] (git diff of config)</td>
+</tr>
+<tr>
+<td>8 Oct – 16 Nov</td>
+<td>Corridor measures narrowed step by step: only vehicles that drive the whole corridor; measured after the first signal.</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>17 Nov</td>
+<td>SUMO engine requested (free, no 600 s / 1 km limits, own map viewer); same message format, no queue worker.</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>mid Nov</td>
+<td>SUMO engine, frontend handoff, EVP mock data.</td>
+<td>[V] (folder dates)</td>
+</tr>
+<tr>
+<td>19–20 Nov</td>
+<td>Bug-sheet fixes; warm-up fix deployed on the Nagpur PC.</td>
+<td>[V] (<code>Claude outputs/</code> names) [H]</td>
+</tr>
+<tr>
+<td>24 Nov</td>
+<td>Per-direction vehicle mix; scaling of partly simulated scenarios; forecast signal timing from an earlier day; placeholder-data warning; corridor v/c = PCU ÷ capacity with LOS F only above 1 (bug T6-08); messages cut to the ATCS formats; forecast-vs-actual study. Deployed 18:56 and 19:49 IST.</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>25 Nov</td>
+<td>New junction-performance format (capacity, vehicle mix, v/c = pcu ÷ capacity). Deployed 12:34 IST.</td>
+<td>[V] (code) [H] (deployment)</td>
+</tr>
+</tbody>
+</table>
+<h3>11.2 Main design decisions</h3>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Why</th>
+<th>Rejected alternative</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File-based Vissim batch runs</td>
+<td>the Student licence has no COM interface</td>
+<td>COM automation (needs a full licence) [V]</td>
+</tr>
+<tr>
+<td>Replay recorded vehicles (<code>continuous</code>)</td>
+<td>the most faithful reproduction of the 5 minutes</td>
+<td>random flows (used only for forecasts, which have counts only) [V]</td>
+</tr>
+<tr>
+<td>Fit turning shares to the next junction's counts</td>
+<td>no turning counts exist</td>
+<td>fixed 18/65/17 shares (gave wrong counts inside the network) [V]</td>
+</tr>
+<tr>
+<td><code>exact</code> mode kept optional</td>
+<td>exact per-approach counts but no end-to-end corridor trips</td>
+<td>as default [V]</td>
+</tr>
+<tr>
+<td>Capacity from width (Indo-HCM 2017)</td>
+<td>the Indian standard; no field saturation flows</td>
+<td>discharge measured in Vissim (older method, still described in the guide) [V]</td>
+</tr>
+<tr>
+<td>PCU in the message window plus separate per-hour keys</td>
+<td>the ATCS formats and screens use the window; reports need hourly</td>
+<td>per hour only (caused confusion earlier) [H]</td>
+</tr>
+<tr>
+<td>One v/c everywhere = PCU ÷ capacity (incl. free-left), LOS F only above 1</td>
+<td>the dashboard showed LOS and v/c that contradicted each other</td>
+<td>signal v/c excluding free-left in some places [H]</td>
+</tr>
+<tr>
+<td>Corridor LOS from HCM urban street (speed % of free flow)</td>
+<td>a corridor's quality is about travel speed</td>
+<td>junction delay LOS [V]</td>
+</tr>
+<tr>
+<td>Forecast signal timing from the same time on an earlier day</td>
+<td>plans change at fixed times; the message's timing is 2 h old</td>
+<td>the message's own timing [V]</td>
+</tr>
+<tr>
+<td>Only the newest waiting 5-minute batch</td>
+<td>results must stay current</td>
+<td>process a backlog in order [V]</td>
+</tr>
+<tr>
+<td>Extrapolate long scenarios</td>
+<td>Student licence: 600 s per run</td>
+<td>report only the simulated 7 minutes [V]</td>
+</tr>
+<tr>
+<td>Messages restricted to the ATCS format keys (24–25 Nov)</td>
+<td>requested by the backend team</td>
+<td>the long formats (still used for direct requests) [H]</td>
+</tr>
+<tr>
+<td>Pedestrians off</td>
+<td>no pedestrian counts in the data</td>
+<td>an assumed 100 pedestrians/h [V]</td>
+</tr>
+<tr>
+<td>A second engine, SUMO</td>
+<td>no licence limits</td>
+<td>— (kept experimental) [V]</td>
+</tr>
+</tbody>
+</table>
+<h3>11.3 Bugs found and fixed (selection)</h3>
+<ul>
+<li>
+<p>Monitoring page showed zeros after the first strict formats dropped keys the app read → keys restored in the agreed
+formats (24 Nov). [H]</p>
+</li>
+<li>
+<p>Corridor LOS used v/c &gt; 1 in one direction but not the other (T6-08) → one v/c rule (24 Nov). [H]</p>
+</li>
+<li>
+<p>Forecasts simulated with 2-hour-old signal timing → earlier-day timing (24 Nov). [H]</p>
+</li>
+<li>
+<p>Signal timing of 5-minute payloads that arrive as links was not kept for forecasts → kept after download (24 Nov). [H]</p>
+</li>
+<li>
+<p>Overlapping vehicles in the 3D replay → lateral behaviour and lane discipline (Oct–Nov). [V]</p>
+</li>
+<li>
+<p>Warm-up too short for flow mode → computed warm-up (20 Nov). [V] (config, backup folder name)</p>
+</li>
+<li>
+<p>The two-junction batches on 24 Nov came from junctions in ATCS mode sending no data (input side). [H]</p>
+</li>
+<li>
+<p>Junction messages were delivered about 10 times each because two consumers sat on each result queue (backend side). [H]</p>
+</li>
+</ul>
+<h3>11.4 Tried and not kept</h3>
+<ul>
+<li>Pedestrian scenarios (archived). [V]</li>
+<li>Satellite background image (<code>network.satellite_background</code>, off by default). [V]</li>
+<li>The formula-based workers and GIS dashboard (archived). [V]</li>
+<li>Showing Vissim's own Mercator map for the rotated 5-junction network (impossible; it drifts). [V] (guide)</li>
+</ul>
+<h2 id="s12">12. Known limitations and risks</h2>
+<ul>
+<li><strong>Student licence:</strong> 600 s runs (≈ 440 s measured), 1 km network, intended for study use. Long scenarios are scaled,
+not simulated in full. Production use should be cleared with PTV. [V]</li>
+<li><strong>Turning shares are estimated</strong>, so inside approaches (e.g. Raja Rani S2/S3) can differ from their cameras:
+<ul>
+<li>Raja Rani S3 was 30 % under its camera over 2 h on 24 Nov.</li>
+<li>Its truck share was about 5× too high. [H]</li>
+</ul>
+</li>
+<li><strong>Detectors that log on discharge</strong> make delays and queues too low for that junction (a warning names it). [V]</li>
+<li><strong>Mohd Rafi ↔ Raja Rani (Sadar) link is not modelled</strong>; both ends are model edges. [V]</li>
+<li><strong>Forecasts:</strong>
+<ul>
+<li>Assumes the signal timing of the same time on an earlier day.</li>
+<li>Emergency vehicles are counted as cars.</li>
+<li>Random arrivals give about ±20 % per approach per slot.</li>
+<li>No confidence band is calculated.</li>
+<li>The forecast counts themselves were 1.3–2× the recorded counts on 24 Nov. [V] (mapping, config) [H] (numbers)</li>
+</ul>
+</li>
+<li><strong>Validation done:</strong>
+<ul>
+<li>Recorded vehicles reproduced at about 100 % at the model edges.</li>
+<li>On 24 Nov, simulated forecast delay median 4.0 s vs 4.4 s actual over 23 slots.</li>
+<li>Raja Rani 2-hour totals within 5–7 % of the camera counts. [H]</li>
+<li>No field measurement of delay, queues or travel times has been made, so treat absolute delays as model estimates.</li>
+</ul>
+</li>
+<li><strong>Emissions</strong> use an assumed fleet fuel mix. [V]</li>
+<li><strong>Do not trust results</strong> when:
+<ul>
+<li>a warning reports placeholder data, discharge-only detectors, or missing junctions;</li>
+<li>a junction or corridor was not fully simulated;</li>
+<li>for anything beyond the five junctions. [V]</li>
+</ul>
+</li>
+</ul>
+<h2 id="s13">13. Open issues and unfinished work</h2>
+<p><strong>Waiting on the ATCS / backend team:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ahinsa Chowk files missing from the file store (Oct) — current state unknown</td>
+<td>[V] (handover doc) [U] (now)</td>
+</tr>
+<tr>
+<td>Forecasts: missing slots, no GPO forecasts at times, counts 1.3–2× recorded, Ahinsa S2/S3 swapped</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>Junction names misspelt &quot;Sqaure&quot;</td>
+<td>[V] (seen in data 17 Nov)</td>
+</tr>
+<tr>
+<td>Two ids per junction between feeds</td>
+<td>[V]</td>
+</tr>
+<tr>
+<td>Scenario records stored with the traffic data four times (1.2 MB)</td>
+<td>[V] (handover doc) [U] (now)</td>
+</tr>
+<tr>
+<td>Some 5-minute periods arrive with only some junctions</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>Two consumers on each result queue (junction messages received ~10 times); Live Prediction flow line reads a different key than predicted; cycle length shown ~20 s too long; Simulation Studio rows with direction &quot;UNKNOWN&quot;</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>Dashboard/report issues: oldest record shown as &quot;latest&quot;; per-window PCU labelled &quot;PCU/hr&quot; (T3-07, T6-02); only 50 records loaded for 24 h; LOS card from a different period than v/c (T6-05); &quot;Average Stops Per Vehicle&quot; now empty</td>
+<td>[H]</td>
+</tr>
+<tr>
+<td>Historic replay sends placeholder demand (T8-02, in progress)</td>
+<td>[H]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ours, in priority order:</strong></p>
+<ol>
+<li><strong>Commit and push</strong> all work since 27 Oct (≈ 1 hour; review the diff first). Pushing to GitHub failed earlier with HTTP 403 (no write access), so get access first. [V] (uncommitted) [H] (403)</li>
+<li><strong>Compare the Nagpur <code>vissim_config.json</code></strong> with the repository copy and settle one version (≈ 2 hours). [H]</li>
+<li>Decide the licence: full PTV licence or written OK for Student use (owner's decision). [V]</li>
+<li>Improve inside-approach counts (e.g. Raja Rani S3) — use measured downstream counts for corridor PCU, or turning
+counts if the ATCS can provide them (≈ 3–5 days; see <code>docs/CORRIDOR_PCU_HANDOFF.md</code>). [H]</li>
+<li>Update the stale docs (≈ 2 hours) [V]:
+<ul>
+<li>section 5 of the integration guide still describes the old capacity method;</li>
+<li>the README and <code>tools/.env.example</code> still say replays are kept 2 h (the config now says 24 h);</li>
+<li><code>make_deploy_package.bat</code> now also copies <code>priority_demo</code> (with its <code>.venv</code>), <code>sumo_sim/runs</code>, the EVP data, <code>Claude outputs</code> and the stray <code>report.html</code>, so the package is far larger than the &quot;~4 MB&quot; the README states. Add exclusions.
+5a. Remove the broker password from <code>_archive/</code> and rotate it (≈ 1 hour). [V]</li>
+</ul>
+</li>
+<li>Validate the SUMO engine or archive it (≈ 1 week). [U]</li>
+</ol>
+<p>TODO / FIXME comments in the four core Python files: none (searched 25 Nov). [V]</p>
+<h2 id="s14">14. Access, accounts and contacts</h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Where / who (names only, no secrets)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broker password (<code>RABBITMQ_PASS</code>)</td>
+<td><code>.env</code> on the Vissim PC and <code>tools/.env</code> on the receiver host; from the broker administrator (ATCS server team) [V]</td>
+</tr>
+<tr>
+<td>RustDesk access to the Nagpur PC</td>
+<td>held by the leaving owner; <strong>the password was shared in a chat in Nov 2026 and must be changed</strong> [H]</td>
+</tr>
+<tr>
+<td>Windows login of the Nagpur PC (user <code>Pc</code>)</td>
+<td>IT / leaving owner [U]</td>
+</tr>
+<tr>
+<td>PTV Vissim licence</td>
+<td>Student licence installed on the Nagpur PC and the laptop; licence holder: ask the leaving owner; PTV for a full licence [U]</td>
+</tr>
+<tr>
+<td>GitHub <code>syednhussain5/ATCS</code></td>
+<td>personal account of the leaving owner: transfer to a company account [V]</td>
+</tr>
+<tr>
+<td>ATCS dashboard account</td>
+<td>ATCS team [U]</td>
+</tr>
+<tr>
+<td>Bug sheet</td>
+<td>Google Sheet &quot;ATCS Bug sheet&quot; (owner: ATCS QA) [H]</td>
+</tr>
+<tr>
+<td>Contacts</td>
+<td>ATCS backend / frontend developers and testers (Kousallya, Rakesh, Sathish named as assignees in the bug sheet) [H]; broker and file store: ATCS server admin [U]; PTV: licence sales/support [U]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Transfer before leaving:</strong> GitHub ownership; RustDesk access (with a new password); the Nagpur PC Windows login;
+broker password handover; the uncommitted code (commit it); the laptop's <code>OneDrive\Documents\data</code> analysis files if
+needed; the licence details.</p>
+<h2 id="s15">15. A &quot;first week&quot; plan for the new owner</h2>
+<p><strong>Read, in order:</strong> this document → <code>README.md</code> → <code>docs/VISSIM_INTEGRATION_GUIDE.md</code> §8 → <code>docs/CORRIDOR_PCU_HANDOFF.md</code>
+→ <code>vissim_config.json</code> (read the comments).</p>
+<p><strong>See it working:</strong> on the Vissim PC run <code>vissim_queue_worker.py --check</code>, tail <code>worker.log</code>, run the check in A.3, open
+the Monitoring page.</p>
+<p><strong>Five small, safe tasks:</strong></p>
+<ol>
+<li>Run <code>python vissim_scenario_runner.py all</code> on a PC with Vissim and open <code>results/report.html</code>.</li>
+<li>Run <code>--feed periodic</code> with the five sample files and compare the output with <code>docs/samples/atcs_formats/</code>.</li>
+<li>Open a run in the Vissim GUI (<code>vissim_scenario_runner.py open …</code>) and watch the replay.</li>
+<li>Recompute a run's measures without Vissim (<code>python vissim_results_parser.py &lt;run&gt;</code> on a copy).</li>
+<li>Commit the current code to a branch and push it.</li>
+</ol>
+<p><strong>Do not touch without care:</strong></p>
+<ul>
+<li>the running worker and its config on the Nagpur PC;</li>
+<li>message keys (the backend depends on them);</li>
+<li><code>driving_behavior</code> and <code>pcu_factors</code>;</li>
+<li><code>junction_info.json</code> geometry;</li>
+<li>the backups on the Nagpur PC.</li>
+</ul>
+<h2 id="s16">16. Glossary and file map</h2>
+<h3>16.1 Glossary</h3>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ATCS</td>
+<td>Adaptive Traffic Control System: Nagpur's city system that runs the traffic signals, counts vehicles with cameras and shows the dashboard; built and run by another team.</td>
+</tr>
+<tr>
+<td>Junction</td>
+<td>A road intersection with traffic signals. This project covers five (section 2).</td>
+</tr>
+<tr>
+<td>Approach</td>
+<td>One road arm leading into a junction; traffic on it waits at one stop line.</td>
+</tr>
+<tr>
+<td>Stage</td>
+<td>In this ATCS, one green period serving one approach (S1–S4 per junction). Stage numbers are per junction, so S2 means a different road at each junction.</td>
+</tr>
+<tr>
+<td>Signal group</td>
+<td>Vissim's name for a set of signal heads that show the same colour; here one per stage.</td>
+</tr>
+<tr>
+<td>Cycle</td>
+<td>One full round of all stages of a junction (about 90–110 s in Nagpur).</td>
+</tr>
+<tr>
+<td>Green / amber / red-amber</td>
+<td>Green time of a stage; amber (yellow) 3 s; red-amber 1 s. In the ATCS data a stage's time includes its amber.</td>
+</tr>
+<tr>
+<td>Offset</td>
+<td>The time shift between the start of the cycle at one junction and at the next; it decides whether a platoon arrives on green.</td>
+</tr>
+<tr>
+<td>Corridor</td>
+<td>A chain of junctions along one main road, evaluated as a whole in both directions.</td>
+</tr>
+<tr>
+<td>Direction</td>
+<td>One way along a corridor (eastbound, westbound, northbound, southbound; codes EB, WB, NB, SB).</td>
+</tr>
+<tr>
+<td>Free left</td>
+<td>A left turn that does not wait for the signal (a slip road, or a left arrow that is green while the stage is red). India drives on the left, so left turns are the easy ones.</td>
+</tr>
+<tr>
+<td>Detection zone</td>
+<td>The area about 60 m before the stop line where the ATCS camera records each vehicle's entry time and class.</td>
+</tr>
+<tr>
+<td>Window</td>
+<td>The time span covered by one message or run (usually about 5 minutes).</td>
+</tr>
+<tr>
+<td>Slot</td>
+<td>A 5-minute period in a forecast.</td>
+</tr>
+<tr>
+<td>PCU</td>
+<td>Passenger Car Unit: a vehicle count weighted by size (car 1, two-wheeler 0.4, auto 0.5, bus/truck 1.6) so different vehicle mixes can be compared.</td>
+</tr>
+<tr>
+<td>Flow</td>
+<td>Vehicles (or PCU) per hour.</td>
+</tr>
+<tr>
+<td>Saturation flow</td>
+<td>The most vehicles (PCU) per hour of green that can cross a stop line; here from the approach width (Indo-HCM 2017).</td>
+</tr>
+<tr>
+<td>Capacity</td>
+<td>How much an approach can pass: saturation flow × green ÷ cycle.</td>
+</tr>
+<tr>
+<td>v/c (degree of saturation)</td>
+<td>Demand divided by capacity. Above 1 means more traffic arrives than can pass, so the queue grows.</td>
+</tr>
+<tr>
+<td>Control delay</td>
+<td>Extra time a vehicle loses because of the signal (slowing, waiting, speeding up), compared with a free road; seconds per vehicle.</td>
+</tr>
+<tr>
+<td>Stopped delay</td>
+<td>The part of the delay spent standing still.</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>Vehicles waiting at an approach, in metres or vehicles.</td>
+</tr>
+<tr>
+<td>Stops per vehicle</td>
+<td>How often a vehicle comes to a standstill; creeping forward in a queue is not counted again.</td>
+</tr>
+<tr>
+<td>LOS</td>
+<td>Level of Service, a grade A (best) to F (worst). For junctions it comes from the control delay (HCM signalised intersection); for corridors from the speed as a share of free-flow speed (HCM urban street), and F whenever v/c &gt; 1.</td>
+</tr>
+<tr>
+<td>HCM</td>
+<td>Highway Capacity Manual (USA), the standard source of the LOS scales.</td>
+</tr>
+<tr>
+<td>Indo-HCM 2017</td>
+<td>The Indian Highway Capacity Manual (CSIR-CRRI); source of the PCU factors and saturation flows.</td>
+</tr>
+<tr>
+<td>IRC</td>
+<td>Indian Roads Congress; IRC:SP:41 is used as a cross-check of saturation flow; IRC:103 for pedestrian speeds.</td>
+</tr>
+<tr>
+<td>Free-flow speed</td>
+<td>The speed drivers choose on an empty road (40 km/h default here).</td>
+</tr>
+<tr>
+<td>Travel time index</td>
+<td>Travel time ÷ free-flow travel time (1.0 = no delay).</td>
+</tr>
+<tr>
+<td>Green wave</td>
+<td>Signals timed so that a group of vehicles meets green lights one after another. <strong>Green wave efficiency</strong> here = % of corridor vehicles that drove from the first junction to the end without stopping.</td>
+</tr>
+<tr>
+<td>Green band / bandwidth</td>
+<td>The length of the window (seconds) in which a vehicle can drive through consecutive greens.</td>
+</tr>
+<tr>
+<td>Arrivals on green</td>
+<td>% of vehicles reaching the stop line while their signal is green.</td>
+</tr>
+<tr>
+<td>Turning share / turning ratio</td>
+<td>The share of an approach's vehicles turning left, going straight or turning right.</td>
+</tr>
+<tr>
+<td>Demand mode</td>
+<td>How vehicles are fed into Vissim: <code>continuous</code> (recorded vehicles), <code>exact</code> (recorded vehicles on every approach), <code>flow</code> (random arrivals at a volume).</td>
+</tr>
+<tr>
+<td>Warm-up</td>
+<td>Simulated time at the start of a run that is not measured, so the roads fill up first.</td>
+</tr>
+<tr>
+<td>Replay mode / plan mode</td>
+<td>Signals copied from the recording vs. a fixed-time plan defined by a scenario.</td>
+</tr>
+<tr>
+<td>Scenario</td>
+<td>A &quot;what-if&quot; run: recorded traffic with a different signal plan or speed.</td>
+</tr>
+<tr>
+<td>Forecast</td>
+<td>Predicted traffic counts for coming slots, sent by the ATCS forecasting service; we simulate them.</td>
+</tr>
+<tr>
+<td>EVP</td>
+<td>Emergency Vehicle Priority: giving green to ambulances and similar vehicles.</td>
+</tr>
+<tr>
+<td>PTV Vissim</td>
+<td>The commercial traffic micro-simulation software used here (each vehicle is simulated individually).</td>
+</tr>
+<tr>
+<td>Wiedemann 74</td>
+<td>Vissim's car-following model for urban traffic; its parameters set how close vehicles follow each other.</td>
+</tr>
+<tr>
+<td>Student licence</td>
+<td>The free PTV Vissim licence for study, limited to a 1 km network, 600 s runs and 10 signal controllers.</td>
+</tr>
+<tr>
+<td><code>.inpx</code></td>
+<td>Vissim's network file (XML).</td>
+</tr>
+<tr>
+<td>SUMO</td>
+<td>Eclipse SUMO, a free open-source traffic simulator; the project's second engine.</td>
+</tr>
+<tr>
+<td>RabbitMQ</td>
+<td>The message broker that carries all inputs and outputs between the ATCS and the worker.</td>
+</tr>
+<tr>
+<td>Queue (RabbitMQ)</td>
+<td>A named mailbox on the broker. Not to be confused with a traffic queue.</td>
+</tr>
+<tr>
+<td>MinIO / file store</td>
+<td>The file server on 10.11.50.111:9000 where the ATCS puts its traffic data files.</td>
+</tr>
+<tr>
+<td>OSM</td>
+<td>OpenStreetMap, the free world map used for road shapes.</td>
+</tr>
+<tr>
+<td>IST</td>
+<td>India Standard Time (UTC+05:30). All ATCS times are IST.</td>
+</tr>
+<tr>
+<td>Fingerprint</td>
+<td>Here: the first 12 characters of a file's SHA-256 hash, used to check that two copies of a file are identical.</td>
+</tr>
+<tr>
+<td>RustDesk</td>
+<td>The remote-desktop tool used to reach the Nagpur Vissim PC.</td>
+</tr>
+</tbody>
+</table>
+<h3>16.2 File map</h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vissim_queue_worker.py</code></td>
+<td>the production worker</td>
+</tr>
+<tr>
+<td><code>vissim_scenario_runner.py</code></td>
+<td>command line: build, run, open, parse, all, list</td>
+</tr>
+<tr>
+<td><code>vissim_model_builder.py</code></td>
+<td>builds the Vissim model</td>
+</tr>
+<tr>
+<td><code>vissim_results_parser.py</code></td>
+<td>calculates the measures from Vissim's outputs</td>
+</tr>
+<tr>
+<td><code>capacity_standards.py</code>, <code>vehicle_emissions.py</code></td>
+<td>capacity formula; fuel and emissions</td>
+</tr>
+<tr>
+<td><code>vissim_report.py</code>, <code>vissim_network_editor.py</code>, <code>vissim_visuals.py</code></td>
+<td>report, 3D replay page, 3D dressing</td>
+</tr>
+<tr>
+<td><code>osm_geometry.py</code>, <code>osm_junction_enrichment.py</code>, <code>map_background.py</code></td>
+<td>OpenStreetMap road shapes and checks; satellite image</td>
+</tr>
+<tr>
+<td><code>vissim_config.json</code>, <code>rabbitmq_config.json</code>, <code>.env.example</code></td>
+<td>settings</td>
+</tr>
+<tr>
+<td><code>junction_info.json</code>, <code>junction_info_enriched.json</code></td>
+<td>junction survey (source of truth) and its OSM-checked copy</td>
+</tr>
+<tr>
+<td><code>gpo.json</code>, <code>lcs.json</code>, <code>rafi.json</code>, <code>rajrani.json</code>, <code>ahinsa.json</code></td>
+<td>sample 5-minute inputs</td>
+</tr>
+<tr>
+<td><code>*.bat</code></td>
+<td>setup, start, autostart, deploy package</td>
+</tr>
+<tr>
+<td><code>requirements.txt</code></td>
+<td>Python package list (<code>pika</code>)</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td>guides, samples, this document</td>
+</tr>
+<tr>
+<td><code>osm_cache/</code></td>
+<td>cached OSM data</td>
+</tr>
+<tr>
+<td><code>vissim_models/</code></td>
+<td>run folders and <code>_queue/</code> work files (not in git)</td>
+</tr>
+<tr>
+<td><code>vissim_scenarios/</code></td>
+<td>example scenarios</td>
+</tr>
+<tr>
+<td><code>tools/</code></td>
+<td>result receiver (Docker), test publisher, forecast-vs-actual</td>
+</tr>
+<tr>
+<td><code>sumo_sim/</code></td>
+<td>SUMO engine (experimental)</td>
+</tr>
+<tr>
+<td><code>priority_demo/</code></td>
+<td>ambulance/bus priority demo</td>
+</tr>
+<tr>
+<td><code>evp_mock_data*/</code></td>
+<td>EVP mock CSVs</td>
+</tr>
+<tr>
+<td><code>frontend_handoff/</code></td>
+<td>map data for the frontend team</td>
+</tr>
+<tr>
+<td><code>sim_ui/</code></td>
+<td>replay page template</td>
+</tr>
+<tr>
+<td><code>vissim_results/</code></td>
+<td>locally received results (not in git)</td>
+</tr>
+<tr>
+<td><code>_archive/</code></td>
+<td>old code and runs (ignore)</td>
+</tr>
+<tr>
+<td><code>Claude outputs/</code></td>
+<td>working backups from Nov (can be deleted)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s17">17. Appendix</h2>
+<h3>A.1 <code>python vissim_queue_worker.py --check</code> (run on 25 Nov 2026 on the development laptop) [V]</h3>
+<pre><code class="language-text">checking SNH: C:\Users\Syed Noorul Hussain\OneDrive\Desktop\ATCS_SIMULATION - VISSIM
+  [OK] Python 3.10.11 (…\Python310\python.exe)
+  [OK] PTV Vissim C:/Program Files/PTV Vision/PTV Vissim 2026 (Student)/Exe/Vissim260.exe
+  [WARN] Student licence limits (network &lt;= 990 m, simulation &lt;= 600 s, &lt;= 10 signal controllers); a production deployment normally needs a full PTV Vissim licence
+  [OK] results to 'vissim_simulation_response', 'junction_performance_queue', 'corridor_performance_queue', 'simulation_scenario_response', 'forecast-response'; 3D replay to 'vissim_simulation_viewer', deleted after 24 h
+  [OK] junction_info.json: 5 junction(s)
+  [OK] broker login 'atcs' for 10.11.50.111:5672
+  [WARN] the runs are written into OneDrive (…): syncing locks the Vissim files and uploads ~11 GB a day; copy the project to a local folder (make_deploy_package.bat)
+  [OK] 216 GB free; the runs of the last 3 day(s) take about 33 GB (queue_worker.keep_runs_days)
+connecting to 10.11.50.111:5672 vhost '/' as 'atcs' ...
+[ERROR] RabbitMQ not reachable: AMQPConnectionError: (… TCP connection attempt timed out: '10.11.50.111' …)
+</code></pre>
+<p>The laptop is not on the Nagpur network, hence the last line. On the Vissim PC the check continues with one line per
+queue (<code>queue '&lt;name&gt;': N message(s) waiting, M consumer(s)</code>) and ends with <code>RabbitMQ OK</code>; exit code 0 means ready.</p>
+<h3>A.2 <code>python vissim_scenario_runner.py list</code> (25 Nov 2026) [V]</h3>
+<pre><code class="language-text">Corridors (--corridor &lt;id&gt;):
+  ahinsa_mohd_rafi   West High Court Road: Ahinsa Chowk - Ladies Club Square - Mohd Rafi Square  [Ahinsa Chowk -&gt; Ladies Club Square -&gt; Mohd Rafi Square]
+  ladies_gpo         Palm Road: Ladies Club Square - GPO Square  [Ladies Club Square -&gt; GPO Square]
+  raja_rani_gpo      East High Court Road: Raja Rani Square - GPO Square  [Raja Rani Square -&gt; GPO Square]
+  all                every junction in junction_info.json
+Junctions:
+  J1   Raja Rani Square     traffic file: rajrani.json
+  J3   Ladies Club Square   traffic file: lcs.json
+  J2   Mohd Rafi Square     traffic file: rafi.json
+  J5   GPO Square           traffic file: gpo.json
+  J4   Ahinsa Chowk         traffic file: ahinsa.json
+</code></pre>
+<h3>A.3 Checking the newest 5-minute result on the Vissim PC (used on 25 Nov 2026)</h3>
+<pre><code class="language-powershell">$d = Get-ChildItem vissim_models\_queue -Directory -Filter &quot;periodic_*&quot; | Where-Object { Test-Path &quot;$($_.FullName)\response.json&quot; } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$d.Name
+python -c &quot;import json,sys;o=json.load(open(sys.argv[1],encoding='utf-8'));js=[m[1] for m in o if m[1]['type']=='junction-performance'];[print(m['status'],j['junction'],'| pcu',j.get('pcu'),'cap',j.get('capacity_pcu'),'vc',j.get('vc_ratio'),'los',j.get('los'),'| veh',sum((j.get('vehicle_mix') or {}).values()),'pcu_h',(j.get('overall_junction_performance') or {}).get('demand_pcu_h'),'| keys',len(j),len((j.get('stages') or [{}])[0])) for m in js for j in m.get('junctions',[])];print(len(o)-len(js),'other messages')&quot; &quot;$($d.FullName)\response.json&quot;
+</code></pre>
+<p>Output on 25 Nov 2026 (batch of 12:35, only two junctions had sent data) [H] (pasted from the Nagpur PC):</p>
+<pre><code class="language-text">periodic_20261125_123510_ad7990
+completed Raja Rani Square | pcu 314.7 cap 386.3 vc 0.81 los F | veh 495 pcu_h 3744.0 | keys 16 15
+completed GPO Square | pcu 357.5 cap 430.3 vc 0.83 los E | veh 558 pcu_h 4220.0 | keys 16 15
+1 other messages
+</code></pre>
+<h3>A.4 File fingerprints (first 12 characters of SHA-256)</h3>
+<pre><code class="language-powershell">Get-ChildItem vissim_*.py, vissim_config.json | ForEach-Object { &quot;{0}  {1}&quot; -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.Substring(0,12).ToLower(), $_.Name }
+</code></pre>
+<p>On this laptop, 25 Nov 2026 [V]: <code>vissim_queue_worker.py</code> bcf8a24c24a1, <code>vissim_model_builder.py</code> 602029186a25,
+<code>vissim_results_parser.py</code> 46c3ade21421, <code>vissim_scenario_runner.py</code> a43accea2ca1, <code>vissim_config.json</code> 86afd1946fd4,
+<code>rabbitmq_config.json</code> bb71c72d223c, <code>junction_info.json</code> c3722391ebdf. On the Nagpur PC on 24 Nov the parser and builder
+had the same fingerprints; the worker has matched since 25 Nov 12:34; <code>vissim_config.json</code> differed (<code>c0a8e2d92274</code>). [H]</p>
+<h3>A.5 Queue names</h3>
+<table>
+<thead>
+<tr>
+<th>Direction</th>
+<th>Queue</th>
+<th>Config key (<code>rabbitmq_config.json</code>)</th>
+<th><code>.env</code> override</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>in</td>
+<td><code>simulation_data</code></td>
+<td><code>simulation_data_input</code></td>
+<td><code>RABBITMQ_SIMULATION_DATA_QUEUE</code></td>
+</tr>
+<tr>
+<td>in</td>
+<td><code>simulation_scenario</code></td>
+<td><code>simulation_scenario_input</code></td>
+<td><code>RABBITMQ_SIMULATION_SCENARIO_QUEUE</code></td>
+</tr>
+<tr>
+<td>in</td>
+<td><code>simulation-forecast</code></td>
+<td><code>simulation_forecast_input</code></td>
+<td><code>RABBITMQ_SIMULATION_FORECAST_QUEUE</code></td>
+</tr>
+<tr>
+<td>in</td>
+<td><code>forecast-request</code></td>
+<td><code>forecast_request_input</code></td>
+<td><code>RABBITMQ_FORECAST_REQUEST_QUEUE</code></td>
+</tr>
+<tr>
+<td>in</td>
+<td><code>vissim_simulation_request</code></td>
+<td><code>vissim_request_input</code></td>
+<td><code>RABBITMQ_VISSIM_REQUEST_QUEUE</code></td>
+</tr>
+<tr>
+<td>out</td>
+<td><code>junction_performance_queue</code></td>
+<td><code>junction_performance_output</code></td>
+<td><code>RABBITMQ_JUNCTION_PERFORMANCE_QUEUE</code></td>
+</tr>
+<tr>
+<td>out</td>
+<td><code>corridor_performance_queue</code></td>
+<td><code>corridor_performance_output</code></td>
+<td><code>RABBITMQ_CORRIDOR_PERFORMANCE_QUEUE</code></td>
+</tr>
+<tr>
+<td>out</td>
+<td><code>simulation_scenario_response</code></td>
+<td><code>simulation_scenario_response</code></td>
+<td><code>RABBITMQ_SIMULATION_SCENARIO_RESPONSE_QUEUE</code></td>
+</tr>
+<tr>
+<td>out</td>
+<td><code>forecast-response</code></td>
+<td><code>simulation_forecast_output</code></td>
+<td><code>RABBITMQ_SIMULATION_FORECAST_RESPONSE_QUEUE</code></td>
+</tr>
+<tr>
+<td>out</td>
+<td><code>vissim_simulation_response</code></td>
+<td><code>vissim_response_output</code></td>
+<td><code>RABBITMQ_VISSIM_RESPONSE_QUEUE</code></td>
+</tr>
+<tr>
+<td>out</td>
+<td><code>vissim_simulation_viewer</code></td>
+<td><code>vissim_viewer_output</code></td>
+<td><code>RABBITMQ_VISSIM_VIEWER_QUEUE</code></td>
+</tr>
+</tbody>
+</table>
+<p>All on broker <code>10.11.50.111:5672</code>, virtual host <code>/</code>, default exchange (routing key = queue name). [V]</p>
+<h3>A.6 Index of sample message files</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Kind</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gpo.json</code>, <code>lcs.json</code>, <code>rafi.json</code>, <code>rajrani.json</code>, <code>ahinsa.json</code> (root)</td>
+<td>input: <code>simulation-data</code>, one per junction (17 Sep 2026)</td>
+</tr>
+<tr>
+<td><code>vissim_scenarios/rabbitmq_style_request.json</code></td>
+<td>input: a <code>simulation-scenario</code> in the ATCS format</td>
+</tr>
+<tr>
+<td><code>vissim_scenarios/green_wave_120s.json</code>, <code>peak_demand_plus20.json</code></td>
+<td>input: scenario files for the scenario runner (plan mode, +20 % demand)</td>
+</tr>
+<tr>
+<td><code>docs/samples/atcs_formats/*.json</code></td>
+<td>output: the four current ATCS formats</td>
+</tr>
+<tr>
+<td><code>docs/samples/*_queue.json</code>, <code>simulation_scenario_response*.json</code>, <code>forecast-response.json</code></td>
+<td>output: older long formats</td>
+</tr>
+<tr>
+<td><code>docs/samples/vissim_simulation_viewer.json</code></td>
+<td>output: replay message (no data)</td>
+</tr>
+<tr>
+<td><code>vissim_results/samples/</code></td>
+<td>results saved by the receiver (see section 8)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s18">18. Confidence and gaps</h2>
+<p><strong>Could not check while writing (25 Nov 2026):</strong></p>
+<ul>
+<li>
+<p>The Nagpur PC itself: its <code>worker.log</code>, Windows settings (sleep, auto-logon, active hours), autostart shortcut,
+disk space, and its <code>vissim_config.json</code> (not reachable from the laptop). [U]</p>
+</li>
+<li>
+<p>The broker, file store and result receiver (<code>10.11.50.x</code> not reachable from the laptop). [U]</p>
+</li>
+<li>
+<p>Whether GitHub has anything beyond the two local commits (no upstream tracking configured). [U]</p>
+</li>
+<li>
+<p>Both background research passes finished and are folded in. The full dated history (743 lines, each item with its session and date) is in <code>docs/kt_assets/history_findings.md</code>.</p>
+</li>
+<li>
+<p>Still unclear from history: the reason for the warm-up length; whether auto-logon and the time-zone change were ever applied; whether the receiver was rebuilt after 2 Oct.</p>
+</li>
+</ul>
+<p><strong>Everything marked [U]</strong> in sections 3, 8, 12, 13 and 14 — chiefly ownership, access and the receiver's state.</p>
+<p><strong>Questions the leaving owner must answer in person:</strong></p>
+<ol>
+<li>Is the RustDesk PC the same machine as <code>10.11.50.115</code>? Who owns it, and what is its Windows login?</li>
+<li>Who is the broker / file-store administrator, and who holds the <code>atcs</code> password?</li>
+<li>Is the result receiver on <code>10.11.50.113</code> still running, and who has SSH/Docker access?</li>
+<li>Whose name is the Vissim Student licence in? Has a full licence been discussed with PTV or the client?</li>
+<li>What differs in the Nagpur <code>vissim_config.json</code>, and which version is correct?</li>
+<li>Which uncommitted changes should be committed? Is the GitHub repository private, and who will own it?</li>
+<li>Who is the contact in the ATCS team for message-format changes, and for the forecast service?</li>
+<li>Status of Ahinsa Chowk data and of the open dashboard bugs (T3-07, T6-02, T6-05, T8-02, T8-07)?</li>
+<li>Is the SUMO engine meant to continue, and was the priority/EVP work delivered to anyone?</li>
+<li>Which Windows settings were applied on the Nagpur PC (no sleep, auto-logon, update hours)?</li>
+</ol>
+</body></html>

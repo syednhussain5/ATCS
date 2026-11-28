@@ -1,0 +1,1035 @@
+{
+  "type": "scenario-simulation",
+  "status": "completed",
+  "request_id": "bugfix-check-prodcopy-cad6f4dd",
+  "run_id": "1362af16-b098-4210-bdfc-ee0650bb7ad5",
+  "scenario_id": "bugfix-check-prodcopy-cad6f4dd",
+  "simulation_scenario_id": "bugfix-check-prodcopy-cad6f4dd",
+  "timestamp": "2026-11-25T13:56:03+05:30",
+  "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+  "corridor": "Palm Road: Ladies Club Square - GPO Square",
+  "window": {
+    "start": "2026-10-02T17:00:00+05:30",
+    "end": "2026-10-02T18:00:00+05:30"
+  },
+  "period_summary": {
+    "time_range": "17:00:00 - 18:00:00",
+    "duration_minutes": 60,
+    "cycles_aggregated": 30,
+    "title": "Scenario simulation result"
+  },
+  "network": {
+    "avg_speed_kmh": 19.7,
+    "avg_delay_s": 52.3,
+    "avg_travel_time_s": 132.6,
+    "stopped_delay_s": 40.0,
+    "stops_per_vehicle": 0.98,
+    "junction_los": "D",
+    "junction_avg_delay_s": 47.7,
+    "vehicles_completed": 2957,
+    "vehicles_unable_to_enter": 0,
+    "vehicles_in_network_at_end": 97,
+    "total_delay_veh_hours": 54.8,
+    "total_distance_veh_km": 2213.0,
+    "total_travel_time_veh_hours": 112.53,
+    "total_stopped_delay_veh_hours": 41.85,
+    "flow_status": "heavy",
+    "emissions": {
+      "co_g_h": 6868.5,
+      "nox_g_h": 9152.5,
+      "pm_g_h": 776.58,
+      "co2_kg_h": 1018.6,
+      "fuel_l_h": 350.66,
+      "idling_co2_pct": 6.6
+    }
+  },
+  "both_directions": {
+    "direction": "BOTH",
+    "los": "C",
+    "vehicles": 249,
+    "travel_time_s": 77.7,
+    "avg_delay_s": 37.3,
+    "avg_speed_kmh": 21.9,
+    "green_wave_efficiency_pct": 30.0,
+    "corridor_pcu": 1279.8,
+    "combined_capacity_pcu": 2856.3,
+    "pcu_demand": 1279.8,
+    "capacity_pcu": 2856.3,
+    "vc_ratio": 0.45,
+    "queued_vehicles": 9.1,
+    "stops_per_vehicle": 0.7,
+    "green_band_s": 8.7,
+    "vehicle_mix": {
+      "two_wheeler": 8,
+      "car": 76,
+      "auto": 0,
+      "bus": 83,
+      "truck": 82
+    },
+    "emissions": {
+      "co2_kg_h": 169.5,
+      "fuel_l_h": 59.18,
+      "nox_g_h": 1488.3,
+      "co_g_h": 1143.8,
+      "pm_g_h": 135.17,
+      "hc_g_h": 214.4,
+      "idling_co2_pct": 7.8,
+      "vehicle_km_h": 382.5
+    }
+  },
+  "directions": [
+    {
+      "direction": "eastbound",
+      "dir_code": "EB",
+      "route_key": "EB",
+      "los": "D",
+      "vehicles": 155,
+      "travel_time_s": 87.5,
+      "avg_delay_s": 47.2,
+      "avg_speed_kmh": 19.5,
+      "stops_per_vehicle": 1.0,
+      "green_band_s": 0.0,
+      "green_wave_efficiency_pct": 0.0,
+      "pcu_demand": 644.4,
+      "corridor_pcu": 644.4,
+      "capacity_pcu": 1394.2,
+      "vc_ratio": 0.46,
+      "queued_vehicles": 7.1,
+      "total_queue_length_meters": 49.2,
+      "avg_queue_length_meters": 49.2,
+      "queue_analytics": {
+        "source": "roads",
+        "total_queue_length_meters": 49.2,
+        "avg_queue_length_meters": 49.2,
+        "max_queue_meters": 168.0,
+        "total_queued_vehicles": 7.1
+      },
+      "from_junction": "Ladies Club Square",
+      "from_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
+      "to_junction": "GPO Square",
+      "to_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
+      "vehicle_mix": {
+        "two_wheeler": 8,
+        "car": 33,
+        "auto": 0,
+        "bus": 49,
+        "truck": 65
+      },
+      "roads": [
+        {
+          "road": "Palm Road",
+          "from_junction": "Ladies Club Square",
+          "to_junction": "GPO Square",
+          "from_stage": "S1",
+          "to_stage": "S3",
+          "length_m": 444.0,
+          "los": "D",
+          "avg_delay_s": 46.7,
+          "avg_speed_kmh": 18.9,
+          "avg_queue_length_m": 49.2,
+          "max_queue_length_m": 168.0,
+          "queue_length_meters": 49.2,
+          "queue_length_m": 49.2,
+          "emissions": {
+            "co2_kg_h": 103.9,
+            "fuel_l_h": 36.07,
+            "nox_g_h": 923.7,
+            "co_g_h": 703.3,
+            "pm_g_h": 81.31,
+            "hc_g_h": 132.1,
+            "idling_co2_pct": 10.1,
+            "vehicle_km_h": 207.5
+          },
+          "progression": {
+            "ideal_offset_s": 37.5,
+            "actual_offset_s": 85.0,
+            "offset_error_s": 47.5
+          }
+        }
+      ]
+    },
+    {
+      "direction": "westbound",
+      "dir_code": "WB",
+      "route_key": "WB",
+      "los": "C",
+      "vehicles": 94,
+      "travel_time_s": 60.9,
+      "avg_delay_s": 20.3,
+      "avg_speed_kmh": 28.0,
+      "stops_per_vehicle": 0.18,
+      "green_band_s": 23.7,
+      "green_wave_efficiency_pct": 81.8,
+      "pcu_demand": 635.4,
+      "corridor_pcu": 635.4,
+      "capacity_pcu": 1462.1,
+      "vc_ratio": 0.43,
+      "queued_vehicles": 2.0,
+      "total_queue_length_meters": 13.2,
+      "avg_queue_length_meters": 13.2,
+      "queue_analytics": {
+        "source": "roads",
+        "total_queue_length_meters": 13.2,
+        "avg_queue_length_meters": 13.2,
+        "max_queue_meters": 28.8,
+        "total_queued_vehicles": 2.0
+      },
+      "from_junction": "GPO Square",
+      "from_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
+      "to_junction": "Ladies Club Square",
+      "to_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
+      "vehicle_mix": {
+        "two_wheeler": 0,
+        "car": 43,
+        "auto": 0,
+        "bus": 34,
+        "truck": 17
+      },
+      "roads": [
+        {
+          "road": "Palm Road",
+          "from_junction": "GPO Square",
+          "to_junction": "Ladies Club Square",
+          "from_stage": "S1",
+          "to_stage": "S3",
+          "length_m": 444.0,
+          "los": "B",
+          "avg_delay_s": 18.7,
+          "avg_speed_kmh": 28.1,
+          "avg_queue_length_m": 13.2,
+          "max_queue_length_m": 28.8,
+          "queue_length_meters": 13.2,
+          "queue_length_m": 13.2,
+          "emissions": {
+            "co2_kg_h": 65.6,
+            "fuel_l_h": 23.11,
+            "nox_g_h": 564.7,
+            "co_g_h": 440.5,
+            "pm_g_h": 53.86,
+            "hc_g_h": 82.3,
+            "idling_co2_pct": 4.2,
+            "vehicle_km_h": 175.0
+          },
+          "progression": {
+            "ideal_offset_s": 38.3,
+            "actual_offset_s": 35.0,
+            "offset_error_s": 3.3
+          }
+        }
+      ]
+    }
+  ],
+  "corridors": [
+    {
+      "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+      "corridor": "Palm Road: Ladies Club Square - GPO Square",
+      "both_directions": {
+        "direction": "BOTH",
+        "los": "C",
+        "vehicles": 249,
+        "travel_time_s": 77.7,
+        "avg_delay_s": 37.3,
+        "avg_speed_kmh": 21.9,
+        "green_wave_efficiency_pct": 30.0,
+        "corridor_pcu": 1279.8,
+        "combined_capacity_pcu": 2856.3,
+        "pcu_demand": 1279.8,
+        "capacity_pcu": 2856.3,
+        "vc_ratio": 0.45,
+        "queued_vehicles": 9.1,
+        "stops_per_vehicle": 0.7,
+        "green_band_s": 8.7,
+        "vehicle_mix": {
+          "two_wheeler": 8,
+          "car": 76,
+          "auto": 0,
+          "bus": 83,
+          "truck": 82
+        },
+        "emissions": {
+          "co2_kg_h": 169.5,
+          "fuel_l_h": 59.18,
+          "nox_g_h": 1488.3,
+          "co_g_h": 1143.8,
+          "pm_g_h": 135.17,
+          "hc_g_h": 214.4,
+          "idling_co2_pct": 7.8,
+          "vehicle_km_h": 382.5
+        }
+      },
+      "directions": [
+        {
+          "direction": "eastbound",
+          "dir_code": "EB",
+          "route_key": "EB",
+          "los": "D",
+          "vehicles": 155,
+          "travel_time_s": 87.5,
+          "avg_delay_s": 47.2,
+          "avg_speed_kmh": 19.5,
+          "stops_per_vehicle": 1.0,
+          "green_band_s": 0.0,
+          "green_wave_efficiency_pct": 0.0,
+          "pcu_demand": 644.4,
+          "corridor_pcu": 644.4,
+          "capacity_pcu": 1394.2,
+          "vc_ratio": 0.46,
+          "queued_vehicles": 7.1,
+          "total_queue_length_meters": 49.2,
+          "avg_queue_length_meters": 49.2,
+          "queue_analytics": {
+            "source": "roads",
+            "total_queue_length_meters": 49.2,
+            "avg_queue_length_meters": 49.2,
+            "max_queue_meters": 168.0,
+            "total_queued_vehicles": 7.1
+          },
+          "from_junction": "Ladies Club Square",
+          "from_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
+          "to_junction": "GPO Square",
+          "to_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
+          "vehicle_mix": {
+            "two_wheeler": 8,
+            "car": 33,
+            "auto": 0,
+            "bus": 49,
+            "truck": 65
+          },
+          "roads": [
+            {
+              "road": "Palm Road",
+              "from_junction": "Ladies Club Square",
+              "to_junction": "GPO Square",
+              "from_stage": "S1",
+              "to_stage": "S3",
+              "length_m": 444.0,
+              "los": "D",
+              "avg_delay_s": 46.7,
+              "avg_speed_kmh": 18.9,
+              "avg_queue_length_m": 49.2,
+              "max_queue_length_m": 168.0,
+              "queue_length_meters": 49.2,
+              "queue_length_m": 49.2,
+              "emissions": {
+                "co2_kg_h": 103.9,
+                "fuel_l_h": 36.07,
+                "nox_g_h": 923.7,
+                "co_g_h": 703.3,
+                "pm_g_h": 81.31,
+                "hc_g_h": 132.1,
+                "idling_co2_pct": 10.1,
+                "vehicle_km_h": 207.5
+              },
+              "progression": {
+                "ideal_offset_s": 37.5,
+                "actual_offset_s": 85.0,
+                "offset_error_s": 47.5
+              }
+            }
+          ]
+        },
+        {
+          "direction": "westbound",
+          "dir_code": "WB",
+          "route_key": "WB",
+          "los": "C",
+          "vehicles": 94,
+          "travel_time_s": 60.9,
+          "avg_delay_s": 20.3,
+          "avg_speed_kmh": 28.0,
+          "stops_per_vehicle": 0.18,
+          "green_band_s": 23.7,
+          "green_wave_efficiency_pct": 81.8,
+          "pcu_demand": 635.4,
+          "corridor_pcu": 635.4,
+          "capacity_pcu": 1462.1,
+          "vc_ratio": 0.43,
+          "queued_vehicles": 2.0,
+          "total_queue_length_meters": 13.2,
+          "avg_queue_length_meters": 13.2,
+          "queue_analytics": {
+            "source": "roads",
+            "total_queue_length_meters": 13.2,
+            "avg_queue_length_meters": 13.2,
+            "max_queue_meters": 28.8,
+            "total_queued_vehicles": 2.0
+          },
+          "from_junction": "GPO Square",
+          "from_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
+          "to_junction": "Ladies Club Square",
+          "to_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
+          "vehicle_mix": {
+            "two_wheeler": 0,
+            "car": 43,
+            "auto": 0,
+            "bus": 34,
+            "truck": 17
+          },
+          "roads": [
+            {
+              "road": "Palm Road",
+              "from_junction": "GPO Square",
+              "to_junction": "Ladies Club Square",
+              "from_stage": "S1",
+              "to_stage": "S3",
+              "length_m": 444.0,
+              "los": "B",
+              "avg_delay_s": 18.7,
+              "avg_speed_kmh": 28.1,
+              "avg_queue_length_m": 13.2,
+              "max_queue_length_m": 28.8,
+              "queue_length_meters": 13.2,
+              "queue_length_m": 13.2,
+              "emissions": {
+                "co2_kg_h": 65.6,
+                "fuel_l_h": 23.11,
+                "nox_g_h": 564.7,
+                "co_g_h": 440.5,
+                "pm_g_h": 53.86,
+                "hc_g_h": 82.3,
+                "idling_co2_pct": 4.2,
+                "vehicle_km_h": 175.0
+              },
+              "progression": {
+                "ideal_offset_s": 38.3,
+                "actual_offset_s": 35.0,
+                "offset_error_s": 3.3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
+      "junction_controller_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+      "junction_name": "Ladies Club Square",
+      "junction": "Ladies Club Square",
+      "position": 1,
+      "cycle_s": 120.0,
+      "pcu": 2525.4,
+      "vc_ratio": 0.48,
+      "los": "D",
+      "level_of_service": "D",
+      "avg_delay_s": 39.1,
+      "avg_queue_length_m": 27.1,
+      "max_queue_length_m": 86.2,
+      "throughput_veh_h": 1873.5,
+      "demand_veh_h": 1930.8,
+      "stages": [
+        {
+          "stage": "S1",
+          "stage_id": "S1",
+          "lanes": 2,
+          "lane_width_m": 3.0,
+          "green_s": 27.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 482.7,
+          "free_left_flow_veh_per_hr": null,
+          "saturation_flow_pcu_per_hr": 4000,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "D",
+          "vc_ratio": 0.7,
+          "avg_delay_s": 49.7,
+          "avg_queue_length_m": 34.7,
+          "max_queue_length_m": 86.2,
+          "throughput_veh_h": 392.7,
+          "avg_queued_vehicles": 5.9,
+          "vehicle_mix": {
+            "car": 155,
+            "two_wheeler": 41,
+            "auto": 0,
+            "bus": 130,
+            "truck": 154
+          },
+          "result": {
+            "los": "D",
+            "vc_ratio": 0.7,
+            "avg_delay_sec": 49.7,
+            "avg_queue_m": 34.7,
+            "max_queue_m": 86.2,
+            "throughput_veh_per_hr": 392.7
+          }
+        },
+        {
+          "stage": "S2",
+          "stage_id": "S2",
+          "lanes": 2,
+          "lane_width_m": 3.95,
+          "green_s": 27.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 482.7,
+          "free_left_flow_veh_per_hr": 73.6,
+          "saturation_flow_pcu_per_hr": 5355,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "D",
+          "vc_ratio": 0.44,
+          "avg_delay_s": 50.4,
+          "avg_queue_length_m": 31.9,
+          "max_queue_length_m": 83.8,
+          "throughput_veh_h": 482.7,
+          "avg_queued_vehicles": 5.1,
+          "vehicle_mix": {
+            "car": 155,
+            "two_wheeler": 32,
+            "auto": 0,
+            "bus": 138,
+            "truck": 155
+          },
+          "result": {
+            "los": "D",
+            "vc_ratio": 0.44,
+            "avg_delay_sec": 50.4,
+            "avg_queue_m": 31.9,
+            "max_queue_m": 83.8,
+            "throughput_veh_per_hr": 482.7
+          }
+        },
+        {
+          "stage": "S3",
+          "stage_id": "S3",
+          "lanes": 2,
+          "lane_width_m": 3.5,
+          "green_s": 27.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 482.7,
+          "free_left_flow_veh_per_hr": 122.7,
+          "saturation_flow_pcu_per_hr": 5175,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "B",
+          "vc_ratio": 0.41,
+          "avg_delay_s": 18.8,
+          "avg_queue_length_m": 13.1,
+          "max_queue_length_m": 29.4,
+          "throughput_veh_h": 474.5,
+          "avg_queued_vehicles": 2.0,
+          "vehicle_mix": {
+            "car": 187,
+            "two_wheeler": 16,
+            "auto": 0,
+            "bus": 106,
+            "truck": 171
+          },
+          "result": {
+            "los": "B",
+            "vc_ratio": 0.41,
+            "avg_delay_sec": 18.8,
+            "avg_queue_m": 13.1,
+            "max_queue_m": 29.4,
+            "throughput_veh_per_hr": 474.5
+          }
+        },
+        {
+          "stage": "S4",
+          "stage_id": "S4",
+          "lanes": 2,
+          "lane_width_m": 4.05,
+          "green_s": 27.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 482.7,
+          "free_left_flow_veh_per_hr": 73.6,
+          "saturation_flow_pcu_per_hr": 5381,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "C",
+          "vc_ratio": 0.46,
+          "avg_delay_s": 34.8,
+          "avg_queue_length_m": 28.9,
+          "max_queue_length_m": 79.8,
+          "throughput_veh_h": 523.6,
+          "avg_queued_vehicles": 4.5,
+          "vehicle_mix": {
+            "car": 138,
+            "two_wheeler": 49,
+            "auto": 0,
+            "bus": 147,
+            "truck": 146
+          },
+          "result": {
+            "los": "C",
+            "vc_ratio": 0.46,
+            "avg_delay_sec": 34.8,
+            "avg_queue_m": 28.9,
+            "max_queue_m": 79.8,
+            "throughput_veh_per_hr": 523.6
+          }
+        }
+      ]
+    },
+    {
+      "junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
+      "junction_controller_id": "0346232c-576f-4b25-9a6d-849e79184c4e",
+      "junction_name": "GPO Square",
+      "junction": "GPO Square",
+      "position": 2,
+      "cycle_s": 120.0,
+      "pcu": 2553.5,
+      "vc_ratio": 0.46,
+      "los": "E",
+      "level_of_service": "E",
+      "avg_delay_s": 56.6,
+      "avg_queue_length_m": 47.7,
+      "max_queue_length_m": 168.0,
+      "throughput_veh_h": 2003.9,
+      "demand_veh_h": 1960.5,
+      "stages": [
+        {
+          "stage": "S1",
+          "stage_id": "S1",
+          "lanes": 2,
+          "lane_width_m": 3.75,
+          "green_s": 27.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 485.8,
+          "free_left_flow_veh_per_hr": 86.7,
+          "saturation_flow_pcu_per_hr": 5280,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "D",
+          "vc_ratio": 0.42,
+          "avg_delay_s": 43.3,
+          "avg_queue_length_m": 35.1,
+          "max_queue_length_m": 99.8,
+          "throughput_veh_h": 425.1,
+          "avg_queued_vehicles": 4.4,
+          "vehicle_mix": {
+            "car": 145,
+            "two_wheeler": 34,
+            "auto": 0,
+            "bus": 136,
+            "truck": 162
+          },
+          "result": {
+            "los": "D",
+            "vc_ratio": 0.42,
+            "avg_delay_sec": 43.3,
+            "avg_queue_m": 35.1,
+            "max_queue_m": 99.8,
+            "throughput_veh_per_hr": 425.1
+          }
+        },
+        {
+          "stage": "S2",
+          "stage_id": "S2",
+          "lanes": 2,
+          "lane_width_m": 3.25,
+          "green_s": 27.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 477.1,
+          "free_left_flow_veh_per_hr": 104.1,
+          "saturation_flow_pcu_per_hr": 5040,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "D",
+          "vc_ratio": 0.45,
+          "avg_delay_s": 48.9,
+          "avg_queue_length_m": 37.6,
+          "max_queue_length_m": 109.7,
+          "throughput_veh_h": 546.5,
+          "avg_queued_vehicles": 5.4,
+          "vehicle_mix": {
+            "car": 164,
+            "two_wheeler": 35,
+            "auto": 0,
+            "bus": 130,
+            "truck": 147
+          },
+          "result": {
+            "los": "D",
+            "vc_ratio": 0.45,
+            "avg_delay_sec": 48.9,
+            "avg_queue_m": 37.6,
+            "max_queue_m": 109.7,
+            "throughput_veh_per_hr": 546.5
+          }
+        },
+        {
+          "stage": "S3",
+          "stage_id": "S3",
+          "lanes": 2,
+          "lane_width_m": 3.55,
+          "green_s": 28.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 520.5,
+          "free_left_flow_veh_per_hr": 121.4,
+          "saturation_flow_pcu_per_hr": 5231,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "D",
+          "vc_ratio": 0.47,
+          "avg_delay_s": 43.2,
+          "avg_queue_length_m": 49.2,
+          "max_queue_length_m": 168.0,
+          "throughput_veh_h": 615.9,
+          "avg_queued_vehicles": 7.1,
+          "vehicle_mix": {
+            "car": 171,
+            "two_wheeler": 34,
+            "auto": 0,
+            "bus": 136,
+            "truck": 170
+          },
+          "result": {
+            "los": "D",
+            "vc_ratio": 0.47,
+            "avg_delay_sec": 43.2,
+            "avg_queue_m": 49.2,
+            "max_queue_m": 168.0,
+            "throughput_veh_per_hr": 615.9
+          }
+        },
+        {
+          "stage": "S4",
+          "stage_id": "S4",
+          "lanes": 2,
+          "lane_width_m": 3.38,
+          "green_s": 26.0,
+          "amber_s": 3.0,
+          "arrivals_veh_per_hr": 477.1,
+          "free_left_flow_veh_per_hr": null,
+          "saturation_flow_pcu_per_hr": 5111,
+          "turn_split_pct": {
+            "left": 18,
+            "straight": 65,
+            "right": 17
+          },
+          "los": "F",
+          "vc_ratio": 0.56,
+          "avg_delay_s": 91.1,
+          "avg_queue_length_m": 69.0,
+          "max_queue_length_m": 140.3,
+          "throughput_veh_h": 416.4,
+          "avg_queued_vehicles": 11.3,
+          "vehicle_mix": {
+            "car": 147,
+            "two_wheeler": 43,
+            "auto": 0,
+            "bus": 147,
+            "truck": 139
+          },
+          "result": {
+            "los": "F",
+            "vc_ratio": 0.56,
+            "avg_delay_sec": 91.1,
+            "avg_queue_m": 69.0,
+            "max_queue_m": 140.3,
+            "throughput_veh_per_hr": 416.4
+          }
+        }
+      ]
+    }
+  ],
+  "replay": {
+    "window_start": "2026-10-02T17:00:00+05:30",
+    "window_end": "2026-10-02T18:00:00+05:30",
+    "duration_sec": 3600,
+    "network_los": "D",
+    "junctions": [
+      {
+        "junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
+        "junction_name": "Ladies Club Square",
+        "position": 1,
+        "cycle_sec": 120.0,
+        "summary": {
+          "los": "D",
+          "vc_ratio": 0.48,
+          "pcu": 2525.4,
+          "avg_delay_sec": 39.1,
+          "avg_queue_m": 27.1,
+          "max_queue_m": 86.2
+        },
+        "stages": [
+          {
+            "stage_id": "S1",
+            "lanes": 2,
+            "lane_width_m": 3.0,
+            "green_sec": 27.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 482.7,
+            "free_left_flow_veh_per_hr": null,
+            "saturation_flow_pcu_per_hr": 4000,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 155,
+              "two_wheeler": 41,
+              "auto": 0,
+              "bus": 130,
+              "truck": 154
+            },
+            "result": {
+              "los": "D",
+              "vc_ratio": 0.7,
+              "avg_delay_sec": 49.7,
+              "avg_queue_m": 34.7,
+              "max_queue_m": 86.2,
+              "throughput_veh_per_hr": 392.7
+            }
+          },
+          {
+            "stage_id": "S2",
+            "lanes": 2,
+            "lane_width_m": 3.95,
+            "green_sec": 27.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 482.7,
+            "free_left_flow_veh_per_hr": 73.6,
+            "saturation_flow_pcu_per_hr": 5355,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 155,
+              "two_wheeler": 32,
+              "auto": 0,
+              "bus": 138,
+              "truck": 155
+            },
+            "result": {
+              "los": "D",
+              "vc_ratio": 0.44,
+              "avg_delay_sec": 50.4,
+              "avg_queue_m": 31.9,
+              "max_queue_m": 83.8,
+              "throughput_veh_per_hr": 482.7
+            }
+          },
+          {
+            "stage_id": "S3",
+            "lanes": 2,
+            "lane_width_m": 3.5,
+            "green_sec": 27.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 482.7,
+            "free_left_flow_veh_per_hr": 122.7,
+            "saturation_flow_pcu_per_hr": 5175,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 187,
+              "two_wheeler": 16,
+              "auto": 0,
+              "bus": 106,
+              "truck": 171
+            },
+            "result": {
+              "los": "B",
+              "vc_ratio": 0.41,
+              "avg_delay_sec": 18.8,
+              "avg_queue_m": 13.1,
+              "max_queue_m": 29.4,
+              "throughput_veh_per_hr": 474.5
+            }
+          },
+          {
+            "stage_id": "S4",
+            "lanes": 2,
+            "lane_width_m": 4.05,
+            "green_sec": 27.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 482.7,
+            "free_left_flow_veh_per_hr": 73.6,
+            "saturation_flow_pcu_per_hr": 5381,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 138,
+              "two_wheeler": 49,
+              "auto": 0,
+              "bus": 147,
+              "truck": 146
+            },
+            "result": {
+              "los": "C",
+              "vc_ratio": 0.46,
+              "avg_delay_sec": 34.8,
+              "avg_queue_m": 28.9,
+              "max_queue_m": 79.8,
+              "throughput_veh_per_hr": 523.6
+            }
+          }
+        ]
+      },
+      {
+        "junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
+        "junction_name": "GPO Square",
+        "position": 2,
+        "cycle_sec": 120.0,
+        "summary": {
+          "los": "E",
+          "vc_ratio": 0.46,
+          "pcu": 2553.5,
+          "avg_delay_sec": 56.6,
+          "avg_queue_m": 47.7,
+          "max_queue_m": 168.0
+        },
+        "stages": [
+          {
+            "stage_id": "S1",
+            "lanes": 2,
+            "lane_width_m": 3.75,
+            "green_sec": 27.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 485.8,
+            "free_left_flow_veh_per_hr": 86.7,
+            "saturation_flow_pcu_per_hr": 5280,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 145,
+              "two_wheeler": 34,
+              "auto": 0,
+              "bus": 136,
+              "truck": 162
+            },
+            "result": {
+              "los": "D",
+              "vc_ratio": 0.42,
+              "avg_delay_sec": 43.3,
+              "avg_queue_m": 35.1,
+              "max_queue_m": 99.8,
+              "throughput_veh_per_hr": 425.1
+            }
+          },
+          {
+            "stage_id": "S2",
+            "lanes": 2,
+            "lane_width_m": 3.25,
+            "green_sec": 27.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 477.1,
+            "free_left_flow_veh_per_hr": 104.1,
+            "saturation_flow_pcu_per_hr": 5040,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 164,
+              "two_wheeler": 35,
+              "auto": 0,
+              "bus": 130,
+              "truck": 147
+            },
+            "result": {
+              "los": "D",
+              "vc_ratio": 0.45,
+              "avg_delay_sec": 48.9,
+              "avg_queue_m": 37.6,
+              "max_queue_m": 109.7,
+              "throughput_veh_per_hr": 546.5
+            }
+          },
+          {
+            "stage_id": "S3",
+            "lanes": 2,
+            "lane_width_m": 3.55,
+            "green_sec": 28.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 520.5,
+            "free_left_flow_veh_per_hr": 121.4,
+            "saturation_flow_pcu_per_hr": 5231,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 171,
+              "two_wheeler": 34,
+              "auto": 0,
+              "bus": 136,
+              "truck": 170
+            },
+            "result": {
+              "los": "D",
+              "vc_ratio": 0.47,
+              "avg_delay_sec": 43.2,
+              "avg_queue_m": 49.2,
+              "max_queue_m": 168.0,
+              "throughput_veh_per_hr": 615.9
+            }
+          },
+          {
+            "stage_id": "S4",
+            "lanes": 2,
+            "lane_width_m": 3.38,
+            "green_sec": 26.0,
+            "amber_sec": 3.0,
+            "arrivals_veh_per_hr": 477.1,
+            "free_left_flow_veh_per_hr": null,
+            "saturation_flow_pcu_per_hr": 5111,
+            "turn_split_pct": {
+              "left": 18,
+              "straight": 65,
+              "right": 17
+            },
+            "vehicle_mix": {
+              "car": 147,
+              "two_wheeler": 43,
+              "auto": 0,
+              "bus": 147,
+              "truck": 139
+            },
+            "result": {
+              "los": "F",
+              "vc_ratio": 0.56,
+              "avg_delay_sec": 91.1,
+              "avg_queue_m": 69.0,
+              "max_queue_m": 140.3,
+              "throughput_veh_per_hr": 416.4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": [
+    "junction 'Ladies Club Sqaure' taken as Ladies Club Square (by its ATCS junction id)",
+    "Ladies Club Square: every approach has exactly 480 vehicles in the data - placeholder demand, not recorded traffic (check the scenario's historic date / demand source); the results describe that placeholder demand",
+    "GPO Square: every approach has exactly 480 vehicles in the data - placeholder demand, not recorded traffic (check the scenario's historic date / demand source); the results describe that placeholder demand",
+    "only 17:00:00-17:07:20 of the 17:00:00-18:00:00 data was simulated (440 of 3600 s; PTV Vissim Student licence: 600 s per run): the results are rates per hour of that part",
+    "counts, PCU and totals (vehicles, vehicle_mix, *_pcu, total_* hours, stops, distance, cycles) are scaled from the 440 s simulated to the whole 3600 s requested by the recorded vehicles of each approach (network x8.354): estimates, see extrapolation"
+  ]
+}

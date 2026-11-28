@@ -1,0 +1,203 @@
+{
+  "type": "junction-performance",
+  "status": "completed",
+  "request_id": "periodic_file_20261002_215055",
+  "timestamp": "2026-11-25T13:35:21+05:30",
+  "report_title": "Junction Performance Feed",
+  "window": {
+    "start": "2026-09-17T12:37:00+05:30",
+    "end": "2026-09-17T12:42:24+05:30"
+  },
+  "period_summary": {
+    "time_range": "12:37:00 - 12:42:24",
+    "duration_minutes": 5,
+    "cycles_aggregated": 3
+  },
+  "junctions": [
+    {
+      "junction_id": "a68d9958-dc6e-43dd-9a27-c2d98bc27f3b",
+      "junction_controller_id": "a68d9958-dc6e-43dd-9a27-c2d98bc27f3b",
+      "junction_name": "Raja Rani Square",
+      "junction": "Raja Rani Square",
+      "cycle_id": "periodic_file_20261002_215055",
+      "pcu": 367.2,
+      "capacity_pcu": 415.0,
+      "vc_ratio": 0.88,
+      "saturation_pct": 88,
+      "los": "E",
+      "level_of_service": "E",
+      "avg_queue_length_m": 58.1,
+      "max_queue_length_m": 160.6,
+      "vehicle_mix": {
+        "car": 222,
+        "two_wheeler": 323,
+        "auto": 0,
+        "bus": 1,
+        "truck": 9
+      },
+      "overall_junction_performance": {
+        "overall_degree_of_saturation_vc": 0.88,
+        "level_of_service_los": "E",
+        "average_control_delay_sec_veh": 67.9,
+        "capacity_pcu": 415.0,
+        "demand_pcu_h": 4083.0
+      },
+      "cycle_s": 100.0,
+      "latitude": 21.1495201,
+      "longitude": 79.0678788,
+      "stages": [
+        {
+          "stage": "S1",
+          "road": "Temple Road",
+          "approach": "east",
+          "arrives_from": "east",
+          "lanes": 2,
+          "lane_width_m": 3.2,
+          "green_s": 17.7,
+          "amber_s": 3.0,
+          "vc_ratio": 1.44,
+          "los": "F",
+          "avg_delay_s": 103.7,
+          "avg_queue_length_m": 96.8,
+          "max_queue_length_m": 160.6,
+          "avg_queued_vehicles": 37.3,
+          "demand_veh_h": 1856.7,
+          "throughput_veh_h": 1389.7,
+          "free_left_flow_veh_per_hr": 233.5,
+          "saturation_flow_pcu_per_hr": 3843,
+          "turn_split_pct": {
+            "left": 11,
+            "straight": 71,
+            "right": 18
+          },
+          "free_left": {
+            "to_stage_id": "S4",
+            "has_raised_island": false
+          },
+          "vehicle_mix": {
+            "bus": 1,
+            "car": 51,
+            "auto": 0,
+            "truck": 5,
+            "two_wheeler": 110
+          }
+        },
+        {
+          "stage": "S2",
+          "road": "Sitabuldi / Variety Square Link",
+          "approach": "north",
+          "arrives_from": "north",
+          "lanes": 2,
+          "lane_width_m": 3.3,
+          "green_s": 20.0,
+          "amber_s": 3.0,
+          "vc_ratio": 1.43,
+          "los": "F",
+          "avg_delay_s": 87.4,
+          "avg_queue_length_m": 77.8,
+          "max_queue_length_m": 147.2,
+          "avg_queued_vehicles": 32.4,
+          "demand_veh_h": 1890.1,
+          "throughput_veh_h": 1823.3,
+          "free_left_flow_veh_per_hr": 44.5,
+          "saturation_flow_pcu_per_hr": 4158,
+          "turn_split_pct": {
+            "left": 5,
+            "straight": 65,
+            "right": 30
+          },
+          "free_left": {
+            "to_stage_id": "S1",
+            "has_raised_island": false
+          },
+          "vehicle_mix": {
+            "bus": 0,
+            "car": 67,
+            "auto": 0,
+            "truck": 1,
+            "two_wheeler": 102
+          }
+        },
+        {
+          "stage": "S3",
+          "road": "Residency Road",
+          "approach": "west",
+          "arrives_from": "west",
+          "lanes": 2,
+          "lane_width_m": 3.0,
+          "green_s": 22.3,
+          "amber_s": 3.0,
+          "vc_ratio": 0.53,
+          "los": "C",
+          "avg_delay_s": 24.2,
+          "avg_queue_length_m": 22.7,
+          "max_queue_length_m": 47.4,
+          "avg_queued_vehicles": 8.6,
+          "demand_veh_h": 922.8,
+          "throughput_veh_h": 1000.6,
+          "free_left_flow_veh_per_hr": 177.9,
+          "saturation_flow_pcu_per_hr": 5040,
+          "turn_split_pct": {
+            "left": 21,
+            "straight": 74,
+            "right": 5
+          },
+          "free_left": {
+            "to_stage_id": "S2",
+            "has_raised_island": false
+          },
+          "vehicle_mix": {
+            "bus": 0,
+            "car": 47,
+            "auto": 0,
+            "truck": 3,
+            "two_wheeler": 33
+          }
+        },
+        {
+          "stage": "S4",
+          "road": "East High Court Road",
+          "approach": "south",
+          "arrives_from": "south",
+          "lanes": 2,
+          "lane_width_m": 3.05,
+          "green_s": 24.0,
+          "amber_s": 3.0,
+          "vc_ratio": 0.62,
+          "los": "D",
+          "avg_delay_s": 37.2,
+          "avg_queue_length_m": 35.1,
+          "max_queue_length_m": 108.2,
+          "avg_queued_vehicles": 12.2,
+          "demand_veh_h": 1500.9,
+          "throughput_veh_h": 1389.7,
+          "free_left_flow_veh_per_hr": 544.8,
+          "saturation_flow_pcu_per_hr": 4252,
+          "turn_split_pct": {
+            "left": 37,
+            "straight": 30,
+            "right": 33
+          },
+          "free_left": {
+            "to_stage_id": "S3",
+            "has_raised_island": false
+          },
+          "vehicle_mix": {
+            "bus": 0,
+            "car": 57,
+            "auto": 0,
+            "truck": 0,
+            "two_wheeler": 78
+          }
+        }
+      ]
+    }
+  ],
+  "network": {
+    "data_quality": {
+      "boundary_match_pct": 92.8,
+      "internal_match_pct": 103.8
+    }
+  },
+  "warnings": []
+}

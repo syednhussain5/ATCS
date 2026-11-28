@@ -1,0 +1,40 @@
+{
+ "type": "simulation-scenario",
+ "scenario_id": "SUMO-TEST-GREENWAVE",
+ "run_id": "run-test-1",
+ "scenario_name": "120 s Webster plan, green wave Mohd Rafi -> Ladies Club -> Ahinsa, +20 % demand",
+ "corridor_id": "847e19e5-9202-4786-b599-535e634c47e7",
+ "target_speed_kmh": 35,
+ "junctions": [
+  {
+   "junction": "Ahinsa Chowk",
+   "payload_path": "ahinsa.json"
+  },
+  {
+   "junction": "Ladies Club Square",
+   "payload_path": "lcs.json"
+  },
+  {
+   "junction": "Mohd Rafi Square",
+   "payload_path": "rafi.json"
+  }
+ ],
+ "demand": {
+  "global_scale": 1.2
+ },
+ "signal_plan": {
+  "mode": "plan",
+  "common_cycle_time_s": 120,
+  "green_splits": "webster",
+  "coordination": {
+   "route": [
+    "Mohd Rafi Square",
+    "Ladies Club Square",
+    "Ahinsa Chowk"
+   ]
+  }
+ },
+ "simulation": {
+  "random_seed": 7
+ }
+}

@@ -1,0 +1,135 @@
+{
+  "type": "forecast-simulation",
+  "status": "completed",
+  "slot_id": "2026-11-24 14:10:00",
+  "interval": "5mins",
+  "slot": {
+    "start": "2026-11-24T14:10:00+05:30",
+    "end": "2026-11-24T14:15:00+05:30"
+  },
+  "request_id": "forecast_20261124_121005_507a6e",
+  "timestamp": "2026-11-24T19:41:43+05:30",
+  "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+  "corridor": "Palm Road: Ladies Club Square - GPO Square",
+  "forecast": [
+    {
+      "from": "2026-11-24 14:10:00",
+      "to": "2026-11-24 14:15:00",
+      "interval": "5mins",
+      "travel_time_sec": "61.5",
+      "signal_delay": "20.2",
+      "speed_kmh": "27.7",
+      "green_wave": "66.1",
+      "queue_length": "12.1",
+      "total_flow_volume": "178",
+      "overall_los": "B",
+      "direction": [
+        {
+          "EB": {
+            "travel_time_sec": "51.2",
+            "signal_delay": "9.7",
+            "speed_kmh": "33.3",
+            "green_wave": "86.4",
+            "queue_length": "7.5",
+            "total_flow_volume": "91",
+            "overall_los": "A",
+            "pcu": "54.7",
+            "confidence_low": null,
+            "confidence_high": null,
+            "saturation": "0.51",
+            "flow": "1086.4"
+          }
+        },
+        {
+          "WB": {
+            "travel_time_sec": "68.1",
+            "signal_delay": "27.0",
+            "speed_kmh": "25.0",
+            "green_wave": "52.9",
+            "queue_length": "4.6",
+            "total_flow_volume": "87",
+            "overall_los": "C",
+            "pcu": "50.9",
+            "confidence_low": null,
+            "confidence_high": null,
+            "saturation": "0.53",
+            "flow": "1040.1"
+          }
+        }
+      ],
+      "pcu": "105.5",
+      "confidence_low": null,
+      "confidence_high": null,
+      "saturation": "0.52",
+      "flow": "2126.5",
+      "avarage_delay": "20.2",
+      "junctions": [
+        {
+          "junction_name": "Ladies Club Square",
+          "flow": "4195.2",
+          "pcu": "204.0",
+          "delay": "19.3",
+          "saturation": "0.47",
+          "los": "B",
+          "stages": [
+            {
+              "s1": {
+                "pcu": "25.9",
+                "flow": "507.8",
+                "saturation": "0.56"
+              },
+              "s2": {
+                "pcu": "77.0",
+                "flow": "1501.4",
+                "saturation": "0.51"
+              },
+              "s3": {
+                "pcu": "40.9",
+                "flow": "949.4",
+                "saturation": "0.43"
+              },
+              "s4": {
+                "pcu": "60.2",
+                "flow": "1236.5",
+                "saturation": "0.5"
+              }
+            }
+          ]
+        },
+        {
+          "junction_name": "GPO Square",
+          "flow": "5628.2",
+          "pcu": "284.6",
+          "delay": "35.3",
+          "saturation": "0.7",
+          "los": "D",
+          "stages": [
+            {
+              "s1": {
+                "pcu": "79.6",
+                "flow": "1676.0",
+                "saturation": "0.65"
+              },
+              "s2": {
+                "pcu": "63.8",
+                "flow": "1188.2",
+                "saturation": "0.58"
+              },
+              "s3": {
+                "pcu": "59.5",
+                "flow": "1100.6",
+                "saturation": "0.39"
+              },
+              "s4": {
+                "pcu": "81.7",
+                "flow": "1663.4",
+                "saturation": "0.71"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

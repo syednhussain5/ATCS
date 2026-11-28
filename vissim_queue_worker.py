@@ -48,8 +48,9 @@ hour; vehicle_emissions.py):
   forecast-simulation    one per corridor of a forecast slot (slot_id, corridor_id): the corridor as above, the
                          forecast of each of its junctions, network; 'failed' for a corridor whose junctions did
                          not all send the slot
-  forecast-response      one per forecast-request: the forecast-simulation message of the requested corridor (same
-                         fields) for the slot at the request's timestamp + horizon, with its forecast_id
+  forecast-response      every forecast-request: one forecast-simulation message (type "forecast-simulation",
+                         same fields as above) per corridor of vissim_config.json, for the slot at the request's
+                         timestamp + horizon, on the same queue as the periodic forecast feed
   vissim-simulation-result   a direct request (to its 'reply_to' queue if set), as a scenario
   vissim-simulation-viewer   the 3D replay of every run ("request_id" = the run's request_id / scenario_id):
      {"type", "mode", "request_id", "scenario_id", "run_id", "vissim_run", "simulation_id", "simulation_ids", "corridor_id",
@@ -61,7 +62,8 @@ hour; vehicle_emissions.py):
      the Vissim PC. simulation_id: the request's (else the one all its junctions share, else null), simulation_ids:
      {junction: simulation_id} of the input data. corridors: every corridor in the replay (ATCS ids); corridor_id: the corridor the run is for (a scenario's
      corridor_id, else the run's only corridor), null when the replay covers several corridors or none.
-     RabbitMQ deletes it after viewer.keep_hours (2) if nobody took it; the pages on this PC go then too.
+     RabbitMQ deletes it after viewer.keep_hours (vissim_config.json: 24) if nobody took it; the pages on this PC
+     go then too.
   simulation-ack         scenarios: one per junction when the run starts, on the scenario result queue
                          (queue_worker.scenario_ack, default on): {"type": "simulation-ack", "scenario_id",
                          "status": "started", "junction_controller_id", "message": "simulation started"}
@@ -406,6 +408,43 @@ def count_vehicles(p):
     return len(vi) if isinstance(vi, list) else 0
 
 
+def stage_entry_times(p):
+    """{stage: [zone entry time, epoch s]} of a junction's recorded vehicles (vehicle_count format), else {}."""
+    out = {}
+    vc = p.get("vehicle_count")
+    for s, vs in (vc.items() if isinstance(vc, dict) else []):
+        if isinstance(vs, dict):
+            out[str(s)] = [t for t in (_epoch_s(v.get("zone_entry_time")) for v in vs.values() if isinstance(v, dict))
+                           if t is not None]
+    return out
+
+
+def _iso_epoch_s(t):
+    try:
+        return datetime.fromisoformat(str(t)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _scaled(x, f, nd=None):
+    """x scaled by f: a count stays a whole number, a total keeps nd decimals."""
+    if not isinstance(x, (int, float)) or isinstance(x, bool) or f is None:
+        return x
+    return int(round(x * f)) if nd is None else round(x * f, nd)
+
+
+def _scaled_mix(mix, f, total=None):
+    """A class mix {class: count} scaled by f, rounded so that it adds up to total (largest remainder)."""
+    if not isinstance(mix, dict) or f is None:
+        return mix
+    raw = {c: (v or 0) * f for c, v in mix.items()}
+    out = {c: int(v) for c, v in raw.items()}
+    total = int(round(sum(raw.values()))) if total is None else int(total)
+    for c in sorted(raw, key=lambda c: raw[c] - out[c], reverse=True)[:max(0, total - sum(out.values()))]:
+        out[c] += 1
+    return out
+
+
 def resolve_network(req, known, data_names):
     """-> {"id", "name", "junctions", "arg" (vissim_scenario_runner --corridor)}"""
     presets = runner.corridor_presets(CFG)
@@ -477,19 +516,79 @@ def config_corridors():
 
 # ---------------------------------------------------------------------------
 # Result messages: every metric of the run (results/vissim_kpis.json), named alike at every level.
-# Units are in the key: _s seconds, _m metres, _kmh km/h, _pct percent, _veh_h / _pcu_h vehicles / PCU per hour,
-# _veh_hours vehicle-hours, _veh_km vehicle-km, _l_h / _kg_h / _g_h litres / kilograms / grams per hour (the
+# Units are in the key: _s seconds, _m metres, _kmh km/h, _pct percent, _veh_h vehicles per hour, _pcu PCU in the
+# block's own window, not per hour (pcu_window_s: a 5-minute run's window, a forecast's 5-minute slot, a series'
+# minute; 15 cars in 5 minutes = 15), saturation flow _pcu_h per hour of green, _veh_hours vehicle-hours, _veh_km vehicle-km, _l_h / _kg_h / _g_h litres / kilograms / grams per hour (the
 # 'emissions' block: fuel and exhaust emissions, vehicle_emissions.py). A metric that could not be measured is null.
 # ---------------------------------------------------------------------------
+
+def pcu_in(rate_h, dur_s):
+    """PCU in a window of dur_s seconds, from a rate in PCU/h (the results are per hour; the messages give the PCU of
+    their own window: 15 cars in 5 minutes = 15 PCU, not 180)."""
+    return round(rate_h * dur_s / 3600.0, 1) if rate_h is not None and dur_s else None
+
+
+def vc_of(pcu, cap):
+    """v/c of the corridor road: its PCU / its capacity (same window), so vc_ratio = corridor_pcu / capacity_pcu."""
+    return round(pcu / cap, 2) if pcu is not None and cap else None
+
+
+def signal_vc(dk):
+    """Highest approach v/c of the junctions a corridor direction passes after the first (junctions_passed[1:]),
+    signalised traffic only (free-left turners left out): signal_vc_ratio of the full corridor block (for a direction
+    of one road it equals vc_ratio = corridor_pcu / capacity_pcu)."""
+    vc = [p.get("vc_ratio") for p in (dk.get("junctions_passed") or [])[1:] if p.get("vc_ratio") is not None]
+    return max(vc) if vc else None
+
+
+def street_los(pct_ffs, oversaturated=False):
+    """HCM 6 urban street LOS from the speed as % of free-flow speed (after the first signal); F when oversaturated
+    (the block's vc_ratio above 1). None when the speed share is unknown."""
+    if pct_ffs is None:
+        return None
+    if oversaturated:
+        return "F"
+    for lim, los in ((80, "A"), (67, "B"), (50, "C"), (40, "D"), (30, "E")):
+        if pct_ffs > lim:
+            return los
+    return "F"
+
+
+def pcu_h(rate_h):
+    """A PCU/h rate as sent next to the PCU of the window (*_pcu): the hourly value the reports average."""
+    return round(rate_h, 1) if rate_h is not None else None
+
+
+def series_msg(bins):
+    """A per-minute series of the results (vissim_kpis.json: demand_series, flow_series) for the messages:
+    [{from, to (IST), duration_s, vehicles, vehicles_per_hour, pcu (in that minute), vehicle_mix}] over the simulated
+    window; None when the run has none (results of an older parser)."""
+    if not bins:
+        return None
+    return [{"from": iso_ms(b.get("from_ms")), "to": iso_ms(b.get("to_ms")), "duration_s": b.get("duration_s"),
+             "vehicles": b.get("vehicles"), "vehicles_per_hour": b.get("vehicles_per_hour"),
+             "pcu": b["pcu"] if b.get("pcu") is not None else pcu_in(b.get("pcu_per_hour"), b.get("duration_s")),
+             "vehicle_mix": b.get("vehicle_mix")} for b in bins]
+
 
 class Metrics:
     """Builds the metric blocks of the result messages from the run's results (vissim_kpis.json: all metrics,
     simulation_results.json: approach and road names, evaluation windows). Junctions carry the ATCS junction_id of
     their input message, corridors the ATCS corridor id."""
 
-    def __init__(self, kpis, results, inputs):
+    def __init__(self, kpis, results, inputs, pcu_window_s=None):
         self.k, self.r = kpis or {}, results or {}
         self.ids = {i["junction"]: i for i in inputs}
+        self.pcu_window_s = pcu_window_s          # forecast: the slot (300 s); else each block's own window
+
+    def win(self, window_s):
+        """Seconds the PCU of a block are given for: the forecast slot, else the block's window [start, end] (s)."""
+        if self.pcu_window_s:
+            return self.pcu_window_s
+        try:
+            return round(max(0.0, float(window_s[1]) - float(window_s[0])), 1) or None
+        except (TypeError, ValueError, IndexError):
+            return None
 
     def jid(self, name):
         return (self.ids.get(name) or {}).get("junction_id")
@@ -554,9 +653,18 @@ class Metrics:
         qs = [sd.get("avg_queue_m") for sd in (jk.get("stages") or {}).values() if sd.get("avg_queue_m") is not None]
         avg_q = round(sum(qs) / len(qs), 1) if qs else None
         rst = {s.get("stage_id"): s for s in jr.get("stages") or []}
+        dur = self.win(jk.get("window_s"))
         out = {
-            "demand_veh_h": jk.get("demand_vph"), "demand_pcu_h": jk.get("demand_pcu_h"),
-            "throughput_veh_h": jk.get("throughput_vph"), "throughput_pcu_h": jk.get("throughput_pcu_h"),
+            # PCU of the junction's window (pcu_window_s seconds), not per hour
+            "pcu_window_s": dur,
+            "demand_veh_h": jk.get("demand_vph"), "demand_pcu": pcu_in(jk.get("demand_pcu_h"), dur),
+            "capacity_pcu": pcu_in(jk.get("capacity_pcu_h"), dur),
+            # the same per hour (PCU/h): the junction flow rate to average over time (demand_pcu is the window's PCU)
+            "demand_pcu_h": pcu_h(jk.get("demand_pcu_h")), "capacity_pcu_h": pcu_h(jk.get("capacity_pcu_h")),
+            "throughput_pcu_h": pcu_h(jk.get("throughput_pcu_h")),
+            # demand of all approaches per minute of the simulated window, by vehicle class
+            "demand_series": series_msg(jk.get("demand_series")),
+            "throughput_veh_h": jk.get("throughput_vph"), "throughput_pcu": pcu_in(jk.get("throughput_pcu_h"), dur),
             "avg_delay_s": jk.get("avg_control_delay_s"), "los": jk.get("los"),
             "stopped_delay_s": jk.get("stopped_delay_s"), "stops_per_vehicle": jk.get("stops_per_vehicle"),
             "vc_ratio": jk.get("critical_vc_ratio"), "flow_ratio_sum": jk.get("flow_ratio_sum"),
@@ -571,20 +679,20 @@ class Metrics:
         }
         if rm.get("pedestrians"):                # only when pedestrians are simulated (vissim_config.json)
             out["pedestrians"] = rm["pedestrians"]
-        out["stages"] = [self.stage(s, sd, rst.get(s) or {}) for s, sd in (jk.get("stages") or {}).items()]
+        out["stages"] = [self.stage(s, sd, rst.get(s) or {}, dur) for s, sd in (jk.get("stages") or {}).items()]
         return out
 
     @staticmethod
-    def stage(s, sd, rs):
+    def stage(s, sd, rs, dur=None):
         fd, rf = sd.get("free_left_detail"), rs.get("free_left") or {}
         out = {
             "stage": s, "approach": rs.get("approach"), "road": rs.get("road_name"), "lanes": rs.get("lanes"),
             "approach_width_m": sd.get("approach_width_m"),
             # traffic
-            "demand_veh_h": sd.get("demand_vph"), "demand_pcu_h": sd.get("demand_pcu_h"),
+            "demand_veh_h": sd.get("demand_vph"), "demand_pcu": pcu_in(sd.get("demand_pcu_h"), dur),
             "recorded_veh_h": sd.get("observed_arrivals_vph"), "arrival_match_pct": sd.get("arrival_match_pct"),
             "arrivals_veh_h": sd.get("arrivals_vph"), "vehicles_arrived": sd.get("vehicles_arrived"),
-            "throughput_veh_h": sd.get("discharged_vph"), "throughput_pcu_h": sd.get("discharged_pcu_h"),
+            "throughput_veh_h": sd.get("discharged_vph"), "throughput_pcu": pcu_in(sd.get("discharged_pcu_h"), dur),
             "vehicles_discharged": sd.get("vehicles_discharged"), "vehicle_mix": sd.get("modal_counts"),
             # signal
             "green_s": sd.get("green_s"), "effective_green_s": sd.get("effective_green_s"), "amber_s": sd.get("amber_s"),
@@ -594,7 +702,10 @@ class Metrics:
             # capacity
             "saturation_flow_pcu_h": sd.get("saturation_flow_pcu_h"),
             "simulated_saturation_flow_pcu_h": sd.get("vissim_discharge_pcu_h"),
-            "capacity_pcu_h": sd.get("capacity_pcu_h"), "vc_ratio": sd.get("vc_ratio"),
+            "capacity_pcu": pcu_in(sd.get("capacity_pcu_h"), dur), "vc_ratio": sd.get("vc_ratio"),
+            # demand, throughput and capacity per hour (PCU/h), next to the PCU of the window above
+            "demand_pcu_h": pcu_h(sd.get("demand_pcu_h")), "throughput_pcu_h": pcu_h(sd.get("discharged_pcu_h")),
+            "capacity_pcu_h": pcu_h(sd.get("capacity_pcu_h")),
             "green_utilization_pct": sd.get("green_utilization_pct"),
             "green_capacity_used_pct": sd.get("green_capacity_used_raw_pct"),
             # delay, stops, queue
@@ -627,6 +738,11 @@ class Metrics:
             "cycle_failures_is_lower_bound": sd.get("cycle_failures_lower_bound"),
             "queue_includes_beyond_edge": sd.get("queue_includes_beyond_edge"),
             "notes": sd.get("notes") or [],
+            # the same values with the key names of the ATCS junction-performance format: saturation = degree of
+            # saturation (v/c), avg_flow_rate = arrival flow at the stop line (veh/h), avg_stopped_delay = stopped
+            # delay per vehicle (s), avg_queue_length = average queue (m, above)
+            "saturation": sd.get("vc_ratio"), "avg_flow_rate": sd.get("arrivals_vph"),
+            "avg_stopped_delay": sd.get("stopped_delay_s"),
         }
         if rs.get("pedestrian_crossing"):
             out["pedestrian_crossing"] = rs["pedestrian_crossing"]
@@ -644,19 +760,50 @@ class Metrics:
         pcu = [jk.get("demand_pcu_h") for jk in jks if jk.get("demand_pcu_h") is not None]
         vc = [jk.get("critical_vc_ratio") for jk in jks if jk.get("critical_vc_ratio") is not None]
         los = cum.get("los")
+        # traffic on the corridor road, both directions added (direction_road): unlike combined_pcu_demand, no
+        # side streets and no junction counted twice
+        roads = [self.direction_road(kd.get(d.get("direction")) or {}) for d in c.get("directions") or []]
+        r_veh = [r[0] for r in roads if r[0] is not None]
+        r_pcu = [r[1] for r in roads if r[1] is not None]
+        r_cap = [r[3] for r in roads if r[3] is not None]
+        dur = self.win(ck.get("window_s"))        # PCU of the corridor's window, not per hour
+        dirs = [self.direction(d, kd.get(d.get("direction")) or {}) for d in c.get("directions") or []]
+        # both directions: road PCU of the two directions / their capacity, LOS from the combined speed (F above 1)
+        both_vc = vc_of(pcu_in(sum(r_pcu), dur), pcu_in(sum(r_cap), dur)) if r_pcu and r_cap else None
+        # "los" = end-to-end grade (incl. the wait at the first signal, same stretch as the delay shown); F above v/c 1
+        los = "F" if (both_vc or 0) > 1.0 else (cum.get("end_to_end_los") or street_los(cum.get("speed_pct_of_free_flow")) or los)
         return {"corridor_id": atcs_corridor_id(c.get("corridor_id")), "corridor": c.get("corridor_name"),
                 "junctions": [self.ref(n) for n in c.get("junctions") or []],
                 "both_directions": {
                     # ATCS forecast keys: vehicles queued at the corridor's junctions (all approaches, average),
                     # their PCU demand, the highest junction v/c, travel time in s, flow status from the LOS
                     "queued_vehicles": round(sum(queued), 1) if queued else None,
-                    "combined_pcu_demand": round(sum(pcu), 1) if pcu else None,
-                    "saturation": max(vc) if vc else None, "vc_ratio": max(vc) if vc else None,
+                    "pcu_window_s": dur,
+                    "combined_pcu_demand": pcu_in(sum(pcu), dur) if pcu else None,
+                    "corridor_flow_veh_h": round(sum(r_veh), 1) if r_veh else None,
+                    "corridor_pcu": pcu_in(sum(r_pcu), dur) if r_pcu else None,
+                    "flow_series": series_msg((ck.get("cumulative") or {}).get("flow_series")),
+                    # capacity of the corridor road (both directions added, as corridor_pcu): corridor_pcu /
+                    # combined_capacity_pcu is its v/c; the junctions' side streets are not in it
+                    "combined_capacity_pcu": pcu_in(sum(r_cap), dur) if r_cap else None,
+                    # the same per hour (PCU/h): average these over time, not the PCU of the window
+                    "combined_pcu_demand_h": pcu_h(sum(pcu)) if pcu else None,
+                    "corridor_pcu_h": pcu_h(sum(r_pcu)) if r_pcu else None,
+                    "combined_capacity_pcu_h": pcu_h(sum(r_cap)) if r_cap else None,
+                    # v/c = corridor_pcu / combined_capacity_pcu (capacity incl. the free-left turners); LOS F <=> > 1
+                    "saturation": both_vc, "vc_ratio": both_vc, "road_vc_ratio": both_vc,
                     "travel_time_sec": cum.get("avg_travel_time_s"),
                     "flow_status": {"A": "free", "B": "stable", "C": "stable", "D": "heavy", "E": "congested",
                                     "F": "congested"}.get(str(los or "")[:1].upper()),
-                    "vehicles": cum.get("vehicles"), "travel_time_s": cum.get("avg_travel_time_s"),
+                    # travel time, speed, delay, stops and LOS all after the first signal (the green wave's
+                    # stretch); the whole trip, entry signal wait included, as end_to_end_*
+                    "vehicles": cum.get("vehicles"), "vehicle_mix": cum.get("vehicle_mix"),
+                    "vehicles_per_hour": cum.get("vehicles_per_hour"), "travel_time_s": cum.get("avg_travel_time_s"),
+                    "end_to_end_travel_time_s": cum.get("end_to_end_travel_time_s", cum.get("avg_travel_time_s")),
                     "travel_time_index": cum.get("travel_time_index"), "avg_speed_kmh": cum.get("avg_speed_kmh"),
+                    "end_to_end_travel_time_index": cum.get("end_to_end_travel_time_index", cum.get("travel_time_index")),
+                    "end_to_end_stops_per_vehicle": cum.get("end_to_end_stops_per_vehicle", cum.get("stops_per_vehicle")),
+                    "end_to_end_stopped_delay_s": cum.get("end_to_end_stopped_delay_s", cum.get("stopped_delay_s")),
                     "end_to_end_speed_kmh": cum.get("end_to_end_speed_kmh"),
                     # signal delay after the first signal (as the green wave); the entry signal wait and the
                     # whole trip's delay on their own
@@ -665,27 +812,59 @@ class Metrics:
                     "stops_per_vehicle": cum.get("stops_per_vehicle"), "total_delay_veh_hours": cum.get("total_delay_veh_h"),
                     # LOS from the speed after the first signal (HCM facility, as speed / delay / green wave),
                     # both directions together; the worse direction and the whole-trip LOS on their own
-                    "los": cum.get("los"), "speed_pct_of_free_flow": cum.get("speed_pct_of_free_flow"),
+                    "los": los, "speed_pct_of_free_flow": cum.get("speed_pct_of_free_flow"),
                     "worst_direction_los": cum.get("worst_direction_los"), "end_to_end_los": cum.get("end_to_end_los"),
+                    "oversaturated": (both_vc or 0) > 1.0,
+                    "signal_vc_ratio": max([v for v in (signal_vc(x) for x in kd.values()) if v is not None], default=None),
                     "arrivals_on_green_pct": cum.get("arrivals_on_green_pct"),
                     "green_band_s": cum.get("green_band_s"), "green_wave_efficiency_pct": cum.get("green_wave_efficiency_pct"),
                     "signal_band_efficiency_pct": cum.get("signal_band_efficiency_pct"),
                     "emissions": (ck.get("cumulative") or {}).get("emissions")},
-                "directions": [self.direction(d, kd.get(d.get("direction")) or {}) for d in c.get("directions") or []]}
+                "directions": dirs}
 
     def direction(self, d, dk):
         m, t = d.get("metrics") or {}, dk.get("trip") or {}
         n, dl = m.get("vehicles"), m.get("avg_delay_s")
         dl_all = m.get("end_to_end_delay_s", dl)
+        r_veh, r_pcu, r_vc, r_cap = self.direction_road(dk)
+        dur = self.win(dk.get("window_s"))        # PCU of the corridor's window, not per hour
+        road_vc = vc_of(pcu_in(r_pcu, dur), pcu_in(r_cap, dur))
+        sig_vc = signal_vc(dk)
+        # v/c shown = corridor_pcu / capacity_pcu (capacity incl. the free-left turners: = the signalised v/c of the
+        # approach), and the LOS rule uses that same v/c: LOS F <=> vc_ratio > 1, else from the speed
+        vc_shown = road_vc if road_vc is not None else sig_vc
+        # "los" = end-to-end grade (speed share incl. the wait at the first signal); F when vc_ratio > 1
+        los = street_los(t.get("end_to_end_speed_pct_of_free_flow", t.get("speed_pct_of_free_flow")),
+                         (vc_shown or 0) > 1.0) or m.get("end_to_end_los") or m.get("los")
         return {
             "direction": d.get("direction"),
             "from_junction_id": self.jid(d.get("from_junction")), "from_junction": d.get("from_junction"),
             "to_junction_id": self.jid(d.get("to_junction")), "to_junction": d.get("to_junction"),
             "entry_stage": dk.get("entry_stage"), "exit_stage": dk.get("exit_stage"),
-            "length_m": m.get("length_m"), "vehicles": n,
+            # length, travel time, speed, delay, stops and LOS after the first signal: one stretch, so
+            # length_m / travel_time_s = avg_speed_kmh; the whole trip (entry signal wait included) as end_to_end_*
+            "length_m": m.get("length_m"), "end_to_end_length_m": m.get("end_to_end_length_m", m.get("length_m")),
+            "vehicles": n,
+            # the vehicles that drove this whole direction by class (they add up to vehicles), and as an hourly
+            # rate of the simulated window: compare runs by vehicles_per_hour, vehicles is a count of the window
+            "vehicle_mix": m.get("vehicle_mix"), "vehicles_per_hour": m.get("vehicles_per_hour"),
             # vehicles queued (average) on the approaches this direction passes
             "queued_vehicles": self.direction_queue(dk),
+            # traffic on the corridor road in this direction (all vehicles on it, not only the end-to-end ones):
+            # veh/h and PCU/h arriving at each junction from the previous one, averaged over the roads; the
+            # highest v/c of the approaches this direction passes (direction_road)
+            "corridor_flow_veh_h": r_veh, "corridor_pcu": pcu_in(r_pcu, dur), "capacity_pcu": pcu_in(r_cap, dur),
+            # the same per hour (PCU/h): average these over time, not corridor_pcu (PCU of a pcu_window_s window)
+            "pcu_window_s": dur, "corridor_pcu_h": pcu_h(r_pcu), "capacity_pcu_h": pcu_h(r_cap),
+            # v/c = corridor_pcu / capacity_pcu (capacity incl. the free-left turners = the approach's signalised v/c),
+            # the v/c of the LOS rule: LOS F <=> vc_ratio > 1
+            "vc_ratio": vc_shown, "saturation": vc_shown, "road_vc_ratio": road_vc,
+            # the same traffic per minute of the simulated window, by vehicle class
+            "flow_series": series_msg(dk.get("flow_series")),
             "travel_time_s": m.get("avg_travel_time_s"), "free_flow_travel_time_s": m.get("free_flow_travel_time_s"),
+            "end_to_end_travel_time_s": m.get("end_to_end_travel_time_s", m.get("avg_travel_time_s")),
+            "end_to_end_travel_time_index": m.get("end_to_end_travel_time_index", m.get("travel_time_index")),
+            # percentiles of the whole trip
             "travel_time_p95_s": m.get("travel_time_p95_s"), "travel_time_index": m.get("travel_time_index"),
             "buffer_index": m.get("buffer_index"), "planning_time_index": t.get("planning_time_index"),
             "speed_pct_of_free_flow": t.get("speed_pct_of_free_flow"),
@@ -694,8 +873,14 @@ class Metrics:
             # signal delay after the first signal (as the green wave); entry signal wait and whole trip on their own
             "avg_delay_s": dl, "entry_signal_delay_s": m.get("entry_signal_delay_s"), "end_to_end_delay_s": dl_all,
             "stopped_delay_s": m.get("stopped_delay_s"), "stops_per_vehicle": m.get("stops_per_vehicle"),
+            "end_to_end_stopped_delay_s": m.get("end_to_end_stopped_delay_s", m.get("stopped_delay_s")),
+            "end_to_end_stops_per_vehicle": m.get("end_to_end_stops_per_vehicle", m.get("stops_per_vehicle")),
             "total_delay_veh_hours": round(dl_all * n / 3600.0, 2) if (dl_all is not None and n) else None,
-            "los": m.get("los"), "end_to_end_los": m.get("end_to_end_los"),
+            "los": los, "end_to_end_los": m.get("end_to_end_los"),
+            # why the LOS is F: oversaturated = a junction after the first is over capacity (signal_vc_ratio = vc_ratio
+            # above 1, free-left traffic left out)
+            "oversaturated": (vc_shown or 0) > 1.0,
+            "signal_vc_ratio": sig_vc,
             # the corridor's own vehicles (end-to-end trips): arrivals on green at the junctions after the first, and the
             # share of them that drove from the first junction to the end without stopping
             "arrivals_on_green_pct": m.get("arrivals_on_green_pct"),
@@ -716,9 +901,44 @@ class Metrics:
             "roads": [self.road(lg) for lg in dk.get("legs") or []],
             "notes": dk.get("notes") or []}
 
+    def direction_road(self, dk):
+        """(veh/h, PCU/h, highest v/c, capacity PCU/h) of a corridor direction. Flow and PCU: the demand of the approach by which
+        the direction enters each junction after the first, i.e. every vehicle arriving there on the corridor road
+        from the previous junction (also those that joined or will leave the corridor; the junctions' side
+        streets are left out), averaged over the roads of the direction; a corridor of one junction: its entry
+        approach. v/c: the highest of the approaches the direction passes, the first junction's included. Capacity:
+        of the same approaches as flow and PCU (saturation flow x effective green / cycle), averaged over the roads."""
+        js = self.k.get("junctions") or {}
+        passed = dk.get("junctions_passed") or []
+        vc = [p["vc_ratio"] for p in passed if p.get("vc_ratio") is not None]
+        sds = [((js.get(p.get("junction")) or {}).get("stages") or {}).get(p.get("stage")) or {} for p in passed]
+        road = sds[1:] or sds[:1]
+        # capacity of the approach for all the traffic on the road: its signal capacity, plus the free-left
+        # turners that do not need its green (capacity / (1 - free-left PCU share)); so corridor PCU / capacity =
+        # the approach's signalised v/c, and the corridor v/c, its LOS F (v/c > 1) and the PCU shown agree
+        caps = [x["capacity_pcu_h"] / max(0.05, 1.0 - (x.get("free_left_share_pct") or 0.0) / 100.0)
+                for x in road if x.get("capacity_pcu_h") is not None]
+        cap = round(sum(caps) / len(caps), 1) if caps else None
+        fs = dk.get("flow_series") or []
+        dur = sum(b.get("duration_s") or 0 for b in fs)
+        if dur > 0:
+            # from the per-minute series, over the corridor's window: flow / pcu and flow_series always agree
+            return (round(sum(b.get("vehicles") or 0 for b in fs) / dur * 3600.0, 1),
+                    round(sum((b.get("pcu_per_hour") or 0) * (b.get("duration_s") or 0) for b in fs) / dur, 1),
+                    max(vc) if vc else None, cap)
+        # results without the series (older parser): the approaches' demand over each junction's own window
+        veh = [x["demand_vph"] for x in road if x.get("demand_vph") is not None]
+        pcu = [x["demand_pcu_h"] for x in road if x.get("demand_pcu_h") is not None]
+        return (round(sum(veh) / len(veh), 1) if veh else None, round(sum(pcu) / len(pcu), 1) if pcu else None,
+                max(vc) if vc else None, cap)
+
     def direction_queue(self, dk):
+        """Vehicles queued (average) on the corridor road of a direction: at the downstream approach of each of its
+        roads (the junctions after the first; a corridor of one junction: its entry approach), added - the same
+        approaches as its corridor_pcu and its roads' queue lengths."""
+        passed = dk.get("junctions_passed") or []
         q = [((((self.k.get("junctions") or {}).get(p.get("junction")) or {}).get("stages") or {})
-              .get(p.get("stage")) or {}).get("avg_queued_vehicles") for p in dk.get("junctions_passed") or []]
+              .get(p.get("stage")) or {}).get("avg_queued_vehicles") for p in (passed[1:] or passed[:1])]
         q = [x for x in q if x is not None]
         return round(sum(q), 1) if q else None
 
@@ -766,6 +986,515 @@ class Metrics:
 
     def names(self):
         return [j.get("junction_name") for j in self.r.get("junctions") or []]
+
+
+# ---------------------------------------------------------------------------
+# Simplified client-facing forecast format: {"forecast": [ {<one 5-minute slot>} ]}, with a short code per
+# direction (NB/SB/EB/WB) instead of the full both_directions / directions / junctions blocks above.
+# ---------------------------------------------------------------------------
+
+COMPASS_CODE = {"northbound": "NB", "southbound": "SB", "eastbound": "EB", "westbound": "WB"}
+
+
+def _s(v):
+    """Stringifies a metric for the simplified format (None -> None, kept as JSON null, not the text "None")."""
+    return None if v is None else str(v)
+
+
+def _num(v, nd=1):
+    """A metric rounded to nd decimals (None stays None)."""
+    return None if v is None else round(float(v), nd)
+
+
+def _pick(d, keys):
+    return {k: (d or {}).get(k) for k in keys}
+
+
+def window_vehicles(flow_veh_h, dur_s):
+    """Vehicles in a window of dur_s seconds from a flow in veh/h (the corridor road's traffic in the window)."""
+    return int(round(flow_veh_h * dur_s / 3600.0)) if flow_veh_h is not None and dur_s else None
+
+
+def period_summary(window, cycles, title=None):
+    """{time_range "HH:MM:SS - HH:MM:SS", duration_minutes, cycles_aggregated[, title]} of a message window."""
+    try:
+        a, b = datetime.fromisoformat(window["start"]), datetime.fromisoformat(window["end"])
+        tr, dm = a.strftime("%H:%M:%S") + " - " + b.strftime("%H:%M:%S"), int(round((b - a).total_seconds() / 60.0))
+    except (KeyError, TypeError, ValueError):
+        tr, dm = None, None
+    out = {"time_range": tr, "duration_minutes": dm, "cycles_aggregated": cycles}
+    if title:
+        out["title"] = title
+    return out
+
+
+FLOW_STATUS = {"A": "free", "B": "stable", "C": "stable", "D": "heavy", "E": "congested", "F": "congested"}
+
+
+def flow_status(los):
+    return FLOW_STATUS.get(str(los or "")[:1].upper())
+
+
+# Meaning of the values in every format below (one rule for all messages):
+#   vehicles                 vehicles that drove the whole corridor in that direction (both: the two added)
+#   total_vehicles / total_flow_volume   all vehicles on the corridor road in the window (flow x window)
+#   flow                     all vehicles on the corridor road, veh/h
+#   pcu / pcu_demand / corridor_pcu      PCU on the corridor road in the window (junction pcu: all its approaches)
+#   capacity_pcu             PCU the road's downstream approach(es) can take in the window (signal capacity, plus
+#                            the free-left turners that do not need the green)
+#   vc_ratio / saturation    pcu / capacity of the same block; LOS is F whenever it is above 1, else from the speed
+#   *_h                      per hour; everything else: in the message window
+#   travel time, delay, speed, stops, LOS, green wave: the corridor vehicles after the first signal
+
+FORECAST_EMPTY_BAND = {"confidence_low": None, "confidence_high": None}   # no confidence band computed yet
+
+
+def forecast_direction(d):
+    dur = d.get("pcu_window_s")
+    return {
+        "travel_time_sec": _s(d.get("travel_time_s")),
+        "signal_delay": _s(d.get("avg_delay_s")),
+        "speed_kmh": _s(d.get("avg_speed_kmh")),
+        "green_wave": _s(d.get("green_wave_efficiency_pct")),
+        "queue_length": _s(d.get("queued_vehicles")),                 # vehicles queued on its approaches (average)
+        "total_flow_volume": _s(window_vehicles(d.get("corridor_flow_veh_h"), dur)),
+        "overall_los": d.get("los"),
+        "pcu": _s(d.get("corridor_pcu")),
+        **FORECAST_EMPTY_BAND,
+        "saturation": _s(d.get("vc_ratio")),
+        "flow": _s(d.get("corridor_flow_veh_h")),
+    }
+
+
+def forecast_junction(j):
+    # stages: one entry per stage (approach), keyed s1, s2, ... as the junction's own values: pcu = its PCU demand in
+    # the window (as the junction pcu), flow = its demand veh/h (as the junction flow), saturation = its v/c
+    stages = {str(st.get("stage") or "").lower(): {"pcu": _s(st.get("demand_pcu")), "flow": _s(st.get("demand_veh_h")),
+                                                   "saturation": _s(st.get("vc_ratio"))}
+              for st in j.get("stages") or [] if st.get("stage")}
+    return {"junction_name": j.get("junction"), "flow": _s(j.get("demand_veh_h")), "pcu": _s(j.get("demand_pcu")),
+            "delay": _s(j.get("avg_delay_s")), "saturation": _s(j.get("vc_ratio")), "los": j.get("los"),
+            "stages": [stages] if stages else []}
+
+
+def simple_forecast_slot(slot, c, js):
+    """The forecast-simulation "forecast" element (format of the ATCS Live Prediction): slot (start_ms / end_ms),
+    c (Metrics.corridor) and js (Metrics.junctions of the corridor)."""
+    fmt = lambda ms: datetime.fromtimestamp(ms / 1000.0, tz=IST).strftime("%Y-%m-%d %H:%M:%S") if ms else None  # noqa: E731
+    bd, dirs = c.get("both_directions") or {}, c.get("directions") or []
+    blocks = [forecast_direction(d) for d in dirs]
+
+    def tot(k):
+        vals = [float(b[k]) for b in blocks if b[k] is not None]
+        return sum(vals) if vals else None
+    qs, vol = tot("queue_length"), tot("total_flow_volume")
+    return {
+        "from": fmt(slot.get("start_ms")), "to": fmt(slot.get("end_ms")), "interval": "5mins",
+        "travel_time_sec": _s(bd.get("travel_time_s")),
+        "signal_delay": _s(bd.get("avg_delay_s")),
+        "speed_kmh": _s(bd.get("avg_speed_kmh")),
+        "green_wave": _s(bd.get("green_wave_efficiency_pct")),
+        "queue_length": _s(_num(qs)),                                  # the two directions added
+        "total_flow_volume": _s(int(vol) if vol is not None else None),
+        "overall_los": bd.get("los"),
+        "direction": [{COMPASS_CODE.get(d.get("direction"), d.get("direction")): b} for d, b in zip(dirs, blocks)],
+        "pcu": _s(bd.get("corridor_pcu")),
+        **FORECAST_EMPTY_BAND,
+        "saturation": _s(bd.get("vc_ratio")),
+        "flow": _s(bd.get("corridor_flow_veh_h")),
+        "avarage_delay": _s(bd.get("avg_delay_s")),
+        "junctions": [forecast_junction(j) for j in js],
+    }
+
+
+# ---------------------------------------------------------------------------
+# corridor-performance (5-minute data), junction-performance and scenario-simulation: the ATCS formats, only their keys
+# ---------------------------------------------------------------------------
+
+EMISSIONS_6 = ("co_g_h", "nox_g_h", "pm_g_h", "co2_kg_h", "fuel_l_h", "idling_co2_pct")
+EMISSIONS_8 = ("co2_kg_h", "fuel_l_h", "nox_g_h", "co_g_h", "pm_g_h", "hc_g_h", "idling_co2_pct", "vehicle_km_h")
+SCENARIO_EMISSIONS = EMISSIONS_6
+PERF_PROGRESSION = ("cycles", "ideal_offset_s", "actual_offset_s", "offset_error_s", "progression_time_s",
+                    "progression_speed_kmh", "green_band_pct_of_cycle")
+SCENARIO_PROGRESSION = ("ideal_offset_s", "actual_offset_s", "offset_error_s")
+
+
+def _emis(e, keys):
+    return _pick(e, keys) if e else None
+
+
+def road_queue(roads):
+    """Queue on the corridor road(s) of a direction, from its roads (each road: the queue at its downstream
+    approach): (total of the roads' average queues m, their average m, longest queue m, storage m)."""
+    avg = [r["avg_queue_length_m"] for r in roads if r.get("avg_queue_length_m") is not None]
+    mx = [r["max_queue_length_m"] for r in roads if r.get("max_queue_length_m") is not None]
+    sto = [r["queue_storage_m"] for r in roads if r.get("queue_storage_m") is not None]
+    return (_num(sum(avg)) if avg else None, _num(sum(avg) / len(avg)) if avg else None,
+            _num(max(mx)) if mx else None, _num(sum(sto)) if sto else None)
+
+
+def queue_fields(d, storage=True):
+    """queued_vehicles, total_queue_length_meters, avg_queue_length_meters, queue_analytics of a direction."""
+    tot, avg, mx, sto = road_queue(d.get("roads") or [])
+    qa = {"source": "roads", "total_queue_length_meters": tot, "avg_queue_length_meters": avg, "max_queue_meters": mx}
+    if storage:
+        qa["queue_storage_m"] = sto
+    qa["total_queued_vehicles"] = d.get("queued_vehicles")
+    return {"queued_vehicles": d.get("queued_vehicles"), "total_queue_length_meters": tot,
+            "avg_queue_length_meters": avg, "queue_analytics": qa}
+
+
+def _sum(vals):
+    vals = [v for v in vals if v is not None]
+    return _num(sum(vals)) if vals else None
+
+
+def corridor_performance_message(head, window, c, cycles, warnings):
+    """corridor-performance of a 5-minute run (Metrics.corridor c) in the ATCS format; head: type, status,
+    request_id, timestamp."""
+    bd, dirs = c.get("both_directions") or {}, c.get("directions") or []
+
+    def road(r):
+        q = r.get("avg_queue_length_m")
+        return {"road": r.get("road"), "from_junction": r.get("from_junction"),
+                "from_junction_id": r.get("from_junction_id"), "to_junction": r.get("to_junction"),
+                "to_junction_id": r.get("to_junction_id"),
+                "from_stage": r.get("from_stage"), "to_stage": r.get("to_stage"), "length_m": r.get("length_m"),
+                "vehicles": r.get("vehicles"), "los": r.get("los"), "avg_delay_s": r.get("avg_delay_s"),
+                "avg_speed_kmh": r.get("avg_speed_kmh"), "travel_time_s": r.get("travel_time_s"),
+                "free_flow_travel_time_s": r.get("free_flow_travel_time_s"),
+                "travel_time_index": r.get("travel_time_index"),
+                "speed_pct_of_free_flow": r.get("speed_pct_of_free_flow"),
+                "arrivals_on_green_pct": r.get("arrivals_on_green_pct"),
+                "avg_queue_length_m": q, "max_queue_length_m": r.get("max_queue_length_m"),
+                "queue_length_meters": q, "queue_length_m": q, "queue_storage_m": r.get("queue_storage_m"),
+                "green_wave_efficiency_pct": r.get("green_wave_efficiency_pct"),
+                "green_band_s": r.get("green_band_s"),
+                "emissions": _emis(r.get("emissions"), EMISSIONS_8),
+                "progression": _pick(r["progression"], PERF_PROGRESSION) if r.get("progression") else None}
+
+    def direction(d):
+        code = COMPASS_CODE.get(d.get("direction"), d.get("direction"))
+        return {
+            "direction": d.get("direction"), "dir_code": code, "route_key": code,
+            "from_junction": d.get("from_junction"), "from_junction_id": d.get("from_junction_id"),
+            "to_junction": d.get("to_junction"), "to_junction_id": d.get("to_junction_id"),
+            "entry_stage": d.get("entry_stage"), "exit_stage": d.get("exit_stage"),
+            "length_m": d.get("length_m"),
+            "vehicles": d.get("vehicles"),
+            "total_vehicles": window_vehicles(d.get("corridor_flow_veh_h"), d.get("pcu_window_s")),
+            "travel_time_s": d.get("travel_time_s"), "avg_delay_s": d.get("avg_delay_s"),
+            "avg_speed_kmh": d.get("avg_speed_kmh"), "green_wave_efficiency_pct": d.get("green_wave_efficiency_pct"),
+            "corridor_pcu": d.get("corridor_pcu"), "capacity_pcu": d.get("capacity_pcu"),
+            "pcu_demand": d.get("corridor_pcu"), "vc_ratio": d.get("vc_ratio"),
+            "los": d.get("los"), "level_of_service": d.get("los"),
+            **queue_fields(d),
+            # how well the offsets let a platoon through (green band / upstream green), from the signal timing
+            "progression_efficiency_pct": d.get("signal_band_efficiency_pct"),
+            "green_band_s": d.get("green_band_s"),
+            "stopped_delay_s": d.get("stopped_delay_s"), "stops_per_vehicle": d.get("stops_per_vehicle"),
+            "free_flow_travel_time_s": d.get("free_flow_travel_time_s"),
+            "speed_pct_of_free_flow": d.get("speed_pct_of_free_flow"),
+            "travel_time_index": d.get("travel_time_index"),
+            "arrivals_on_green_pct": d.get("arrivals_on_green_pct"),
+            "notes": d.get("notes") or [],
+            "roads": [road(r) for r in d.get("roads") or []],
+            "junctions_passed": [{"junction": p.get("junction"), "junction_id": p.get("junction_id"),
+                                  "stage": p.get("stage"), "los": p.get("los"), "vc_ratio": p.get("vc_ratio"),
+                                  "avg_delay_s": p.get("avg_delay_s")} for p in d.get("junctions_passed") or []],
+        }
+
+    out_dirs = [direction(d) for d in dirs]
+    tv = [x["total_vehicles"] for x in out_dirs if x["total_vehicles"] is not None]
+    lengths = [d.get("length_m") for d in dirs if d.get("length_m")]
+    return dict(head, **{
+        "corridor_id": c.get("corridor_id"), "corridor_name": c.get("corridor"),
+        "total_corridor_length_m": max(lengths) if lengths else None,
+        "window": window,
+        "period_summary": period_summary(window or {}, cycles, "5-minute corridor performance"),
+        "both_directions": {
+            "direction": "BOTH", "los": bd.get("los"), "vehicles": bd.get("vehicles"),
+            "total_vehicles": sum(tv) if tv else None,
+            "travel_time_s": bd.get("travel_time_s"), "avg_delay_s": bd.get("avg_delay_s"),
+            "avg_speed_kmh": bd.get("avg_speed_kmh"), "green_wave_efficiency_pct": bd.get("green_wave_efficiency_pct"),
+            "corridor_pcu": bd.get("corridor_pcu"), "combined_capacity_pcu": bd.get("combined_capacity_pcu"),
+            "pcu_demand": bd.get("corridor_pcu"), "capacity_pcu": bd.get("combined_capacity_pcu"),
+            "vc_ratio": bd.get("vc_ratio"),
+            "queued_vehicles": _sum(d.get("queued_vehicles") for d in dirs),
+            "stopped_delay_s": bd.get("stopped_delay_s"), "stops_per_vehicle": bd.get("stops_per_vehicle"),
+            "green_band_s": bd.get("green_band_s"), "flow_status": flow_status(bd.get("los")),
+            "emissions": _emis(bd.get("emissions"), EMISSIONS_8)},
+        "directions": out_dirs,
+        "junctions": [{"junction": j.get("junction"), "junction_id": j.get("junction_id")} for j in c.get("junctions") or []],
+        "warnings": warnings})
+
+
+JP_STAGE = ("stage", "road", "approach", "arrives_from", "lanes", "lane_width_m", "green_s", "amber_s", "vc_ratio", "los",
+            "avg_delay_s", "avg_queue_length_m", "max_queue_length_m", "avg_queued_vehicles", "demand_veh_h",
+            "throughput_veh_h", "free_left_flow_veh_per_hr", "saturation_flow_pcu_per_hr", "turn_split_pct", "free_left",
+            "vehicle_mix")
+DATA_QUALITY = ("boundary_match_pct", "internal_match_pct")
+JP_MIX = ("car", "two_wheeler", "auto", "bus", "truck")              # junction vehicle_mix, in the format's order
+JP_STAGE_MIX = ("bus", "car", "auto", "truck", "two_wheeler")        # stage vehicle_mix, in the format's order
+
+
+def junction_capacity_h(stages):
+    """Capacity of a junction (PCU/h): the sum of its approaches' capacity, free-left turners included (signal capacity
+    / (1 - free-left share)), so the junction's vc_ratio = pcu / capacity_pcu is the volume-weighted v/c of its
+    stages (each stage: vc_ratio = its PCU / its capacity, the same rule as the corridor v/c)."""
+    caps = []
+    for s in stages:
+        if s.get("capacity_pcu_h") is None:
+            continue
+        fl = (s.get("free_left") or {}).get("share_of_approach_pcu_pct") or 0.0
+        caps.append(s["capacity_pcu_h"] / max(0.05, 1.0 - fl / 100.0))
+    return sum(caps) if caps else None
+
+
+def junction_geometry(name, manifest=None):
+    """Survey data of a junction for the junction-performance format: {"latitude", "longitude", "stages": {stage:
+    {approach, arrives_from, lane_width_m, free_left, turn_split_pct}}} from junction_info.json, and turn_split_pct
+    from the run's fitted turning shares (model_manifest.json: demand.turning_ratios + movements; the free-left turn
+    counts as left). Missing data -> None."""
+    ji = vmb.load_json(os.path.join(BASE_DIR, CFG.get("junction_info", "junction_info.json"))).get("junctions") or {}
+    jd = ji.get(name) or {}
+    ncfg, cap, out = CFG.get("network") or {}, CFG.get("capacity") or {}, {}
+    tr = ((manifest or {}).get("demand") or {}).get("turning_ratios") or {}
+    mv = (manifest or {}).get("movements") or {}
+    for s, st in (jd.get("stages") or {}).items():
+        side = str(st.get("approach_direction") or "").strip().lower() or None
+        lanes, w = st.get("inbound_lanes"), st.get("curb_to_curb_width_m")
+        lw = None
+        if lanes and w:
+            mid = float(cap.get("median_width_m", 1.0)) if st.get("has_median") else float(cap.get("centre_line_width_m", 0.3))
+            lw = (float(w) - mid) / 2.0 / float(lanes)
+            lw = round(min(float(ncfg.get("max_lane_width_m", 4.5)), max(float(ncfg.get("min_lane_width_m", 3.0)), lw)), 2)
+        typ = str(st.get("free_left_type") or "").lower()
+        fl = {"to_stage_id": st.get("free_left_to_stage"),
+              "has_raised_island": "island" in typ and "no raised island" not in typ} if st.get("free_left") else None
+        split, acc = None, {"left": 0.0, "straight": 0.0, "right": 0.0}
+        for to, x in (tr.get(f"{name}|{s}") or {}).items():
+            key = {"left": "left", "through": "straight", "right": "right"}.get((mv.get(f"{name}|{s}|{to}") or {}).get("turn"))
+            if key:
+                acc[key] += float(x)
+        if sum(acc.values()) > 0:
+            tot = sum(acc.values())
+            split = {k: int(round(100.0 * v / tot)) for k, v in acc.items()}
+        out[s] = {"approach": side, "arrives_from": side, "lane_width_m": lw, "free_left": fl, "turn_split_pct": split}
+    return {"latitude": jd.get("latitude"), "longitude": jd.get("longitude"), "stages": out}
+
+
+def junction_block(j, cycle_id, geo=None):
+    """One junction of a junction-performance message (Metrics.junction j with its ids). pcu, capacity_pcu and
+    vehicle_mix are the window's (pcu = the PCU of vehicle_mix); demand_pcu_h is the same demand per hour."""
+    st = j.get("stages") or []
+    cap = pcu_in(junction_capacity_h(st), j.get("pcu_window_s"))
+    pcu = j.get("demand_pcu")                             # PCU arriving at all its approaches in the window
+    vc = vc_of(pcu, cap)
+    mixes = [s.get("vehicle_mix") for s in st if s.get("vehicle_mix")]
+    mix = {c: sum(m.get(c) or 0 for m in mixes) for c in JP_MIX} if mixes else None
+    stages = []
+    gs = (geo or {}).get("stages") or {}
+    for s in st:
+        g = gs.get(s.get("stage")) or {}
+        b = _pick(dict(s, **dict(g, approach=g.get("approach") or s.get("approach")),
+                       free_left_flow_veh_per_hr=(s.get("free_left") or {}).get("flow_veh_h"),
+                       saturation_flow_pcu_per_hr=s.get("saturation_flow_pcu_h")), JP_STAGE)
+        b["free_left"] = g.get("free_left")
+        if s.get("vehicle_mix"):
+            b["vehicle_mix"] = {c: s["vehicle_mix"].get(c) or 0 for c in JP_STAGE_MIX}
+        stages.append(b)
+    return {
+        "junction_id": j.get("junction_id"),
+        "junction_controller_id": j.get("junction_controller_id") or j.get("junction_id"),
+        "junction_name": j.get("junction"), "junction": j.get("junction"), "cycle_id": cycle_id,
+        "pcu": pcu, "capacity_pcu": cap,
+        "vc_ratio": vc, "saturation_pct": int(round(vc * 100)) if vc is not None else None,
+        "los": j.get("los"), "level_of_service": j.get("los"),
+        "avg_queue_length_m": j.get("avg_queue_length_m"), "max_queue_length_m": j.get("max_queue_length_m"),
+        "vehicle_mix": mix,
+        "overall_junction_performance": {
+            "overall_degree_of_saturation_vc": vc, "level_of_service_los": j.get("los"),
+            "average_control_delay_sec_veh": j.get("avg_delay_s"),
+            "capacity_pcu": cap,
+            "demand_pcu_h": j.get("demand_pcu_h")},       # per hour (pcu x 3600 / window), for flow-rate averages
+        "cycle_s": j.get("cycle_s"),                      # average cycle length measured in the run
+        "latitude": (geo or {}).get("latitude"), "longitude": (geo or {}).get("longitude"),
+        "stages": stages,
+    }
+
+
+def junction_performance_message(head, window, j, network, warnings, manifest=None):
+    """junction-performance of one junction of a 5-minute run in the ATCS format (junctions: a list of one);
+    head: type, status, request_id, timestamp."""
+    return dict(head, **{
+        "report_title": "Junction Performance Feed",
+        "window": window,
+        "period_summary": period_summary(window or {}, j.get("cycles")),
+        "junctions": [junction_block(j, head.get("request_id"), junction_geometry(j.get("junction"), manifest))],
+        "network": {"data_quality": _pick((network or {}).get("data_quality"), DATA_QUALITY)},
+        "warnings": warnings})
+
+
+def scenario_both(bd, dirs, full=True):
+    """both_directions of scenario-simulation (full: the top-level block; else: the corridors[] block)."""
+    out = {"direction": "BOTH", "los": bd.get("los"), "vehicles": bd.get("vehicles"),
+           "travel_time_s": bd.get("travel_time_s"), "avg_delay_s": bd.get("avg_delay_s"),
+           "avg_speed_kmh": bd.get("avg_speed_kmh"), "green_wave_efficiency_pct": bd.get("green_wave_efficiency_pct"),
+           "corridor_pcu": bd.get("corridor_pcu"), "combined_capacity_pcu": bd.get("combined_capacity_pcu")}
+    if full:
+        out["pcu_demand"] = bd.get("corridor_pcu")
+    out.update(capacity_pcu=bd.get("combined_capacity_pcu"), vc_ratio=bd.get("vc_ratio"),
+               queued_vehicles=_sum(d.get("queued_vehicles") for d in dirs),
+               stops_per_vehicle=bd.get("stops_per_vehicle"), green_band_s=bd.get("green_band_s"))
+    if full:
+        out["vehicle_mix"] = bd.get("vehicle_mix")
+    out["emissions"] = _emis(bd.get("emissions"), EMISSIONS_8)
+    return out
+
+
+def scenario_road(r, full=True):
+    q = r.get("avg_queue_length_m")
+    if not full:
+        return {"road": r.get("road"), "avg_queue_length_m": q, "emissions": _emis(r.get("emissions"), EMISSIONS_8)}
+    return {"road": r.get("road"), "from_junction": r.get("from_junction"), "to_junction": r.get("to_junction"),
+            "from_stage": r.get("from_stage"), "to_stage": r.get("to_stage"), "length_m": r.get("length_m"),
+            "los": r.get("los"), "avg_delay_s": r.get("avg_delay_s"), "avg_speed_kmh": r.get("avg_speed_kmh"),
+            "avg_queue_length_m": q, "max_queue_length_m": r.get("max_queue_length_m"),
+            "queue_length_meters": q, "queue_length_m": q, "emissions": _emis(r.get("emissions"), EMISSIONS_8),
+            "progression": _pick(r["progression"], SCENARIO_PROGRESSION) if r.get("progression") else None}
+
+
+def scenario_direction(d, full=True):
+    """directions[] of scenario-simulation (full: the top-level list; else: the corridors[] list)."""
+    code = COMPASS_CODE.get(d.get("direction"), d.get("direction"))
+    roads = d.get("roads") or []
+    if not full:
+        return {"direction": d.get("direction"), "dir_code": code, "los": d.get("los"), "vehicles": d.get("vehicles"),
+                "travel_time_s": d.get("travel_time_s"), "avg_delay_s": d.get("avg_delay_s"),
+                "avg_speed_kmh": d.get("avg_speed_kmh"), "green_wave_efficiency_pct": d.get("green_wave_efficiency_pct"),
+                "corridor_pcu": d.get("corridor_pcu"), "capacity_pcu": d.get("capacity_pcu"),
+                "vc_ratio": d.get("vc_ratio"), "queued_vehicles": d.get("queued_vehicles"),
+                "roads": [scenario_road(r, full=False) for r in roads]}
+    return {"direction": d.get("direction"), "dir_code": code, "route_key": code, "los": d.get("los"),
+            "vehicles": d.get("vehicles"), "travel_time_s": d.get("travel_time_s"), "avg_delay_s": d.get("avg_delay_s"),
+            "avg_speed_kmh": d.get("avg_speed_kmh"), "stops_per_vehicle": d.get("stops_per_vehicle"),
+            "green_band_s": d.get("green_band_s"), "green_wave_efficiency_pct": d.get("green_wave_efficiency_pct"),
+            "pcu_demand": d.get("corridor_pcu"), "corridor_pcu": d.get("corridor_pcu"),
+            "capacity_pcu": d.get("capacity_pcu"), "vc_ratio": d.get("vc_ratio"),
+            **queue_fields(d, storage=False),
+            "from_junction": d.get("from_junction"), "from_junction_id": d.get("from_junction_id"),
+            "to_junction": d.get("to_junction"), "to_junction_id": d.get("to_junction_id"),
+            "vehicle_mix": d.get("vehicle_mix"),
+            "roads": [scenario_road(r) for r in roads]}
+
+
+def scenario_corridor(c):
+    """corridors[] element of scenario-simulation: both_directions and directions with the full key set, the same as
+    the top-level blocks (the ATCS run results page reads corridors[0]: vehicle mix, per-direction stops, roads with
+    from/to, length, LOS, delay, speed and offsets - bug T8-09)."""
+    dirs = c.get("directions") or []
+    return {"corridor_id": c.get("corridor_id"), "corridor": c.get("corridor"),
+            "both_directions": scenario_both(c.get("both_directions") or {}, dirs, full=True),
+            "directions": [scenario_direction(d, full=True) for d in dirs]}
+
+
+SCENARIO_NETWORK = ("avg_speed_kmh", "avg_delay_s", "avg_travel_time_s", "stopped_delay_s", "stops_per_vehicle",
+                    "junction_los", "junction_avg_delay_s", "vehicles_completed", "vehicles_unable_to_enter",
+                    "vehicles_in_network_at_end", "total_delay_veh_hours", "total_distance_veh_km",
+                    "total_travel_time_veh_hours", "total_stopped_delay_veh_hours", "flow_status", "emissions")
+
+
+SC_MIX = ("car", "two_wheeler", "auto", "bus", "truck")     # vehicle_mix order of the scenario format
+
+
+def scenario_stage(s, g):
+    """One stage of a scenario-simulation junction (s: Metrics.stage, g: junction_geometry stage) and its replay copy."""
+    mix = {c: (s.get("vehicle_mix") or {}).get(c) or 0 for c in SC_MIX} if s.get("vehicle_mix") else None
+    res = {"los": s.get("los"), "vc_ratio": s.get("vc_ratio"), "avg_delay_sec": s.get("avg_delay_s"),
+           "avg_queue_m": s.get("avg_queue_length_m"), "max_queue_m": s.get("max_queue_length_m"),
+           "throughput_veh_per_hr": s.get("throughput_veh_h")}
+    common = {"lanes": s.get("lanes"), "lane_width_m": g.get("lane_width_m")}
+    tail = {"arrivals_veh_per_hr": s.get("demand_veh_h"),
+            "free_left_flow_veh_per_hr": (s.get("free_left") or {}).get("flow_veh_h"),
+            "saturation_flow_pcu_per_hr": s.get("saturation_flow_pcu_h"), "turn_split_pct": g.get("turn_split_pct")}
+    full = dict({"stage": s.get("stage"), "stage_id": s.get("stage")}, **common,
+                green_s=s.get("green_s"), amber_s=s.get("amber_s"), **tail,
+                los=s.get("los"), vc_ratio=s.get("vc_ratio"), avg_delay_s=s.get("avg_delay_s"),
+                avg_queue_length_m=s.get("avg_queue_length_m"), max_queue_length_m=s.get("max_queue_length_m"),
+                throughput_veh_h=s.get("throughput_veh_h"), avg_queued_vehicles=s.get("avg_queued_vehicles"),
+                vehicle_mix=mix, result=res)
+    replay = dict({"stage_id": s.get("stage")}, **common, green_sec=s.get("green_s"), amber_sec=s.get("amber_s"),
+                  **tail, vehicle_mix=mix, result=dict(res))
+    return full, replay
+
+
+def scenario_junctions(js, order, manifest):
+    """junctions[] and replay.junctions[] of scenario-simulation. position = order along the corridor (1 = first);
+    pcu / vc_ratio as in junction-performance (pcu in the window, vc_ratio = pcu / capacity incl. free-left)."""
+    pos = {n: i + 1 for i, n in enumerate(order)}
+    js = sorted(js, key=lambda j: pos.get(j.get("junction"), 99))
+    out, rep_out = [], []
+    for k, j in enumerate(js, start=1):
+        geo = junction_geometry(j.get("junction"), manifest)
+        gs = geo.get("stages") or {}
+        st = j.get("stages") or []
+        cap = pcu_in(junction_capacity_h(st), j.get("pcu_window_s"))
+        pcu = j.get("demand_pcu")
+        vc = vc_of(pcu, cap)
+        pairs = [scenario_stage(s, gs.get(s.get("stage")) or {}) for s in st]
+        n = pos.get(j.get("junction"), k)
+        out.append({"junction_id": j.get("junction_id"),
+                    "junction_controller_id": j.get("junction_controller_id") or j.get("junction_id"),
+                    "junction_name": j.get("junction"), "junction": j.get("junction"), "position": n,
+                    "cycle_s": j.get("cycle_s"), "pcu": pcu, "vc_ratio": vc, "los": j.get("los"),
+                    "level_of_service": j.get("los"), "avg_delay_s": j.get("avg_delay_s"),
+                    "avg_queue_length_m": j.get("avg_queue_length_m"), "max_queue_length_m": j.get("max_queue_length_m"),
+                    "throughput_veh_h": j.get("throughput_veh_h"), "demand_veh_h": j.get("demand_veh_h"),
+                    "stages": [a for a, _ in pairs]})
+        rep_out.append({"junction_id": j.get("junction_id"), "junction_name": j.get("junction"), "position": n,
+                        "cycle_sec": j.get("cycle_s"),
+                        "summary": {"los": j.get("los"), "vc_ratio": vc, "pcu": pcu, "avg_delay_sec": j.get("avg_delay_s"),
+                                    "avg_queue_m": j.get("avg_queue_length_m"), "max_queue_m": j.get("max_queue_length_m")},
+                        "stages": [b for _, b in pairs]})
+    return out, rep_out
+
+
+def scenario_message(head, window, msg, manifest=None):
+    """scenario-simulation in the ATCS format from the full message (after the scaling of a partly simulated
+    period): head (type .. corridor_id), window (the simulated part), msg (network, junctions, corridors, warnings,
+    extrapolation). A partly simulated period: window and period_summary are the requested period, as its counts."""
+    cors = msg.get("corridors") or []
+    main = next((c for c in cors if c.get("corridor_id") == head.get("corridor_id")), cors[0] if cors else {})
+    ex = msg.get("extrapolation") or {}
+    window = {k: ex["requested_window"].get(k) for k in ("start", "end")} if ex.get("requested_window") else window
+    js = msg.get("junctions") or []
+    cyc = max([j["cycles"] for j in js if j.get("cycles") is not None] or [None]) if js else None
+    net = dict(msg.get("network") or {})
+    n_veh = (net.get("vehicles_completed") or 0) + (net.get("vehicles_in_network_at_end") or 0)
+    net["avg_travel_time_s"] = _num(net["total_travel_time_veh_hours"] * 3600.0 / n_veh) \
+        if net.get("total_travel_time_veh_hours") is not None and n_veh else None
+    net["flow_status"] = flow_status(net.get("junction_los"))
+    net = _pick(net, SCENARIO_NETWORK)
+    net["emissions"] = _emis(net.get("emissions"), EMISSIONS_6)
+    order = [x.get("junction") for x in (main.get("junctions") or [])] or [j.get("junction") for j in js]
+    jout, jrep = scenario_junctions(js, order, manifest)
+    sim_w = msg.get("window") or {}
+    try:
+        dur = int(round((datetime.fromisoformat(window["end"]) - datetime.fromisoformat(window["start"])).total_seconds()))
+    except (KeyError, TypeError, ValueError):
+        dur = None
+    return dict(head, **{
+        "corridor": main.get("corridor") or head.get("corridor"), "window": window,
+        "period_summary": period_summary(window or {}, cyc, "Scenario simulation result"),
+        "network": net,
+        "both_directions": scenario_both(main.get("both_directions") or {}, main.get("directions") or []),
+        "directions": [scenario_direction(d) for d in main.get("directions") or []],
+        "corridors": [scenario_corridor(c) for c in cors],
+        "junctions": jout,
+        "replay": {"window_start": (window or {}).get("start"), "window_end": (window or {}).get("end"),
+                   "duration_sec": dur, "network_los": net.get("junction_los"), "junctions": jrep},
+        "warnings": msg.get("warnings") or []})
 
 
 def kill_tree(proc):
@@ -986,6 +1715,14 @@ class Job:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(p, f, ensure_ascii=False)
             self.traffic_files.append(path)
+            if self.mode == "periodic":
+                # the signal timing of the 5-minute data, kept for the forecasts of the following days
+                # (timing_of_earlier_day). Kept here, from the loaded payload: an ATCS message that only links to its
+                # data (url / local_path / payload_url) has no stage_timing of its own when it arrives (collect)
+                try:
+                    keep_signal_timing(n, p)
+                except Exception as e:
+                    log(f"[WARN] periodic: signal timing of {n} not kept for the forecasts ({type(e).__name__}: {e})")
             nv = count_vehicles(p)
             d0, d1 = data_span(p)
             self.inputs.append({"junction": n, "junction_id": p.get("junction_id"), "simulation_id": p.get("simulation_id"),
@@ -998,6 +1735,14 @@ class Job:
                 self.warnings.append(f"{n}: {share * 100:.0f} % of the recorded vehicles enter the detection zone while their "
                                      f"own stage is green: the detector logs vehicles as they discharge, not when they "
                                      f"arrive, so the simulated delays and queues of {n} come out too low")
+            per_stage = {s: len(v) for s, v in (p.get("vehicle_count") or {}).items() if isinstance(v, dict)}
+            if self.mode in ("scenario", "request") and len(per_stage) >= 3 and len(set(per_stage.values())) == 1 \
+                    and next(iter(per_stage.values())) > 0:
+                # recorded traffic is never exactly equal on every approach: the sender filled in default demand
+                # (e.g. a historic replay of a date without data) - the results are not those of the real traffic
+                self.warnings.append(f"{n}: every approach has exactly {next(iter(per_stage.values()))} vehicles in the "
+                                     f"data - placeholder demand, not recorded traffic (check the scenario's historic "
+                                     f"date / demand source); the results describe that placeholder demand")
             if isinstance(p.get("vehicles"), (int, float)) and int(p["vehicles"]) != nv:
                 self.warnings.append(f"{n}: the data says {int(p['vehicles'])} vehicles but holds {nv} vehicle records; "
                                      f"the {nv} records are simulated")
@@ -1140,6 +1885,160 @@ class Job:
             if w not in self.warnings:
                 self.warnings.append(w)
 
+    def count_scale(self, results):
+        """Scale factors from the simulated part to the whole recorded period, when a scenario or request was simulated
+        only in part (Student licence: 600 s per run). Per approach: its recorded vehicles in the whole period / in the
+        simulated part (so a peak outside the simulated part is counted); an approach with fewer than 5 recorded vehicles
+        in the part, and data without vehicle records, use the time ratio. None when the whole period was simulated."""
+        if self.mode not in ("scenario", "request") or not QW.get("extrapolate_counts", True):
+            return None
+        ev = {j.get("junction_name"): j.get("evaluation_window") or {} for j in results.get("junctions") or []}
+        files = dict(zip(self.network["junctions"], self.traffic_files))
+        per, full_all, part_all, spans = {}, 0, 0, []
+        for i in self.inputs:
+            n, w = i["junction"], ev.get(i["junction"]) or {}
+            w0, w1 = _iso_epoch_s(w.get("start")), _iso_epoch_s(w.get("end"))
+            d0, d1 = i.get("data_start"), i.get("data_end")
+            if None in (w0, w1, d0, d1) or w1 <= w0:
+                continue
+            spans.append((w0, w1, d0, d1))
+            tr = (d1 - d0) / (w1 - w0)
+            try:
+                with open(files[n], "r", encoding="utf-8") as f:
+                    times = stage_entry_times(json.load(f))
+            except (KeyError, OSError, ValueError):
+                times = {}
+            stages, jf, jp = {}, 0, 0
+            for s, ts in times.items():
+                full = sum(1 for t in ts if d0 <= t <= d1)
+                part = sum(1 for t in ts if w0 <= t <= w1)
+                stages[s] = round(full / part, 3) if part >= 5 else round(tr, 3)
+                jf, jp = jf + full, jp + part
+            full_all, part_all = full_all + jf, part_all + jp
+            per[n] = {"junction": round(jf / jp, 3) if jp >= 5 else round(tr, 3), "time_ratio": round(tr, 3),
+                      "stages": stages}
+        if not spans or max(v["time_ratio"] for v in per.values()) < 1.1:
+            return None
+        w0, w1 = min(s[0] for s in spans), max(s[1] for s in spans)
+        d0, d1 = min(s[2] for s in spans), max(s[3] for s in spans)
+        tr = (d1 - d0) / (w1 - w0)
+        return {"network": round(full_all / part_all, 3) if part_all >= 5 else round(tr, 3), "time_ratio": round(tr, 3),
+                "junctions": per, "requested": (d0, d1), "simulated": (w0, w1)}
+
+    def extrapolate(self, msg, results):
+        """Counts and totals of a partly simulated scenario / request scaled to the whole recorded period (count_scale);
+        averages, percentages, LOS, per-hour rates, queue lengths and emissions (per hour) stay those of the simulated
+        part. The factors, both windows and the values before scaling (simulated_vehicles) go in the message."""
+        sc = self.count_scale(results)
+        if not sc:
+            return msg
+        per, d0, d1 = sc["junctions"], *sc["requested"]
+        hours = (d1 - d0) / 3600.0
+
+        def sf(j, s):
+            p = per.get(j) or {}
+            return (p.get("stages") or {}).get(s, p.get("junction", sc["network"]))
+
+        def put(obj, k, f, nd=None):            # scale obj[k] in place, only where the message has it
+            if k in obj:
+                obj[k] = _scaled(obj[k], f, nd)
+
+        net, fn = msg.get("network") or {}, sc["network"]
+        for k in ("vehicles_completed", "vehicles_unable_to_enter", "total_stops"):
+            put(net, k, fn)
+        for k, nd in (("total_travel_time_veh_hours", 2), ("total_delay_veh_hours", 2), ("total_stopped_delay_veh_hours", 2),
+                      ("total_distance_veh_km", 1), ("unable_to_enter_delay_veh_hours", 2)):
+            put(net, k, fn, nd)
+        for j in msg.get("junctions") or []:
+            n = j.get("junction")
+            p = per.get(n) or {}
+            # cycles in the requested period (from the cycle length), cycle failures in proportion
+            cyc = j.get("cycles")
+            new_cyc = int(round((d1 - d0) / j["cycle_s"])) if j.get("cycle_s") else _scaled(cyc, p.get("time_ratio"))
+            put(j, "vehicles_unable_to_enter", p.get("junction", fn))
+            for k in ("demand_pcu", "throughput_pcu"):
+                put(j, k, p.get("junction", fn), 1)
+            put(j, "capacity_pcu", p.get("time_ratio"), 1)
+            if "pcu_window_s" in j:
+                j["pcu_window_s"] = round(d1 - d0)
+            if "cycles" in j:
+                put(j, "cycle_failures", (new_cyc / cyc) if (cyc and new_cyc) else p.get("time_ratio"))
+                j["cycles"] = new_cyc
+            for st in j.get("stages") or []:
+                f = sf(n, st.get("stage"))
+                for k in ("vehicles_arrived", "vehicles_discharged", "vehicles_unable_to_enter"):
+                    put(st, k, f)
+                for k in ("demand_pcu", "throughput_pcu"):
+                    put(st, k, f, 1)
+                put(st, "capacity_pcu", p.get("time_ratio"), 1)
+                if isinstance(st.get("vehicle_mix"), dict):
+                    st["vehicle_mix"] = _scaled_mix(st["vehicle_mix"], f)
+                if "cycles" in st:
+                    sc_ = st.get("cycles")
+                    put(st, "cycle_failures", (new_cyc / sc_) if (sc_ and new_cyc) else p.get("time_ratio"))
+                    st["cycles"] = new_cyc
+                if isinstance(st.get("free_left"), dict):
+                    st["free_left"]["vehicles"] = _scaled(st["free_left"].get("vehicles"), f)
+        for c in msg.get("corridors") or []:
+            dirs = c.get("directions") or []
+            for d in dirs:
+                f, n0 = sf(d.get("from_junction"), d.get("entry_stage")), d.get("vehicles")
+                d["simulated_vehicles"] = n0
+                d["vehicles"] = _scaled(n0, f)
+                d["vehicle_mix"] = _scaled_mix(d.get("vehicle_mix"), f, d["vehicles"])
+                d["vehicles_per_hour"] = round(d["vehicles"] / hours, 1) if (d["vehicles"] is not None and hours) \
+                    else d.get("vehicles_per_hour")
+                d["total_delay_veh_hours"] = _scaled(d.get("total_delay_veh_hours"), f, 2)
+                d["corridor_pcu"] = _scaled(d.get("corridor_pcu"), f, 1)
+                d["capacity_pcu"] = _scaled(d.get("capacity_pcu"), sc["time_ratio"], 1)
+                # v/c of the whole requested period (its PCU over its capacity) and the LOS rule on it
+                d["vc_ratio"] = d["saturation"] = d["road_vc_ratio"] = vc_of(d.get("corridor_pcu"), d.get("capacity_pcu"))
+                if (d["vc_ratio"] or 0) > 1.0 and d.get("los"):
+                    d["los"], d["oversaturated"] = "F", True
+                for p in d.get("junctions_passed") or []:
+                    p["corridor_vehicles"] = _scaled(p.get("corridor_vehicles"), f)
+                for r in d.get("roads") or []:
+                    r["vehicles"] = _scaled(r.get("vehicles"), f)
+            b = c.get("both_directions")
+            if isinstance(b, dict) and dirs:
+                tot = lambda k: sum(d.get(k) or 0 for d in dirs) if any(d.get(k) is not None for d in dirs) else None  # noqa: E731
+                b["simulated_vehicles"] = tot("simulated_vehicles")
+                b["vehicles"] = tot("vehicles")
+                mixes = [d["vehicle_mix"] for d in dirs if isinstance(d.get("vehicle_mix"), dict)]
+                if mixes:
+                    b["vehicle_mix"] = {k: sum(m.get(k, 0) for m in mixes) for k in mixes[0]}
+                b["vehicles_per_hour"] = round(b["vehicles"] / hours, 1) if (b["vehicles"] is not None and hours) \
+                    else b.get("vehicles_per_hour")
+                td = tot("total_delay_veh_hours")
+                b["total_delay_veh_hours"] = round(td, 2) if td is not None else b.get("total_delay_veh_hours")
+                for k, kd in (("corridor_pcu", "corridor_pcu"), ("combined_capacity_pcu", "capacity_pcu")):
+                    v = tot(kd)
+                    if v is not None:
+                        b[k] = round(v, 1)
+                b["combined_pcu_demand"] = _scaled(b.get("combined_pcu_demand"), fn, 1)
+                b["vc_ratio"] = b["saturation"] = b["road_vc_ratio"] = vc_of(b.get("corridor_pcu"),
+                                                                             b.get("combined_capacity_pcu"))
+                if (b["vc_ratio"] or 0) > 1.0 and b.get("los"):
+                    b["los"], b["oversaturated"] = "F", True
+                if "pcu_window_s" in b:
+                    b["pcu_window_s"] = round(d1 - d0)
+        w0, w1 = sc["simulated"]
+        msg["extrapolation"] = {
+            "applied": True,
+            "requested_window": {"start": iso_ms(d0 * 1000), "end": iso_ms(d1 * 1000), "duration_s": round(d1 - d0)},
+            "simulated_window": {"start": iso_ms(w0 * 1000), "end": iso_ms(w1 * 1000), "duration_s": round(w1 - w0)},
+            "method": "counts, PCU and totals x (recorded vehicles of the approach in the requested window / in the "
+                      "simulated window), capacity in PCU x (requested / simulated duration); averages, percentages, LOS, per-hour rates, queue lengths and emissions per hour are those "
+                      "of the simulated window",
+            "network_factor": sc["network"], "time_ratio": sc["time_ratio"],
+            "factors": {n: {"junction": p["junction"], "stages": p["stages"]} for n, p in per.items()}}
+        w = (f"counts, PCU and totals (vehicles, vehicle_mix, *_pcu, total_* hours, stops, distance, cycles) are scaled from the "
+             f"{round(w1 - w0)} s simulated to the whole {round(d1 - d0)} s requested by the recorded vehicles of each "
+             f"approach (network x{sc['network']}): estimates, see extrapolation")
+        if w not in self.warnings:
+            self.warnings.append(w)
+        return msg
+
     def atcs_ids(self):
         """ATCS ids kept in the 3D replay page: simulation_id (the request's, else the one all its junctions share),
         simulation_ids {junction: simulation_id} of the input messages, the ATCS run_id and scenario_id."""
@@ -1167,7 +2066,10 @@ class Job:
         message per corridor ('corridor'); a forecast slot: one message ('result') per corridor with the forecast of
         its junctions; a scenario or a direct request: one message ('result') with all junctions and corridors."""
         self.simulated_part(results)
-        mx = Metrics(kpis, results, self.inputs)
+        slot = self.forecast_slot or {}
+        slot_s = (slot["end_ms"] - slot["start_ms"]) / 1000.0 \
+            if self.mode in ("forecast", "forecast_request") and slot.get("start_ms") and slot.get("end_ms") else None
+        mx = Metrics(kpis, results, self.inputs, pcu_window_s=slot_s)   # forecast: PCU of the slot
         ts = now().isoformat(timespec="seconds")
         network = mx.network()
 
@@ -1175,34 +2077,48 @@ class Job:
             return [w for w in self.warnings if any(n in w for n in names)]
 
         if self.mode == "periodic":
-            out = [("junction", {"type": "junction-performance", "status": "completed",
-                                 "junction_id": mx.jid(n), **mx.controller(n),
-                                 "simulation_id": (mx.ids.get(n) or {}).get("simulation_id"),
-                                 "junction": n, "request_id": self.rid, "window": self.window([n]), "timestamp": ts,
-                                 **mx.junction(n), "network": network, "warnings": about([n])}) for n in mx.names()]
+            # the ATCS formats (junction_performance.json / corridor_performance.json): only their keys
+            jblocks = {j["junction"]: j for j in mx.junctions()}
+            manifest = vmb.load_json(os.path.join(self.run_dir, "model_manifest.json")) if self.run_dir else {}
+            out = []
+            for n in mx.names():
+                head = {"type": "junction-performance", "status": "completed", "request_id": self.rid, "timestamp": ts}
+                out.append(("junction", junction_performance_message(head, self.window([n]), jblocks[n], network,
+                                                                     about([n]), manifest)))
             for s in self.skipped:               # junctions whose data could not be read: one failed message each
                 it = s["item"]
-                out.append(("junction", {"type": "junction-performance", "status": "failed", "junction_id": it.get("junction_id"),
-                                         "simulation_id": it.get("simulation_id"), "junction": s["junction"],
-                                         "request_id": self.rid, "timestamp": ts,
+                out.append(("junction", {"type": "junction-performance", "status": "failed", "request_id": self.rid,
+                                         "timestamp": ts,
+                                         "junctions": [{"junction_id": it.get("junction_id"),
+                                                        "junction_controller_id": it.get("junction_controller_id")
+                                                        or it.get("junction_id"),
+                                                        "junction_name": s["junction"], "junction": s["junction"]}],
                                          "error": {"stage": "input", "message": s["error"]}, "warnings": []}))
             for c in mx.corridors():
                 names = [x["junction"] for x in c["junctions"]]
-                out.append(("corridor", {"type": "corridor-performance", "status": "completed",
-                                         "corridor_id": c.pop("corridor_id"), "corridor": c.pop("corridor"),
-                                         "request_id": self.rid, "window": self.window(names), "timestamp": ts,
-                                         **c, "network": network, "warnings": about(names)}))
+                cyc = max([jblocks[x]["cycles"] for x in names if x in jblocks and jblocks[x].get("cycles") is not None]
+                          or [None])
+                head = {"type": "corridor-performance", "status": "completed", "request_id": self.rid, "timestamp": ts}
+                out.append(("corridor", corridor_performance_message(head, self.window(names), c, cyc, about(names))))
             return out
         if self.mode == "scenario":
             raw = self.raw if isinstance(self.raw, dict) else {}
-            head = {"type": "scenario-simulation", "status": "completed", "scenario_id": self.rid,
-                    **({"run_id": raw["run_id"]} if raw.get("run_id") else {}),          # echoed from the ATCS message
-                    "corridor_id": self.run_corridors(results)[0],
-                    **({"target_speed_kmh": raw["target_speed_kmh"]} if raw.get("target_speed_kmh") is not None else {}),
-                    "window": self.window(list(mx.ids)), "timestamp": ts}
+            # the ATCS format (scenario_response.json): ids echoed from the scenario message, then the results
+            head = {"type": "scenario-simulation", "status": "completed",
+                    "request_id": raw.get("request_id") or self.rid, "run_id": raw.get("run_id"),
+                    "scenario_id": self.rid,
+                    "simulation_scenario_id": raw.get("simulation_scenario_id") or self.rid,
+                    "timestamp": ts, "corridor_id": self.run_corridors(results)[0]}
+            full = self.extrapolate(dict(head, network=network, junctions=mx.junctions(), corridors=mx.corridors(),
+                                         warnings=self.warnings), results)
+            return [("result", scenario_message(head, self.window(list(mx.ids)), full,
+                                                    vmb.load_json(os.path.join(self.run_dir, "model_manifest.json")) if self.run_dir else {}))]
         elif self.mode == "forecast":
             slot = self.forecast_slot or {}
             head = {"type": "forecast-simulation", "status": "completed", "slot_id": slot.get("slot_id"),
+                    # every forecast slot is a fixed 5-minute step (the ATCS forecast feed lists 5-minute slots
+                    # only; see parse_forecast / slot_has_counts), so this is always "5mins", never derived
+                    "interval": "5mins",
                     "slot": {"start": slot.get("start"), "end": slot.get("end")}, "request_id": self.rid, "timestamp": ts}
             corridors = config_corridors()
             if corridors:
@@ -1215,43 +2131,55 @@ class Job:
                     js = [blocks[n] for n in names if n in blocks]
                     c = done.get(cid)
                     if c:
-                        c.pop("corridor_id")
-                        out.append(("result", dict(head, corridor_id=cid, corridor=c.pop("corridor") or name,
-                                                   **dict(c, junctions=js), network=network, warnings=about(names))))
+                        out.append(("result", dict(head, corridor_id=cid, corridor=c.get("corridor") or name,
+                                                   forecast=[simple_forecast_slot(slot, c, js)],
+                                                   warnings=about(names))))
                         continue
                     missing = [n for n in names if n not in blocks]
                     why = (f"no forecast data from {', '.join(missing)}" if missing
                            else "the corridor could not be evaluated in the model")
-                    out.append(("result", dict(head, status="failed", corridor_id=cid, corridor=name, junctions=js,
-                                               network=network, warnings=about(names),
+                    out.append(("result", dict(head, status="failed", corridor_id=cid, corridor=name, forecast=[],
+                                               warnings=about(names),
                                                error={"stage": "input" if missing else "results",
                                                       "message": f"{name}: {why}; corridor not evaluated"})))
                 return out
         elif self.mode == "forecast_request":
-            # the forecast-simulation message of the requested corridor, typed forecast-response, with its forecast_id
-            raw, slot = self.raw, self.forecast_slot or {}
-            want = atcs_corridor_id(self.network["id"])
-            c = next((c for c in mx.corridors() if c["corridor_id"] == want), None)
-            names = list(self.network["junctions"])
-            head = {"type": "forecast-response", "status": "completed", "forecast_id": raw.get("forecast_id"),
-                    "slot_id": slot.get("slot_id"), "slot": {"start": slot.get("start"), "end": slot.get("end")},
-                    "request_id": self.rid, "timestamp": ts,
-                    "corridor_id": raw.get("corridor_id") or want,
-                    "corridor": raw.get("corridor") or (c or {}).get("corridor") or self.network["name"]}
-            blocks = {j["junction"]: j for j in mx.junctions()}
-            js = [blocks[n] for n in names if n in blocks]
-            if c is None:
-                return [("result", dict(head, status="failed", junctions=js, network=network, warnings=self.warnings,
-                                        error={"stage": "results",
-                                               "message": f"{head['corridor']}: the corridor could not be evaluated "
-                                                          f"in the model"}))]
-            c = {k: v for k, v in c.items() if k not in ("corridor_id", "corridor")}
-            return [("result", dict(head, **dict(c, junctions=js), network=network, warnings=self.warnings))]
+            # one message per corridor of vissim_config.json (every corridor, not only the one the request named),
+            # in the same per-corridor format as a periodic forecast slot (type "forecast-simulation"), published
+            # on the same forecast-response queue; a corridor whose junctions did not all send the slot: failed,
+            # with the junctions that did (same per-corridor logic as the "forecast" feed above)
+            slot = self.forecast_slot or {}
+            head = {"type": "forecast-simulation", "status": "completed", "slot_id": slot.get("slot_id"),
+                    "interval": "5mins",
+                    "slot": {"start": slot.get("start"), "end": slot.get("end")}, "request_id": self.rid, "timestamp": ts}
+            corridors = config_corridors()
+            if corridors:
+                done = {c["corridor_id"]: c for c in mx.corridors()}
+                blocks = {j["junction"]: j for j in mx.junctions()}
+                out = []
+                for cid, name, names in corridors:
+                    js = [blocks[n] for n in names if n in blocks]
+                    c = done.get(cid)
+                    if c:
+                        out.append(("result", dict(head, corridor_id=cid, corridor=c.get("corridor") or name,
+                                                   forecast=[simple_forecast_slot(slot, c, js)],
+                                                   warnings=about(names))))
+                        continue
+                    missing = [n for n in names if n not in blocks]
+                    why = (f"no forecast data from {', '.join(missing)}" if missing
+                           else "the corridor could not be evaluated in the model")
+                    out.append(("result", dict(head, status="failed", corridor_id=cid, corridor=name, forecast=[],
+                                               warnings=about(names),
+                                               error={"stage": "input" if missing else "results",
+                                                      "message": f"{name}: {why}; corridor not evaluated"})))
+                return out
         else:                                   # direct request (vissim_simulation_request)
             head = dict(self.message("vissim-simulation-result", "completed"), window=self.window(list(mx.ids)))
-        # the job's list: warnings added later still reach the message
-        return [("result", dict(head, network=network, junctions=mx.junctions(), corridors=mx.corridors(),
-                                warnings=self.warnings))]
+        # the job's list: warnings added later still reach the message. A scenario / request simulated only in part:
+        # its counts and totals scaled to the whole requested period (extrapolate)
+        msg = self.extrapolate(dict(head, network=network, junctions=mx.junctions(), corridors=mx.corridors(),
+                                    warnings=self.warnings), results)
+        return [("result", msg)]
 
 
 # ---------------------------------------------------------------------------
@@ -1361,25 +2289,176 @@ def forecast_slot_of(fc, name, target_s=None):
     return slot, slot_s, where, warnings
 
 
+# ---- signal timing of forecast runs ---------------------------------------------------------------------------
+# A forecast slot lies 2 h ahead, but the ATCS message carries the signal timing recorded when it was sent (its
+# 'stage' block, ~2 h 05 min before the slot). The controllers change plan at fixed times of day (07:00, 10:05,
+# 18:00, ~21:00), so after every change two hours of forecasts were simulated with the previous plan: delay, speed,
+# green wave and LOS far off (21 Nov 10:05-11:45: delay 2-9x too high; 20 Nov 18:05-20:10: 86-91 % too low).
+# Forecasts now simulate the timing recorded at the slot's time of day on an earlier day: every 5-minute payload's
+# timing is kept per junction and time of day (SIGNAL_TIMING_DIR, keep_signal_timing), filled at the first start from
+# the 5-minute runs still on this PC (build_signal_timing_library); queue_worker.forecast_signal_timing picks the day.
+SIGNAL_TIMING_DIR = os.path.join(QUEUE_DIR, "_signal_timing")
+_FST = QW.get("forecast_signal_timing") or {}
+FORECAST_TIMING = {"source": str(_FST.get("source", "same_time_earlier_day")),   # or "latest": the message's own
+                   "match": str(_FST.get("match", "same_day_type")),            # same_weekday | previous_day
+                   "max_age_days": float(_FST.get("max_age_days", 8)),
+                   "keep_days": int(_FST.get("keep_days", 8))}
+_TIMING_LOCK = threading.Lock()
+
+
+def _timing_times(st):
+    """Every start / end time (epoch ms) of a stage_timing block {cycle: {stage: {start_time, end_time}}}."""
+    return [int(v[k]) for c in st.values() if isinstance(c, dict) for v in c.values() if isinstance(v, dict)
+            for k in ("start_time", "end_time") if v.get(k)]
+
+
+def _slot_day_clock(slot_id, start_ms):
+    """(date 'YYYY-MM-DD', time of day 'HHMM') of a 5-minute slot: from its ATCS slot_id ('2026-11-21 09:55:00', local
+    time), else from its start in epoch ms (IST, rounded down to 5 minutes); (None, None) when neither is known."""
+    m = re.match(r"^\s*(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})", str(slot_id or ""))
+    if m:
+        return m.group(1), m.group(2) + m.group(3)
+    t = _epoch_s(start_ms)
+    if t is None:
+        return None, None
+    d = datetime.fromtimestamp(t, tz=IST)
+    return d.strftime("%Y-%m-%d"), f"{d.hour:02d}{d.minute - d.minute % 5:02d}"
+
+
+def keep_signal_timing(name, p, only_if_missing=False):
+    """Keeps the recorded signal timing of one junction's 5-minute payload by time of day, one entry per day for the
+    last forecast_signal_timing.keep_days days (SIGNAL_TIMING_DIR/<junction>/<HHMM>.json), for the forecasts of the
+    following days (timing_of_earlier_day). only_if_missing: a day already kept is left as it is. -> True when kept."""
+    st = p.get("stage_timing") if isinstance(p, dict) else None
+    if not isinstance(st, dict) or not st:
+        return False
+    times = _timing_times(st)
+    if not times:
+        return False
+    ws, we = int(p.get("window_start") or min(times)), int(p.get("window_end") or max(times))
+    start_s = _epoch_s(p.get("slot_start")) or ws / 1000.0
+    day, clock = _slot_day_clock(p.get("slot_id"), start_s * 1000.0)
+    if not day:
+        return False
+    path = os.path.join(SIGNAL_TIMING_DIR, safe_id(name), clock + ".json")
+    entry = {"date": day, "slot_id": p.get("slot_id"), "slot_start": int(start_s * 1000), "window_start": ws,
+             "window_end": we, "stage_timing": st}
+    with _TIMING_LOCK:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                entries = json.load(f).get("entries") or []
+        except (OSError, ValueError, AttributeError):
+            entries = []
+        if only_if_missing and any(e.get("date") == day for e in entries):
+            return False
+        entries = sorted([e for e in entries if isinstance(e, dict) and e.get("date") and e.get("date") != day] + [entry],
+                         key=lambda e: e["date"], reverse=True)[:max(1, FORECAST_TIMING["keep_days"])]
+        write_json_atomic(path, {"junction": name, "time_of_day": f"{clock[:2]}:{clock[2:]}", "entries": entries})
+    return True
+
+
+def timing_of_earlier_day(name, slot):
+    """The signal timing recorded at forecast slot 'slot's time of day on an earlier day (at most
+    forecast_signal_timing.max_age_days back), moved onto the slot's day -> (stage_timing, window_start, window_end,
+    slot_id it was recorded in, description), else None. forecast_signal_timing.match picks the day:
+    same_day_type (default) the latest earlier day of the same kind, weekday or weekend, else the latest earlier day;
+    same_weekday the same weekday, else as same_day_type; previous_day the latest earlier day."""
+    start = slot.get("slot_start")
+    day, clock = _slot_day_clock(slot.get("slot_id"), start)
+    if not day or _epoch_s(start) is None:
+        return None
+    try:
+        with open(os.path.join(SIGNAL_TIMING_DIR, safe_id(name), clock + ".json"), "r", encoding="utf-8") as f:
+            entries = json.load(f).get("entries") or []
+    except (OSError, ValueError, AttributeError):
+        return None
+    d0 = datetime.strptime(day, "%Y-%m-%d").date()
+    cands = []
+    for e in entries:
+        try:
+            d = datetime.strptime(str(e["date"]), "%Y-%m-%d").date()
+            ok = 0 < (d0 - d).days <= FORECAST_TIMING["max_age_days"] and _timing_times(e["stage_timing"])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if ok:
+            cands.append((d, e))
+    if not cands:
+        return None
+    weekend = lambda d: d.weekday() >= 5                                                    # noqa: E731
+    rules = ([lambda d: d.weekday() == d0.weekday()] if FORECAST_TIMING["match"] == "same_weekday" else []) + \
+            ([lambda d: weekend(d) == weekend(d0)] if FORECAST_TIMING["match"] in ("same_weekday", "same_day_type") else []) + \
+            [lambda d: True]
+    pick = next(c for c in ([x for x in cands if r(x[0])] for r in rules) if c)
+    d, e = max(pick, key=lambda x: x[0])
+    shift = int(round((int(_epoch_s(start) * 1000) - int(e["slot_start"])) / 86400000.0)) * 86400000
+    st = {c: ({s: (dict(v, **{k: int(v[k]) + shift for k in ("start_time", "end_time") if v.get(k)})
+                   if isinstance(v, dict) else v) for s, v in cyc.items()} if isinstance(cyc, dict) else cyc)
+          for c, cyc in e["stage_timing"].items()}
+    return (st, int(e["window_start"]) + shift, int(e["window_end"]) + shift, e.get("slot_id"),
+            f"recorded at {clock[:2]}:{clock[2:]} on {e['date']} ({d.strftime('%A')})")
+
+
+def build_signal_timing_library():
+    """Fills SIGNAL_TIMING_DIR from the 5-minute runs still on this PC (vissim_models/5min_*/input_*.json, kept
+    queue_worker.keep_runs_days days), so the forecasts use an earlier day's timing from the first day; days already
+    kept are not changed. Runs once (marker file _built_from_runs)."""
+    marker = os.path.join(SIGNAL_TIMING_DIR, "_built_from_runs")
+    if os.path.exists(marker):
+        return
+    n, runs = 0, []
+    try:
+        runs = sorted(d for d in os.listdir(MODELS_DIR) if d.startswith("5min_") and RUN_FOLDER.match(d))
+        for d in runs:
+            rd = os.path.join(MODELS_DIR, d)
+            try:
+                files = [f for f in os.listdir(rd) if f.startswith("input_") and f.endswith(".json")]
+            except OSError:
+                continue
+            for f in files:
+                try:
+                    with open(os.path.join(rd, f), "r", encoding="utf-8") as fh:
+                        p = json.load(fh)
+                    if isinstance(p, dict) and p.get("junction") and keep_signal_timing(p["junction"], p, only_if_missing=True):
+                        n += 1
+                except Exception:
+                    continue
+        write_json_atomic(marker, {"built_at": now().isoformat(timespec="seconds"), "runs_read": len(runs),
+                                   "timings_added": n})
+        log(f"forecast signal timing: {n} recorded timing(s) kept from {len(runs)} 5-minute run(s) on this PC")
+    except Exception as e:
+        log(f"[WARN] forecast signal timing: could not read the 5-minute runs ({type(e).__name__}: {e})")
+
+
 def forecast_to_payload(msg, name, target_s=None):
     """ATCS 'simulation-forecast' message of one junction -> (simulation-data payload, warnings).
 
-    The counts per stage and vehicle class of the slot simulated (forecast_slot_of) are applied to the junction's
-    latest recorded signal timing ('stage'): scaled to the length of that timing window (same hourly volume) and
+    The counts per stage and vehicle class of the slot simulated (forecast_slot_of) are applied to the signal timing
+    recorded at the slot's time of day on an earlier day (timing_of_earlier_day; the controllers change plan at fixed
+    times), else, until one is kept or with forecast_signal_timing.source "latest", to the junction's latest recorded
+    timing in the message ('stage'): scaled to the length of that timing window (same hourly volume) and
     spaced evenly over it. The forecast has no arrival times, so in the default 'flow' demand mode Vissim generates
     the arrivals itself from the resulting hourly volumes. The payload's 'forecast' block names the slot simulated:
     the forecast-simulation result gives its slot_id and slot start / end, its junctions the slot's simulation_id."""
     fc = msg.get("forecast") if isinstance(msg.get("forecast"), dict) else {}
     stg = msg.get("stage") if isinstance(msg.get("stage"), dict) else {}
-    st = stg.get("stage_timing")
-    if not isinstance(st, dict) or not st:
-        raise RequestError("input", f"{name}: forecast without 'stage.stage_timing' (the signal timing to simulate)")
-    times = [int(v[k]) for c in st.values() if isinstance(c, dict) for v in c.values() if isinstance(v, dict)
-             for k in ("start_time", "end_time") if v.get(k)]
-    if not times:
-        raise RequestError("input", f"{name}: 'stage.stage_timing' has no start/end times")
-    ws, we = int(stg.get("window_start") or min(times)), int(stg.get("window_end") or max(times))
     slot, slot_s, where, warnings = forecast_slot_of(fc, name, target_s)
+    earlier = timing_of_earlier_day(name, slot) if FORECAST_TIMING["source"] != "latest" else None
+    if earlier:
+        st, ws, we, timing_slot, timing_note = earlier
+    else:
+        st = stg.get("stage_timing")
+        if not isinstance(st, dict) or not st:
+            raise RequestError("input", f"{name}: forecast without 'stage.stage_timing' (the signal timing to simulate)")
+        times = _timing_times(st)
+        if not times:
+            raise RequestError("input", f"{name}: 'stage.stage_timing' has no start/end times")
+        ws, we = int(stg.get("window_start") or min(times)), int(stg.get("window_end") or max(times))
+        timing_slot, timing_note = stg.get("slot_id"), "the latest timing, recorded when the forecast was sent"
+        if FORECAST_TIMING["source"] != "latest":
+            clock = _slot_day_clock(slot.get("slot_id"), slot.get("slot_start"))[1]
+            warnings.append(f"{name}: no signal timing recorded at "
+                            + (f"{clock[:2]}:{clock[2:]}" if clock else "the slot's time of day")
+                            + f" on an earlier day yet - the latest recorded timing (slot {timing_slot}) is simulated")
     scale = (we - ws) / 1000.0 / slot_s
     label = f"forecast slot {slot['slot_id']}" if slot.get("slot_id") else "the forecast"
     vcs = slot.get("vehicle_count")
@@ -1423,7 +2502,7 @@ def forecast_to_payload(msg, name, target_s=None):
                "stage_timing": st, "vehicle_count": vc,
                "forecast": {"slot_id": slot.get("slot_id"), "slot_start": slot["slot_start"], "slot_end": slot["slot_end"],
                             "slot_s": slot_s, "slot_from": where, "vehicle_count": vcs,
-                            "signal_timing_from_slot": stg.get("slot_id")}}
+                            "signal_timing_from_slot": timing_slot, "signal_timing": timing_note}}
     return payload, warnings
 
 
@@ -2026,6 +3105,12 @@ class Worker:
         else:
             payload, key = dict(it, junction=name), data_period(it, self.period_s)
             what = f" (period ending {period_label(key, self.period_s)})"
+            try:
+                # for the forecasts of the following days (timing_of_earlier_day); a message that only links to its
+                # data has no stage_timing yet - its timing is kept when the batch loads it (Job.prepare)
+                keep_signal_timing(name, it)
+            except Exception as e:
+                log(f"[WARN] {mode}: signal timing of {name} not kept for the forecasts ({type(e).__name__}: {e})")
         c = self.collectors[mode]
         n = c.add(key, name, payload)
         if n is None:
@@ -2175,6 +3260,7 @@ class Worker:
         days = float(QW.get("keep_runs_days", 3))
         log("  kept            " + (f"{days:g} day(s), older runs are deleted" if days > 0 else "every run (keep_runs_days 0)"))
         log("=" * 78)
+        threading.Thread(target=build_signal_timing_library, daemon=True).start()   # once: timings of the runs on this PC
         threading.Thread(target=self.run_pending, daemon=True).start()
         delay = 3
         while True:

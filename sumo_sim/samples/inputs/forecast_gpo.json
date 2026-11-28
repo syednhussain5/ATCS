@@ -1,0 +1,1020 @@
+{
+ "type": "simulation-forecast",
+ "junction": "GPO Square",
+ "junction_id": "0346232c-576f-4b25-9a6d-849e79184c4e",
+ "stage": {
+  "stage_timing": {
+   "3": {
+    "S2": {
+     "start_time": 1791378913494,
+     "end_time": 1791378934622
+    },
+    "S4": {
+     "start_time": 1791378934623,
+     "end_time": 1791378961779
+    }
+   },
+   "4": {
+    "S1": {
+     "start_time": 1791378961781,
+     "end_time": 1791378981907
+    },
+    "S3": {
+     "start_time": 1791378981909,
+     "end_time": 1791379004021
+    },
+    "S2": {
+     "start_time": 1791379004022,
+     "end_time": 1791379026129
+    },
+    "S4": {
+     "start_time": 1791379026130,
+     "end_time": 1791379047251
+    }
+   },
+   "5": {
+    "S1": {
+     "start_time": 1791379047252,
+     "end_time": 1791379068385
+    },
+    "S3": {
+     "start_time": 1791379068385,
+     "end_time": 1791379090514
+    },
+    "S2": {
+     "start_time": 1791379090515,
+     "end_time": 1791379112644
+    },
+    "S4": {
+     "start_time": 1791379112644,
+     "end_time": 1791379138803
+    }
+   },
+   "6": {
+    "S1": {
+     "start_time": 1791379138805,
+     "end_time": 1791379159928
+    },
+    "S3": {
+     "start_time": 1791379159929,
+     "end_time": 1791379182060
+    },
+    "S2": {
+     "start_time": 1791379182060,
+     "end_time": 1791379204206
+    }
+   }
+  },
+  "window_start": 1791378913494,
+  "window_end": 1791379204206,
+  "slot_id": "2026-10-07 19:25:00"
+ },
+ "forecast": {
+  "interval_sec": 300,
+  "horizon_sec": 7200,
+  "slots": [
+   {
+    "slot_id": "2026-10-07 18:50:00",
+    "slot_start": 1791379200000,
+    "slot_end": 1791379500000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 4,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 18
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 9,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 13,
+      "car": 16,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 32
+     }
+    },
+    "simulation_id": "0346232c-slot-0",
+    "simulation_no": 300
+   },
+   {
+    "slot_id": "2026-10-07 18:55:00",
+    "slot_start": 1791379500000,
+    "slot_end": 1791379800000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 14,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 20
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 10,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 12
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 14,
+      "car": 17,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 34
+     }
+    },
+    "simulation_id": "0346232c-slot-1",
+    "simulation_no": 301
+   },
+   {
+    "slot_id": "2026-10-07 19:00:00",
+    "slot_start": 1791379800000,
+    "slot_end": 1791380100000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 18,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 36
+     }
+    },
+    "simulation_id": "0346232c-slot-2",
+    "simulation_no": 302
+   },
+   {
+    "slot_id": "2026-10-07 19:05:00",
+    "slot_start": 1791380100000,
+    "slot_end": 1791380400000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 20,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 38
+     }
+    },
+    "simulation_id": "0346232c-slot-3",
+    "simulation_no": 303
+   },
+   {
+    "slot_id": "2026-10-07 19:10:00",
+    "slot_start": 1791380400000,
+    "slot_end": 1791380700000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 16,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 22
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 12,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 14
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 7,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S4": {
+      "motorcycle": 16,
+      "car": 21,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 40
+     }
+    },
+    "simulation_id": "0346232c-slot-4",
+    "simulation_no": 304
+   },
+   {
+    "slot_id": "2026-10-07 19:15:00",
+    "slot_start": 1791380700000,
+    "slot_end": 1791381000000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 6,
+      "car": 17,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 24
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 15
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 7,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S4": {
+      "motorcycle": 17,
+      "car": 22,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 42
+     }
+    },
+    "simulation_id": "0346232c-slot-5",
+    "simulation_no": 305
+   },
+   {
+    "slot_id": "2026-10-07 19:20:00",
+    "slot_start": 1791381000000,
+    "slot_end": 1791381300000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 4,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 18
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 9,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 13,
+      "car": 16,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 32
+     }
+    },
+    "simulation_id": "0346232c-slot-6",
+    "simulation_no": 306
+   },
+   {
+    "slot_id": "2026-10-07 19:25:00",
+    "slot_start": 1791381300000,
+    "slot_end": 1791381600000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 14,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 20
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 10,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 12
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 14,
+      "car": 17,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 34
+     }
+    },
+    "simulation_id": "0346232c-slot-7",
+    "simulation_no": 307
+   },
+   {
+    "slot_id": "2026-10-07 19:30:00",
+    "slot_start": 1791381600000,
+    "slot_end": 1791381900000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 18,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 36
+     }
+    },
+    "simulation_id": "0346232c-slot-8",
+    "simulation_no": 308
+   },
+   {
+    "slot_id": "2026-10-07 19:35:00",
+    "slot_start": 1791381900000,
+    "slot_end": 1791382200000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 20,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 38
+     }
+    },
+    "simulation_id": "0346232c-slot-9",
+    "simulation_no": 309
+   },
+   {
+    "slot_id": "2026-10-07 19:40:00",
+    "slot_start": 1791382200000,
+    "slot_end": 1791382500000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 16,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 22
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 12,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 14
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 7,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S4": {
+      "motorcycle": 16,
+      "car": 21,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 40
+     }
+    },
+    "simulation_id": "0346232c-slot-10",
+    "simulation_no": 310
+   },
+   {
+    "slot_id": "2026-10-07 19:45:00",
+    "slot_start": 1791382500000,
+    "slot_end": 1791382800000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 6,
+      "car": 17,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 24
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 15
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 7,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S4": {
+      "motorcycle": 17,
+      "car": 22,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 42
+     }
+    },
+    "simulation_id": "0346232c-slot-11",
+    "simulation_no": 311
+   },
+   {
+    "slot_id": "2026-10-07 19:50:00",
+    "slot_start": 1791382800000,
+    "slot_end": 1791383100000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 4,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 18
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 9,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 13,
+      "car": 16,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 32
+     }
+    },
+    "simulation_id": "0346232c-slot-12",
+    "simulation_no": 312
+   },
+   {
+    "slot_id": "2026-10-07 19:55:00",
+    "slot_start": 1791383100000,
+    "slot_end": 1791383400000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 14,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 20
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 10,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 12
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 14,
+      "car": 17,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 34
+     }
+    },
+    "simulation_id": "0346232c-slot-13",
+    "simulation_no": 313
+   },
+   {
+    "slot_id": "2026-10-07 20:00:00",
+    "slot_start": 1791383400000,
+    "slot_end": 1791383700000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 18,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 36
+     }
+    },
+    "simulation_id": "0346232c-slot-14",
+    "simulation_no": 314
+   },
+   {
+    "slot_id": "2026-10-07 20:05:00",
+    "slot_start": 1791383700000,
+    "slot_end": 1791384000000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 20,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 38
+     }
+    },
+    "simulation_id": "0346232c-slot-15",
+    "simulation_no": 315
+   },
+   {
+    "slot_id": "2026-10-07 20:10:00",
+    "slot_start": 1791384000000,
+    "slot_end": 1791384300000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 16,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 22
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 12,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 14
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 7,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S4": {
+      "motorcycle": 16,
+      "car": 21,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 40
+     }
+    },
+    "simulation_id": "0346232c-slot-16",
+    "simulation_no": 316
+   },
+   {
+    "slot_id": "2026-10-07 20:15:00",
+    "slot_start": 1791384300000,
+    "slot_end": 1791384600000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 6,
+      "car": 17,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 24
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 15
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 7,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S4": {
+      "motorcycle": 17,
+      "car": 22,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 42
+     }
+    },
+    "simulation_id": "0346232c-slot-17",
+    "simulation_no": 317
+   },
+   {
+    "slot_id": "2026-10-07 20:20:00",
+    "slot_start": 1791384600000,
+    "slot_end": 1791384900000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 4,
+      "car": 13,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 18
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 9,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 11
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 13,
+      "car": 16,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 32
+     }
+    },
+    "simulation_id": "0346232c-slot-18",
+    "simulation_no": 318
+   },
+   {
+    "slot_id": "2026-10-07 20:25:00",
+    "slot_start": 1791384900000,
+    "slot_end": 1791385200000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 14,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 20
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 10,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 12
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 5,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 9
+     },
+     "S4": {
+      "motorcycle": 14,
+      "car": 17,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 34
+     }
+    },
+    "simulation_id": "0346232c-slot-19",
+    "simulation_no": 319
+   },
+   {
+    "slot_id": "2026-10-07 20:30:00",
+    "slot_start": 1791385200000,
+    "slot_end": 1791385500000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 18,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 36
+     }
+    },
+    "simulation_id": "0346232c-slot-20",
+    "simulation_no": 320
+   },
+   {
+    "slot_id": "2026-10-07 20:35:00",
+    "slot_start": 1791385500000,
+    "slot_end": 1791385800000,
+    "available": true,
+    "vehicle_count": {
+     "S1": {
+      "motorcycle": 5,
+      "car": 15,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 21
+     },
+     "S2": {
+      "motorcycle": 1,
+      "car": 11,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 13
+     },
+     "S3": {
+      "motorcycle": 3,
+      "car": 6,
+      "truck": 1,
+      "bus": 0,
+      "emergency_vehicle": 0,
+      "total": 10
+     },
+     "S4": {
+      "motorcycle": 15,
+      "car": 20,
+      "truck": 1,
+      "bus": 2,
+      "emergency_vehicle": 0,
+      "total": 38
+     }
+    },
+    "simulation_id": "0346232c-slot-21",
+    "simulation_no": 321
+   },
+   {
+    "slot_id": "2026-10-07 20:40:00",
+    "slot_start": 1791385800000,
+    "slot_end": 1791386100000,
+    "available": false,
+    "vehicle_count": {},
+    "simulation_id": "0346232c-slot-22",
+    "simulation_no": 322
+   },
+   {
+    "slot_id": "2026-10-07 20:45:00",
+    "slot_start": 1791386100000,
+    "slot_end": 1791386400000,
+    "available": false,
+    "vehicle_count": {},
+    "simulation_id": "0346232c-slot-23",
+    "simulation_no": 323
+   }
+  ]
+ }
+}

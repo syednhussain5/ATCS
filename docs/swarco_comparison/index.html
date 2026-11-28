@@ -1,0 +1,268 @@
+<title>Katomaran ATCS vs Swarco MyCity</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; comparison tables in scroll boxes; each topic gets an "ours | swarco" screenshot pair */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#1b2230; --muted:#5c6678; --line:#dde1e8;
+  --ours:#0f7a5c; --ours-soft:#e3f4ee; --sw:#b86a00; --sw-soft:#fbf0dd; --gap:#b4232f; --gap-soft:#fbe7e9;
+  --both:#3b5bb5; --both-soft:#e7ecf8;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --surface:#1a2029; --fg:#e6e9ef; --muted:#9aa4b5; --line:#2c3441;
+  --ours:#4cc79d; --ours-soft:#173328; --sw:#f0a83c; --sw-soft:#3a2a12; --gap:#f07a83; --gap-soft:#3a1d21;
+  --both:#8aa6f0; --both-soft:#1e2740; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --surface:#1a2029; --fg:#e6e9ef; --muted:#9aa4b5; --line:#2c3441;
+  --ours:#4cc79d; --ours-soft:#173328; --sw:#f0a83c; --sw-soft:#3a2a12; --gap:#f07a83; --gap-soft:#3a1d21;
+  --both:#8aa6f0; --both-soft:#1e2740; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:44px}
+h1{font-size:30px;line-height:1.2;margin:0;text-wrap:balance;font-weight:700}
+h2{font-size:21px;margin:0;text-wrap:balance;font-weight:600}
+h3{font-size:16px;margin:0;font-weight:600}
+p{margin:0;max-width:74ch}
+.lead{color:var(--muted)}
+header{display:flex;flex-direction:column;gap:12px}
+.meta{font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.04em}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.p-ours{background:var(--ours-soft);color:var(--ours)}
+.p-sw{background:var(--sw-soft);color:var(--sw)}
+.p-gap{background:var(--gap-soft);color:var(--gap)}
+.p-both{background:var(--both-soft);color:var(--both)}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.stat b{font-size:28px;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{color:var(--muted);font-size:13px}
+.s-ours b{color:var(--ours)} .s-sw b{color:var(--sw)} .s-both b{color:var(--both)}
+section{display:flex;flex-direction:column;gap:16px}
+.sec-head{display:flex;flex-direction:column;gap:6px}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;width:17%}
+td.ex{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.no{color:var(--gap);font-weight:600}
+.part{color:var(--sw);font-weight:600}
+.pair{display:flex;flex-direction:column;gap:10px}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:760px){.shots{grid-template-columns:1fr}}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+figure a{display:block;line-height:0}
+figure img{width:100%;height:auto;display:block}
+figcaption{padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line)}
+figcaption .pill{align-self:flex-start}
+.empty{display:flex;align-items:center;justify-content:center;min-height:160px;padding:16px;text-align:center;color:var(--muted);font-size:13px;background:repeating-linear-gradient(135deg,var(--bg) 0 10px,var(--surface) 10px 20px)}
+.note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--gap);border-radius:8px;padding:12px 14px;font-size:14px}
+.note.amber{border-left-color:var(--sw)}
+a{color:var(--both)}
+a:focus-visible{outline:2px solid var(--both);outline-offset:2px}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="meta">NAGPUR IITMS · PILOT REVIEW 17–18 NOV 2026 · 4 RECORDINGS (~10.5 H) · OUR APP CHECKED 19 NOV 2026</div>
+  <h1>Katomaran ATCS vs Swarco MyCity</h1>
+  <p class="lead">A feature-by-feature comparison of our ATCS web app (atcs.itms.katomaran.co.in) with what Swarco demonstrated in the pilot meetings: MyCity, the imFlow prediction module, the controller web interface and the TC-PC configuration tool. Swarco screenshots are frames from the recordings. Our screenshots and numbers are from the live app.</p>
+  <div class="legend">
+    <span class="pill p-ours">Ours ahead</span>
+    <span class="pill p-sw">Swarco ahead</span>
+    <span class="pill p-both">Equal / split</span>
+    <span class="pill p-gap">Missing in ours</span>
+  </div>
+</header>
+
+<div class="summary">
+  <div class="stat s-ours"><b>13</b><span>things we have that Swarco did not show</span></div>
+  <div class="stat s-sw"><b>14</b><span>things Swarco showed that we lack, fully or partly</span></div>
+  <div class="stat s-both"><b>12</b><span>features both have, compared head to head</span></div>
+</div>
+
+<!-- ============ 1 HEAD TO HEAD ============ -->
+<section>
+  <div class="sec-head">
+    <h2>1. Features both products have</h2>
+    <p class="lead">The verdict says whose version is stronger. Screenshot pairs follow the table.</p>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Feature</th><th>Our ATCS</th><th>Swarco MyCity</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>Time-space / green-wave diagram</td>
+        <td>Per corridor, forward and opposite, distance axis (Ladies Club → GPO, 0–442 m), stage bars per junction, arrival-time badges, 30/60/120 min window.</td>
+        <td>Green Wave Graph with bands, recorded live (Reset/Stop). The client rejected it because the stage timings are not visible and the format isn't standard.</td>
+        <td><span class="pill p-ours">Ours ahead</span></td></tr>
+      <tr><td>Cycle and stage history</td>
+        <td>Stage Split: cycle-by-cycle stage durations (Ladies Club Sq: 18 cycles, avg 95 s). Cycles &amp; Offset: cycle length per junction.</td>
+        <td>Smart Intersection: stage bars per cycle with predicted vs actual cycle lines and a Level of Service toggle.</td>
+        <td><span class="pill p-sw">Swarco ahead</span></td></tr>
+      <tr><td>Traffic counts</td>
+        <td>PCU volume and vehicle classes (Raja Rani Sq, 2 h: 6,520.6 PCU · 6,429 two-wheelers · 3,669 cars · 175 heavy), stage flow, saturation.</td>
+        <td>Vehicle data logger: count and occupancy per detector (DL1–DL8), 5-min steps, export. No speed or vehicle classes.</td>
+        <td><span class="pill p-both">Split</span></td></tr>
+      <tr><td>Traffic prediction</td>
+        <td>Simulation → Forecast: 5 min to 2 h horizon. Flow 6,184 veh/h, speed 39.5 km/h, queue 34 veh, travel time 43.1 s. Demand curve with confidence band, per-junction LOS and V/C.</td>
+        <td>imFlow: 3 h volume forecast with a 90% band for each detector, plus a predicted stage/cycle timeline.</td>
+        <td><span class="pill p-both">Split</span> ours richer KPIs, Swarco predicts signal timing</td></tr>
+      <tr><td>Coordination settings</td>
+        <td>Settings → ATCS Override: base cycle 100 s, intergreen 5 s, offset per junction (Raja Rani 91 s, GPO 32 s), stage bounds 20–30 s, stage order, priority stages.</td>
+        <td>TC-PC: offset matrix, coordination paths with distance and speed, min/max cycle, adaptive/fixed mode.</td>
+        <td><span class="pill p-both">Roughly equal</span> Swarco adds speed/distance paths</td></tr>
+      <tr><td>Plans and schedules</td>
+        <td>Settings → Plans (Fixed, VA, 4 stages), Plan Windows, Schedules.</td>
+        <td>Plan and situation picker, plan source (clock/forced), calendar.</td>
+        <td><span class="pill p-both">Roughly equal</span></td></tr>
+      <tr><td>Signal control commands</td>
+        <td>Turn off, Flash, All Red, Man On, Reset Faults, a safety lock switch, live signal heads, stage timings and 4 approach cameras on one screen.</td>
+        <td>On, Off, Flash, Fixed, Local, Man On, Man Shift, Reset Faults, Reset Det Faults.</td>
+        <td><span class="pill p-sw">Swarco ahead</span> on commands</td></tr>
+      <tr><td>Reports</td>
+        <td>18 report types: mode/stage/cycle switching, detector failure, event, plan/mode change, count &amp; classification, lamp status, asset, conflict, junction performance, corridor performance, corridor cycle time.</td>
+        <td>Event, detector, lamp, plan and command logs, plus intersection and per-stage performance, as PDF/CSV. 24 h behind, which the client flagged.</td>
+        <td><span class="pill p-ours">Ours broader</span> (live-ness and export to verify)</td></tr>
+      <tr><td>Simulation</td>
+        <td>Simulation Studio: scenarios (Rainy Day, Festive ×1.5, vehicle and direction mix), strategies, runs, profiles, comparison. PTV Vissim worker and a 3D replay.</td>
+        <td>PTV Vissim running the real Swarco controller logic in the loop.</td>
+        <td><span class="pill p-ours">Ours ahead</span> on tooling, Swarco on controller fidelity</td></tr>
+      <tr><td>Device health</td>
+        <td>Network: 35 devices · 34 online · 74.3% availability · uptime % per device and a 7-day trend.</td>
+        <td>Device tree with status ticks; panel with IP, MAC, heartbeat, plan source, ring status, active alarms.</td>
+        <td><span class="pill p-both">Split</span></td></tr>
+      <tr><td>City map</td>
+        <td>Monitoring map: status mode and control mode.</td>
+        <td>Map with area tree, search, edit/move/hide device.</td>
+        <td><span class="pill p-both">Roughly equal</span></td></tr>
+      <tr><td>Level of Service</td>
+        <td>Corridor LOS (HCM urban street): Ladies to GPO = LOS A; LOS B in the 3D replay window.</td>
+        <td>LoS per intersection per cycle, in the graph and the PDF.</td>
+        <td><span class="pill p-both">Roughly equal</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="pair"><h3>Time-space diagram</h3><div class="shots">
+    <figure><a href="img/our_tsd.jpg" target="_blank" rel="noopener"><img src="img/our_tsd.jpg" alt="Our time-space diagram" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Graphs: stage bars at each junction, arrival time badge, green band across 442 m.</figcaption></figure>
+    <figure><a href="img/sw_green_wave.png" target="_blank" rel="noopener"><img src="img/sw_green_wave.png" alt="Swarco green wave graph" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>Green Wave Graph: bands only, no stage timings. The client asked for the standard format.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Cycle and stage history</h3><div class="shots">
+    <figure><a href="img/our_stage_split.jpg" target="_blank" rel="noopener"><img src="img/our_stage_split.jpg" alt="Our stage split chart" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Stage Split: S1–S4 per cycle, 18 cycles, avg 95 s.</figcaption></figure>
+    <figure><a href="img/sw_smart_intersection.png" target="_blank" rel="noopener"><img src="img/sw_smart_intersection.png" alt="Swarco Smart Intersection statistics" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>Smart Intersection: stage bars plus predicted vs actual cycle lines.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Traffic counts</h3><div class="shots">
+    <figure><a href="img/our_traffic_flow.jpg" target="_blank" rel="noopener"><img src="img/our_traffic_flow.jpg" alt="Our traffic flow page" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Traffic Flow: PCU, classes, flow per stage.</figcaption></figure>
+    <figure><a href="img/sw_data_logger.png" target="_blank" rel="noopener"><img src="img/sw_data_logger.png" alt="Swarco vehicle data logger" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>Vehicle data logger: 5-min counts per detector over two days.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Traffic prediction</h3><div class="shots">
+    <figure><a href="img/our_forecast.jpg" target="_blank" rel="noopener"><img src="img/our_forecast.jpg" alt="Our corridor forecast" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Forecast for Ladies to GPO (30 min): KPIs, demand curve, per-junction LOS and V/C.</figcaption></figure>
+    <figure><a href="img/sw_imflow.png" target="_blank" rel="noopener"><img src="img/sw_imflow.png" alt="Swarco imFlow predictions" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>imFlow: volume forecast band and predicted stage timeline.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Coordination settings</h3><div class="shots">
+    <figure><a href="img/our_atcs_override.jpg" target="_blank" rel="noopener"><img src="img/our_atcs_override.jpg" alt="Our ATCS override settings" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>ATCS Override: base cycle, offsets, stage bounds, stage order, priority stages.</figcaption></figure>
+    <figure><a href="img/sw_tcpc_sync.png" target="_blank" rel="noopener"><img src="img/sw_tcpc_sync.png" alt="Swarco TC-PC synchronization settings" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>TC-PC: green-wave path and group synchronization (offset) matrix.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Signal control</h3><div class="shots">
+    <figure><a href="img/our_signal_control.jpg" target="_blank" rel="noopener"><img src="img/our_signal_control.jpg" alt="Our signal control page" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Signal Control: live heads, locked command panel, current stage, cameras.</figcaption></figure>
+    <figure><a href="img/sw_controller.png" target="_blank" rel="noopener"><img src="img/sw_controller.png" alt="Swarco controller web interface" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>Controller web UI: Fixed, Local, Man Shift, Reset Det Faults.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Reports</h3><div class="shots">
+    <figure><a href="img/our_reports.jpg" target="_blank" rel="noopener"><img src="img/our_reports.jpg" alt="Our report types list" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Reports: 18 report types in two groups.</figcaption></figure>
+    <figure><a href="img/sw_itc_reports.png" target="_blank" rel="noopener"><img src="img/sw_itc_reports.png" alt="Swarco ITC reports dialog" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>ITC Reports: five log types and two performance reports.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Simulation</h3><div class="shots">
+    <figure><a href="img/our_sim_scenarios.jpg" target="_blank" rel="noopener"><img src="img/our_sim_scenarios.jpg" alt="Our simulation scenarios" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Simulation Studio: demand scenarios with multipliers, events, vehicle and direction mix.</figcaption></figure>
+    <figure><div class="empty">Swarco showed PTV Vissim with the controller logic in the loop. In the recording that part only has narrow frames with live captions, so it isn't reproduced here.</div><figcaption><span class="pill p-sw">Swarco</span>Vissim, controller in the loop.</figcaption></figure>
+  </div></div>
+
+  <div class="pair"><h3>Device health and map</h3><div class="shots">
+    <figure><a href="img/our_network.jpg" target="_blank" rel="noopener"><img src="img/our_network.jpg" alt="Our network analytics" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Network: device mix, availability, uptime per device.</figcaption></figure>
+    <figure><a href="img/sw_map.png" target="_blank" rel="noopener"><img src="img/sw_map.png" alt="Swarco MyCity map with item panel" loading="lazy"></a><figcaption><span class="pill p-sw">Swarco</span>MyCity map with area tree and a device panel (IP, MAC, heartbeat).</figcaption></figure>
+  </div></div>
+</section>
+
+<!-- ============ 2 OURS ONLY ============ -->
+<section>
+  <div class="sec-head">
+    <h2>2. What we have and Swarco doesn't</h2>
+    <p class="lead">None of these appeared in Swarco's demo. Several are things the client asked Swarco for.</p>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Feature</th><th>Our ATCS (example)</th><th>Swarco</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>Standard time-space diagram</td><td class="ex">Stage bars + green band + arrival badge, both directions</td><td class="no">Not standard</td><td>The client rejected Swarco's graph for this reason.</td></tr>
+      <tr><td>Vehicle classification</td><td class="ex">2W 6,429 · Cars 3,669 · Heavy 175 · Emergency 0</td><td class="no">No</td><td>An RFP clause. Swarco said it would be "integrated later".</td></tr>
+      <tr><td>Volume in PCU</td><td class="ex">6,520.6 PCU · peak 138.2 · avg 68</td><td class="no">Raw counts</td><td>Indian signal design uses PCU.</td></tr>
+      <tr><td>Corridor speed and travel time</td><td class="ex">34.7 km/h · delay 9.0 s · travel time 49.9 s</td><td class="no">No</td><td>Swarco was marked "speed not shown".</td></tr>
+      <tr><td>Green-wave efficiency and stops</td><td class="ex">83.9% efficiency · 0.2 stops/veh</td><td class="no">No</td><td>Shows the green wave works, beyond just drawing it.</td></tr>
+      <tr><td>Emissions and fuel</td><td class="ex">CO₂ 71.6 kg/h · fuel 29.0 L/h · NOx 367.7 g/h · PM 20.44 g/h</td><td class="no">No</td><td>Environmental reporting for the city.</td></tr>
+      <tr><td>Queue by direction over time</td><td class="ex">Queue EB / WB in metres next to travel time</td><td class="part">Max queue per lane</td><td>Shows when the corridor builds up.</td></tr>
+      <tr><td>3D corridor replay</td><td class="ex">Ladies to GPO: LOS B · 51.8 s · 32.9 km/h · 85% arrivals on green</td><td class="no">No</td><td>Strong for demos and for the Commissioner.</td></tr>
+      <tr><td>Green corridor (emergency route)</td><td class="ex">"PA testing": Ladies Club [S1] → GPO [S2] → Raja Rani [S1] → Ahinsa [S1], Execute</td><td class="no">Not shown</td><td>Ambulance and VIP routes at the press of a button.</td></tr>
+      <tr><td>Scenario simulation</td><td class="ex">Festive Demand ×1.5 · Rainy Day ×0.8 · vehicle and direction mix</td><td class="no">No</td><td>Test plans before events.</td></tr>
+      <tr><td>Video wall and cameras in control</td><td class="ex">Live Wall: 20 approach cameras · 4 streams on Signal Control</td><td class="part">Separate camera UI</td><td>The operator sees the effect of each command.</td></tr>
+      <tr><td>Network uptime analytics</td><td class="ex">35 devices · 34 online · 74.3% availability · 7-day trend</td><td class="no">Status ticks only</td><td>SLA tracking.</td></tr>
+      <tr><td>One web app, with users and roles</td><td class="ex">Monitoring, control, analytics, reports, simulation, settings</td><td class="no">4 tools</td><td>Swarco needs MyCity, controller UI, TC-PC desktop and a camera UI.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="shots">
+    <figure><a href="img/our_performance.jpg" target="_blank" rel="noopener"><img src="img/our_performance.jpg" alt="Our corridor performance" loading="lazy"></a><figcaption><span class="pill p-ours">Only ours</span>Performance: speed, delay, travel time, green-wave efficiency, stops, LOS.</figcaption></figure>
+    <figure><a href="img/our_emissions.jpg" target="_blank" rel="noopener"><img src="img/our_emissions.jpg" alt="Our emissions panel" loading="lazy"></a><figcaption><span class="pill p-ours">Only ours</span>Emissions: CO₂, fuel, NOx, CO, PM, HC, and the trend.</figcaption></figure>
+    <figure><a href="img/our_3d.jpg" target="_blank" rel="noopener"><img src="img/our_3d.jpg" alt="Our 3D simulation replay" loading="lazy"></a><figcaption><span class="pill p-ours">Only ours</span>3D replay with measured LOS, travel time, arrivals on green.</figcaption></figure>
+    <figure><a href="img/our_green_corridor.jpg" target="_blank" rel="noopener"><img src="img/our_green_corridor.jpg" alt="Our green corridor list" loading="lazy"></a><figcaption><span class="pill p-ours">Only ours</span>Green Corridor: sequenced routes, executed in one click.</figcaption></figure>
+    <figure><a href="img/our_live_wall.jpg" target="_blank" rel="noopener"><img src="img/our_live_wall.jpg" alt="Our live camera wall" loading="lazy"></a><figcaption><span class="pill p-ours">Only ours</span>Live Wall: all 20 approach cameras. Several were offline or still connecting during the check.</figcaption></figure>
+    <figure><a href="img/our_cycles.jpg" target="_blank" rel="noopener"><img src="img/our_cycles.jpg" alt="Our cycles and offset chart" loading="lazy"></a><figcaption><span class="pill p-ours">Ours</span>Cycles &amp; Offset: cycle length of both junctions overlaid per corridor.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============ 3 SWARCO ONLY ============ -->
+<section>
+  <div class="sec-head">
+    <h2>3. What Swarco has and we don't</h2>
+    <p class="lead">Ordered by priority. The first group was argued over as RFP compliance points in the meeting.</p>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Feature</th><th>Swarco (example from the demo)</th><th>Ours today</th><th>Priority</th></tr></thead>
+    <tbody>
+      <tr><td>Master / critical junction</td><td class="ex">Shraddhanandpeth = master; LAD Sq takes over when its demand is higher</td><td class="no">Missing</td><td><span class="pill p-gap">High · RFP</span></td></tr>
+      <tr><td>Common corridor cycle panel</td><td class="ex">Running 110 s; requests per junction 117 / 92 / 119 s; base counter</td><td class="part">Base cycle setting only</td><td><span class="pill p-gap">High · RFP</span></td></tr>
+      <tr><td>Cycle configured / predicted / suggested</td><td class="ex">Per cycle: conf. 82 s · pred. 84 s · sug. 87 s</td><td class="no">Missing</td><td><span class="pill p-gap">High · RFP</span></td></tr>
+      <tr><td>Per-lane X, capacity, delay, queue</td><td class="ex">X 0.73 · 194 veh/h · 42.6 s/veh · max queue 7 veh</td><td class="part">Per stage / junction</td><td><span class="pill p-gap">High · RFP</span></td></tr>
+      <tr><td>Predicted signal timeline</td><td class="ex">imFlow: next stage and cycle durations on a timeline</td><td class="part">Demand forecast only</td><td><span class="pill p-gap">High</span></td></tr>
+      <tr><td>Detector status board</td><td class="ex">DL1–DL25 ON/OFF with counts, software flags, I/O status</td><td class="no">Missing</td><td><span class="pill p-sw">Medium</span></td></tr>
+      <tr><td>Force detectors</td><td class="ex">Force all on / off / unforce all</td><td class="no">Missing</td><td><span class="pill p-sw">Medium</span></td></tr>
+      <tr><td>Detector fault timers</td><td class="ex">Stuck ON 1 h → fault; stuck OFF 8 h → fault</td><td class="part">Failure report, no timer setup</td><td><span class="pill p-sw">Medium</span></td></tr>
+      <tr><td>Extra control commands</td><td class="ex">Fixed, Local, Man Shift, Reset Det Faults</td><td class="no">Missing</td><td><span class="pill p-sw">Medium</span></td></tr>
+      <tr><td>Live lamp, mains, temperature</td><td class="ex">"Lamp mains switched ON", temperature tab, ring status</td><td class="part">Lamp status report only</td><td><span class="pill p-sw">Medium</span></td></tr>
+      <tr><td>Per-detector data logger</td><td class="ex">Count/occupancy per DL, 5-min steps, period and total views, export</td><td class="part">Per stage, no occupancy</td><td><span class="pill p-sw">Medium</span></td></tr>
+      <tr><td>Device detail panel on map</td><td class="ex">IP, MAC, heartbeat 300 s, plan source, quick command</td><td class="part">Partial</td><td><span class="pill p-both">Low</span></td></tr>
+      <tr><td>Junction layout editor</td><td class="ex">Lanes, detectors, intergreen matrix drawn on satellite image</td><td class="part">Single intergreen value</td><td><span class="pill p-both">Low</span></td></tr>
+      <tr><td>Vissim with real controller logic</td><td class="ex">Controller logic drives simulated signals</td><td class="no">Missing</td><td><span class="pill p-both">Low</span></td></tr>
+    </tbody>
+  </table></div>
+  <div class="shots">
+    <figure><a href="img/sw_smart_corridor.png" target="_blank" rel="noopener"><img src="img/sw_smart_corridor.png" alt="Swarco Smart Corridor status" loading="lazy"></a><figcaption><span class="pill p-gap">We lack</span>Smart Corridor status: master mode, common cycle, each junction's cycle request.</figcaption></figure>
+    <figure><a href="img/sw_lane_tooltip.png" target="_blank" rel="noopener"><img src="img/sw_lane_tooltip.png" alt="Swarco per-lane tooltip" loading="lazy"></a><figcaption><span class="pill p-gap">We lack</span>Per-lane X, capacity, delay and max queue on the junction drawing.</figcaption></figure>
+    <figure><a href="img/sw_perf_pdf.png" target="_blank" rel="noopener"><img src="img/sw_perf_pdf.png" alt="Swarco intersection performance PDF" loading="lazy"></a><figcaption><span class="pill p-gap">We lack</span>Cycle conf / pred / sug with X and LoS for every cycle.</figcaption></figure>
+    <figure><a href="img/sw_detector_status.png" target="_blank" rel="noopener"><img src="img/sw_detector_status.png" alt="Swarco detector status board" loading="lazy"></a><figcaption><span class="pill p-gap">We lack</span>Live detector logic board and software flags.</figcaption></figure>
+    <figure><a href="img/sw_tcpc_layout.png" target="_blank" rel="noopener"><img src="img/sw_tcpc_layout.png" alt="Swarco TC-PC layout editor" loading="lazy"></a><figcaption><span class="pill p-gap">We lack</span>Junction layout editor with detectors and coordination paths.</figcaption></figure>
+    <figure><a href="img/sw_event_log.png" target="_blank" rel="noopener"><img src="img/sw_event_log.png" alt="Swarco event log export" loading="lazy"></a><figcaption><span class="pill p-both">Check ours</span>Controller event log as CSV (lamp mains, power-up, failure mode). Our Event Report may cover this.</figcaption></figure>
+    <figure><a href="img/sw_tcpc_corridor.png" target="_blank" rel="noopener"><img src="img/sw_tcpc_corridor.png" alt="Swarco smart corridor configuration" loading="lazy"></a><figcaption><span class="pill p-both">Partial in ours</span>Smart corridor setup: min/max cycle, adaptive mode, fixed cycle length.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>4. Gaps on both sides, and our own issues</h2>
+  <div class="note amber"><p><b>Data fusion and vehicle trajectories (RFP):</b> Swarco said they fuse no data except detector data. We don't have this either.</p></div>
+  <div class="note amber"><p><b>Real-time reports (RFP):</b> Swarco's reports run 24 h behind and the client wants them up to the minute. Confirm ours run to "now" and export PDF/CSV, then use it as a selling point.</p></div>
+  <div class="note"><p><b>Problems seen in our app on 19 Nov:</b> opening /traffic or /alerts signs the user out. The Dashboard and Monitoring map stayed on "Loading…". Most Live Wall and Signal Control cameras showed "Connecting…" and 5 were offline. In Forecast, the current-data line ends at 12:30 while "Now" is 12:50, a 20-minute data gap.</p></div>
+</section>
+</div>

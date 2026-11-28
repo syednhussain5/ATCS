@@ -9,20 +9,20 @@
     "start": "2026-10-02T17:00:00+05:30",
     "end": "2026-10-02T17:07:20+05:30"
   },
-  "timestamp": "2026-10-05T11:25:18+05:30",
+  "timestamp": "2026-11-20T02:00:31+05:30",
   "network": {
-    "vehicles_completed": 339,
+    "vehicles_completed": 2832,
     "vehicles_in_network_at_end": 117,
     "vehicles_unable_to_enter": 0,
     "avg_delay_s": 53.4,
     "stopped_delay_s": 41.3,
     "stops_per_vehicle": 0.98,
     "avg_speed_kmh": 19.2,
-    "total_travel_time_veh_hours": 13.56,
-    "total_delay_veh_hours": 6.77,
-    "total_stopped_delay_veh_hours": 5.23,
-    "total_stops": 447,
-    "total_distance_veh_km": 259.9,
+    "total_travel_time_veh_hours": 113.28,
+    "total_delay_veh_hours": 56.56,
+    "total_stopped_delay_veh_hours": 43.69,
+    "total_stops": 3734,
+    "total_distance_veh_km": 2171.2,
     "unable_to_enter_delay_veh_hours": 0.0,
     "emissions": {
       "fuel_l_h": 342.99,
@@ -71,10 +71,134 @@
       "junction_controller_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
       "simulation_id": null,
       "junction": "Ladies Club Square",
+      "pcu_window_s": 3600,
       "demand_veh_h": 1963.6,
-      "demand_pcu_h": 2528.0,
+      "demand_pcu": 2514.0,
+      "capacity_pcu": 4480.5,
+      "demand_series": [
+        {
+          "from": "2026-10-02T17:00:00+05:30",
+          "to": "2026-10-02T17:01:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 27,
+          "vehicles_per_hour": 1620.0,
+          "pcu": 36.0,
+          "vehicle_mix": {
+            "two_wheeler": 2,
+            "car": 8,
+            "auto": 0,
+            "bus": 10,
+            "truck": 7
+          }
+        },
+        {
+          "from": "2026-10-02T17:01:00+05:30",
+          "to": "2026-10-02T17:02:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 44,
+          "vehicles_per_hour": 2640.0,
+          "pcu": 56.0,
+          "vehicle_mix": {
+            "two_wheeler": 7,
+            "car": 10,
+            "auto": 0,
+            "bus": 14,
+            "truck": 13
+          }
+        },
+        {
+          "from": "2026-10-02T17:02:00+05:30",
+          "to": "2026-10-02T17:03:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 28,
+          "vehicles_per_hour": 1680.0,
+          "pcu": 34.6,
+          "vehicle_mix": {
+            "two_wheeler": 4,
+            "car": 9,
+            "auto": 0,
+            "bus": 7,
+            "truck": 8
+          }
+        },
+        {
+          "from": "2026-10-02T17:03:00+05:30",
+          "to": "2026-10-02T17:04:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 35,
+          "vehicles_per_hour": 2100.0,
+          "pcu": 47.0,
+          "vehicle_mix": {
+            "two_wheeler": 2,
+            "car": 11,
+            "auto": 0,
+            "bus": 10,
+            "truck": 12
+          }
+        },
+        {
+          "from": "2026-10-02T17:04:00+05:30",
+          "to": "2026-10-02T17:05:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 28,
+          "vehicles_per_hour": 1680.0,
+          "pcu": 34.0,
+          "vehicle_mix": {
+            "two_wheeler": 3,
+            "car": 12,
+            "auto": 0,
+            "bus": 6,
+            "truck": 7
+          }
+        },
+        {
+          "from": "2026-10-02T17:05:00+05:30",
+          "to": "2026-10-02T17:06:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 38,
+          "vehicles_per_hour": 2280.0,
+          "pcu": 49.4,
+          "vehicle_mix": {
+            "two_wheeler": 3,
+            "car": 13,
+            "auto": 0,
+            "bus": 11,
+            "truck": 11
+          }
+        },
+        {
+          "from": "2026-10-02T17:06:00+05:30",
+          "to": "2026-10-02T17:07:00+05:30",
+          "duration_s": 60.0,
+          "vehicles": 30,
+          "vehicles_per_hour": 1800.0,
+          "pcu": 39.0,
+          "vehicle_mix": {
+            "two_wheeler": 3,
+            "car": 9,
+            "auto": 0,
+            "bus": 8,
+            "truck": 10
+          }
+        },
+        {
+          "from": "2026-10-02T17:07:00+05:30",
+          "to": "2026-10-02T17:07:20+05:30",
+          "duration_s": 20.0,
+          "vehicles": 10,
+          "vehicles_per_hour": 1800.0,
+          "pcu": 13.0,
+          "vehicle_mix": {
+            "two_wheeler": 1,
+            "car": 3,
+            "auto": 0,
+            "bus": 4,
+            "truck": 2
+          }
+        }
+      ],
       "throughput_veh_h": 1947.2,
-      "throughput_pcu_h": 2518.0,
+      "throughput_pcu": 2504.3,
       "avg_delay_s": 38.8,
       "los": "D",
       "stopped_delay_s": 27.7,
@@ -87,7 +211,7 @@
       "cycle_s": 120.0,
       "cycle_min_s": 120.0,
       "cycle_max_s": 120.0,
-      "cycles": 3,
+      "cycles": 30,
       "cycle_failures": 0,
       "vehicles_unable_to_enter": 0,
       "free_left_veh_h": 147.2,
@@ -111,20 +235,20 @@
           "lanes": 2,
           "approach_width_m": 7.5,
           "demand_veh_h": 515.5,
-          "demand_pcu_h": 643.0,
+          "demand_pcu": 639.5,
           "recorded_veh_h": 480.0,
           "arrival_match_pct": 107.4,
           "arrivals_veh_h": 515.5,
-          "vehicles_arrived": 63,
+          "vehicles_arrived": 513,
           "throughput_veh_h": 433.6,
-          "throughput_pcu_h": 547.0,
-          "vehicles_discharged": 53,
+          "throughput_pcu": 544.3,
+          "vehicles_discharged": 431,
           "vehicle_mix": {
-            "two_wheeler": 9,
-            "car": 19,
+            "two_wheeler": 73,
+            "car": 155,
             "auto": 0,
-            "bus": 19,
-            "truck": 16
+            "bus": 155,
+            "truck": 130
           },
           "green_s": 27.0,
           "effective_green_s": 27.0,
@@ -136,7 +260,7 @@
           "stage_count": 3,
           "saturation_flow_pcu_h": 5175,
           "simulated_saturation_flow_pcu_h": null,
-          "capacity_pcu_h": 1164.0,
+          "capacity_pcu": 1164.3,
           "vc_ratio": 0.55,
           "green_utilization_pct": 57.4,
           "green_capacity_used_pct": 57.4,
@@ -151,7 +275,7 @@
           "avg_queued_vehicles": 4.5,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 3,
+          "cycles": 30,
           "cycle_failures": 0,
           "cycle_failure_pct": 0.0,
           "vehicles_unable_to_enter": 0,
@@ -175,7 +299,10 @@
           "stops_is_lower_bound": false,
           "cycle_failures_is_lower_bound": false,
           "queue_includes_beyond_edge": false,
-          "notes": []
+          "notes": [],
+          "saturation": 0.55,
+          "avg_flow_rate": 515.5,
+          "avg_stopped_delay": 19.2
         },
         {
           "stage": "S2",
@@ -184,20 +311,20 @@
           "lanes": 2,
           "approach_width_m": 8.75,
           "demand_veh_h": 482.7,
-          "demand_pcu_h": 640.0,
+          "demand_pcu": 636.2,
           "recorded_veh_h": 480.0,
           "arrival_match_pct": 100.6,
           "arrivals_veh_h": 490.9,
-          "vehicles_arrived": 60,
+          "vehicles_arrived": 488,
           "throughput_veh_h": 474.5,
-          "throughput_pcu_h": 622.0,
-          "vehicles_discharged": 58,
+          "throughput_pcu": 618.3,
+          "vehicles_discharged": 472,
           "vehicle_mix": {
-            "two_wheeler": 4,
-            "car": 19,
+            "two_wheeler": 32,
+            "car": 155,
             "auto": 0,
-            "bus": 17,
-            "truck": 19
+            "bus": 138,
+            "truck": 155
           },
           "green_s": 27.0,
           "effective_green_s": 27.0,
@@ -209,7 +336,7 @@
           "stage_count": 3,
           "saturation_flow_pcu_h": 5381,
           "simulated_saturation_flow_pcu_h": 3269.0,
-          "capacity_pcu_h": 1211.0,
+          "capacity_pcu": 1210.9,
           "vc_ratio": 0.44,
           "green_utilization_pct": 47.2,
           "green_capacity_used_pct": 47.2,
@@ -224,7 +351,7 @@
           "avg_queued_vehicles": 4.4,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 3,
+          "cycles": 30,
           "cycle_failures": 0,
           "cycle_failure_pct": 0.0,
           "vehicles_unable_to_enter": 0,
@@ -247,7 +374,7 @@
             "to_stage": "S1",
             "to_road": "Palm Road",
             "type": "channelised slip lane with triangular island and its own zebra (NE corner)",
-            "vehicles": 9,
+            "vehicles": 73,
             "flow_veh_h": 73.6,
             "share_of_approach_pct": 15.5,
             "share_of_approach_pcu_pct": 16.6,
@@ -263,7 +390,10 @@
           "notes": [
             "7 vehicles had not passed the junction when the run ended: their delay counts until the end of the run (lower bound)",
             "queue reaches the start of the measurement section (or the model edge): arrivals on green not measurable"
-          ]
+          ],
+          "saturation": 0.44,
+          "avg_flow_rate": 490.9,
+          "avg_stopped_delay": 29.9
         },
         {
           "stage": "S3",
@@ -272,20 +402,20 @@
           "lanes": 2,
           "approach_width_m": 6.35,
           "demand_veh_h": 482.7,
-          "demand_pcu_h": 615.0,
+          "demand_pcu": 611.8,
           "recorded_veh_h": 480.0,
           "arrival_match_pct": 100.6,
           "arrivals_veh_h": 482.7,
-          "vehicles_arrived": 59,
+          "vehicles_arrived": 480,
           "throughput_veh_h": 515.5,
-          "throughput_pcu_h": 668.0,
-          "vehicles_discharged": 63,
+          "throughput_pcu": 663.9,
+          "vehicles_discharged": 513,
           "vehicle_mix": {
-            "two_wheeler": 6,
-            "car": 20,
+            "two_wheeler": 49,
+            "car": 163,
             "auto": 0,
-            "bus": 16,
-            "truck": 17
+            "bus": 130,
+            "truck": 138
           },
           "green_s": 27.0,
           "effective_green_s": 27.0,
@@ -297,7 +427,7 @@
           "stage_count": 4,
           "saturation_flow_pcu_h": 4000,
           "simulated_saturation_flow_pcu_h": 3256.0,
-          "capacity_pcu_h": 900.0,
+          "capacity_pcu": 900.0,
           "vc_ratio": 0.68,
           "green_utilization_pct": 68.0,
           "green_capacity_used_pct": 68.0,
@@ -312,7 +442,7 @@
           "avg_queued_vehicles": 5.2,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 4,
+          "cycles": 30,
           "cycle_failures": 0,
           "cycle_failure_pct": 0.0,
           "vehicles_unable_to_enter": 0,
@@ -339,7 +469,10 @@
           "notes": [
             "5 vehicles had not passed the junction when the run ended: their delay counts until the end of the run (lower bound)",
             "queue reaches the start of the measurement section (or the model edge): arrivals on green not measurable"
-          ]
+          ],
+          "saturation": 0.68,
+          "avg_flow_rate": 482.7,
+          "avg_stopped_delay": 31.7
         },
         {
           "stage": "S4",
@@ -348,20 +481,20 @@
           "lanes": 2,
           "approach_width_m": 8.5,
           "demand_veh_h": 482.7,
-          "demand_pcu_h": 630.0,
+          "demand_pcu": 626.5,
           "recorded_veh_h": 480.0,
           "arrival_match_pct": 100.6,
           "arrivals_veh_h": 474.5,
-          "vehicles_arrived": 58,
+          "vehicles_arrived": 472,
           "throughput_veh_h": 523.6,
-          "throughput_pcu_h": 681.0,
-          "vehicles_discharged": 64,
+          "throughput_pcu": 676.9,
+          "vehicles_discharged": 521,
           "vehicle_mix": {
-            "two_wheeler": 6,
-            "car": 17,
+            "two_wheeler": 49,
+            "car": 138,
             "auto": 0,
-            "bus": 18,
-            "truck": 18
+            "bus": 147,
+            "truck": 146
           },
           "green_s": 27.0,
           "effective_green_s": 27.0,
@@ -373,7 +506,7 @@
           "stage_count": 3,
           "saturation_flow_pcu_h": 5355,
           "simulated_saturation_flow_pcu_h": 3953.0,
-          "capacity_pcu_h": 1205.0,
+          "capacity_pcu": 1205.2,
           "vc_ratio": 0.46,
           "green_utilization_pct": 45.1,
           "green_capacity_used_pct": 45.1,
@@ -388,7 +521,7 @@
           "avg_queued_vehicles": 5.0,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 4,
+          "cycles": 30,
           "cycle_failures": 0,
           "cycle_failure_pct": 0.0,
           "vehicles_unable_to_enter": 0,
@@ -411,7 +544,7 @@
             "to_stage": "S3",
             "to_road": "Law College Link",
             "type": "channelised slip lane with triangular island and its own zebra (SW corner)",
-            "vehicles": 9,
+            "vehicles": 73,
             "flow_veh_h": 73.6,
             "share_of_approach_pct": 14.1,
             "share_of_approach_pcu_pct": 13.0,
@@ -427,7 +560,10 @@
           "notes": [
             "2 vehicles had not passed the junction when the run ended: their delay counts until the end of the run (lower bound)",
             "queue reaches the start of the measurement section (or the model edge): arrivals on green not measurable"
-          ]
+          ],
+          "saturation": 0.46,
+          "avg_flow_rate": 474.5,
+          "avg_stopped_delay": 28.7
         }
       ]
     },
@@ -436,10 +572,119 @@
       "junction_controller_id": "0346232c-576f-4b25-9a6d-849e79184c4e",
       "simulation_id": null,
       "junction": "GPO Square",
+      "pcu_window_s": 3600,
       "demand_veh_h": 1847.7,
-      "demand_pcu_h": 2379.0,
+      "demand_pcu": 2354.3,
+      "capacity_pcu": 4618.8,
+      "demand_series": [
+        {
+          "from": "2026-10-02T17:00:25+05:30",
+          "to": "2026-10-02T17:01:25+05:30",
+          "duration_s": 60.0,
+          "vehicles": 33,
+          "vehicles_per_hour": 1980.0,
+          "pcu": 42.6,
+          "vehicle_mix": {
+            "two_wheeler": 4,
+            "car": 9,
+            "auto": 0,
+            "bus": 10,
+            "truck": 10
+          }
+        },
+        {
+          "from": "2026-10-02T17:01:25+05:30",
+          "to": "2026-10-02T17:02:25+05:30",
+          "duration_s": 60.0,
+          "vehicles": 30,
+          "vehicles_per_hour": 1800.0,
+          "pcu": 38.4,
+          "vehicle_mix": {
+            "two_wheeler": 3,
+            "car": 10,
+            "auto": 0,
+            "bus": 7,
+            "truck": 10
+          }
+        },
+        {
+          "from": "2026-10-02T17:02:25+05:30",
+          "to": "2026-10-02T17:03:25+05:30",
+          "duration_s": 60.0,
+          "vehicles": 33,
+          "vehicles_per_hour": 1980.0,
+          "pcu": 42.0,
+          "vehicle_mix": {
+            "two_wheeler": 4,
+            "car": 10,
+            "auto": 0,
+            "bus": 9,
+            "truck": 10
+          }
+        },
+        {
+          "from": "2026-10-02T17:03:25+05:30",
+          "to": "2026-10-02T17:04:25+05:30",
+          "duration_s": 60.0,
+          "vehicles": 25,
+          "vehicles_per_hour": 1500.0,
+          "pcu": 32.8,
+          "vehicle_mix": {
+            "two_wheeler": 2,
+            "car": 8,
+            "auto": 0,
+            "bus": 7,
+            "truck": 8
+          }
+        },
+        {
+          "from": "2026-10-02T17:04:25+05:30",
+          "to": "2026-10-02T17:05:25+05:30",
+          "duration_s": 60.0,
+          "vehicles": 34,
+          "vehicles_per_hour": 2040.0,
+          "pcu": 43.6,
+          "vehicle_mix": {
+            "two_wheeler": 4,
+            "car": 10,
+            "auto": 0,
+            "bus": 12,
+            "truck": 8
+          }
+        },
+        {
+          "from": "2026-10-02T17:05:25+05:30",
+          "to": "2026-10-02T17:06:25+05:30",
+          "duration_s": 60.0,
+          "vehicles": 27,
+          "vehicles_per_hour": 1620.0,
+          "pcu": 33.6,
+          "vehicle_mix": {
+            "two_wheeler": 2,
+            "car": 12,
+            "auto": 0,
+            "bus": 6,
+            "truck": 7
+          }
+        },
+        {
+          "from": "2026-10-02T17:06:25+05:30",
+          "to": "2026-10-02T17:07:20+05:30",
+          "duration_s": 55.0,
+          "vehicles": 31,
+          "vehicles_per_hour": 2029.1,
+          "pcu": 41.2,
+          "vehicle_mix": {
+            "two_wheeler": 2,
+            "car": 10,
+            "auto": 0,
+            "bus": 9,
+            "truck": 10
+          }
+        }
+      ],
       "throughput_veh_h": 1856.3,
-      "throughput_pcu_h": 2367.0,
+      "throughput_pcu": 2343.1,
       "avg_delay_s": 60.8,
       "los": "E",
       "stopped_delay_s": 45.4,
@@ -452,8 +697,8 @@
       "cycle_s": 120.0,
       "cycle_min_s": 120.0,
       "cycle_max_s": 120.0,
-      "cycles": 3,
-      "cycle_failures": 4,
+      "cycles": 30,
+      "cycle_failures": 40,
       "vehicles_unable_to_enter": 0,
       "free_left_veh_h": null,
       "emissions": {
@@ -476,20 +721,20 @@
           "lanes": 2,
           "approach_width_m": 7.75,
           "demand_veh_h": 407.7,
-          "demand_pcu_h": 512.0,
+          "demand_pcu": 502.6,
           "recorded_veh_h": 483.4,
           "arrival_match_pct": 84.3,
           "arrivals_veh_h": 416.4,
-          "vehicles_arrived": 48,
+          "vehicles_arrived": 409,
           "throughput_veh_h": 329.6,
-          "throughput_pcu_h": 408.0,
-          "vehicles_discharged": 38,
+          "throughput_pcu": 400.3,
+          "vehicles_discharged": 324,
           "vehicle_mix": {
-            "two_wheeler": 6,
-            "car": 15,
+            "two_wheeler": 51,
+            "car": 128,
             "auto": 0,
-            "bus": 13,
-            "truck": 13
+            "bus": 111,
+            "truck": 110
           },
           "green_s": 27.0,
           "effective_green_s": 27.0,
@@ -501,7 +746,7 @@
           "stage_count": 3,
           "saturation_flow_pcu_h": 5231,
           "simulated_saturation_flow_pcu_h": 6029.0,
-          "capacity_pcu_h": 1177.0,
+          "capacity_pcu": 1168.9,
           "vc_ratio": 0.43,
           "green_utilization_pct": 39.9,
           "green_capacity_used_pct": 39.9,
@@ -516,7 +761,7 @@
           "avg_queued_vehicles": 3.1,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 3,
+          "cycles": 30,
           "cycle_failures": 0,
           "cycle_failure_pct": 0.0,
           "vehicles_unable_to_enter": 0,
@@ -540,29 +785,32 @@
           "stops_is_lower_bound": false,
           "cycle_failures_is_lower_bound": false,
           "queue_includes_beyond_edge": false,
-          "notes": []
+          "notes": [],
+          "saturation": 0.43,
+          "avg_flow_rate": 416.4,
+          "avg_stopped_delay": 27.1
         },
         {
           "stage": "S2",
           "approach": "South",
-          "road": "East High Court Road",
+          "road": "Residency Road",
           "lanes": 2,
           "approach_width_m": 7.25,
           "demand_veh_h": 477.1,
-          "demand_pcu_h": 623.0,
+          "demand_pcu": 621.4,
           "recorded_veh_h": 483.4,
           "arrival_match_pct": 98.7,
           "arrivals_veh_h": 494.5,
-          "vehicles_arrived": 57,
+          "vehicles_arrived": 493,
           "throughput_veh_h": 477.1,
-          "throughput_pcu_h": 623.0,
-          "vehicles_discharged": 55,
+          "throughput_pcu": 621.4,
+          "vehicles_discharged": 476,
           "vehicle_mix": {
-            "two_wheeler": 4,
-            "car": 19,
+            "two_wheeler": 35,
+            "car": 164,
             "auto": 0,
-            "bus": 15,
-            "truck": 17
+            "bus": 130,
+            "truck": 147
           },
           "green_s": 27.0,
           "effective_green_s": 27.0,
@@ -574,7 +822,7 @@
           "stage_count": 3,
           "saturation_flow_pcu_h": 5111,
           "simulated_saturation_flow_pcu_h": 2554.0,
-          "capacity_pcu_h": 1150.0,
+          "capacity_pcu": 1142.2,
           "vc_ratio": 0.54,
           "green_utilization_pct": 52.0,
           "green_capacity_used_pct": 52.0,
@@ -589,8 +837,8 @@
           "avg_queued_vehicles": 11.4,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 3,
-          "cycle_failures": 3,
+          "cycles": 30,
+          "cycle_failures": 30,
           "cycle_failure_pct": 100.0,
           "vehicles_unable_to_enter": 0,
           "arrivals_on_green_pct": null,
@@ -616,29 +864,32 @@
           "notes": [
             "14 vehicles had not passed the junction when the run ended: their delay counts until the end of the run (lower bound)",
             "queue reaches the start of the measurement section (or the model edge): arrivals on green not measurable"
-          ]
+          ],
+          "saturation": 0.54,
+          "avg_flow_rate": 494.5,
+          "avg_stopped_delay": 70.4
         },
         {
           "stage": "S3",
           "approach": "East",
-          "road": "Palm Road (East)",
+          "road": "Station Road",
           "lanes": 2,
           "approach_width_m": 8.0,
           "demand_veh_h": 485.8,
-          "demand_pcu_h": 621.0,
+          "demand_pcu": 609.9,
           "recorded_veh_h": 483.4,
           "arrival_match_pct": 100.5,
           "arrivals_veh_h": 485.8,
-          "vehicles_arrived": 56,
+          "vehicles_arrived": 477,
           "throughput_veh_h": 581.2,
-          "throughput_pcu_h": 732.0,
-          "vehicles_discharged": 67,
+          "throughput_pcu": 718.9,
+          "vehicles_discharged": 571,
           "vehicle_mix": {
-            "two_wheeler": 6,
-            "car": 18,
+            "two_wheeler": 51,
+            "car": 153,
             "auto": 0,
-            "bus": 15,
-            "truck": 17
+            "bus": 128,
+            "truck": 145
           },
           "green_s": 28.0,
           "effective_green_s": 28.0,
@@ -650,7 +901,7 @@
           "stage_count": 4,
           "saturation_flow_pcu_h": 5280,
           "simulated_saturation_flow_pcu_h": 4464.0,
-          "capacity_pcu_h": 1232.0,
+          "capacity_pcu": 1223.2,
           "vc_ratio": 0.5,
           "green_utilization_pct": 51.4,
           "green_capacity_used_pct": 51.4,
@@ -665,7 +916,7 @@
           "avg_queued_vehicles": 5.3,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 4,
+          "cycles": 30,
           "cycle_failures": 0,
           "cycle_failure_pct": 0.0,
           "vehicles_unable_to_enter": 0,
@@ -692,29 +943,32 @@
           "notes": [
             "2 vehicles had not passed the junction when the run ended: their delay counts until the end of the run (lower bound)",
             "queue reaches the start of the measurement section (or the model edge): arrivals on green not measurable"
-          ]
+          ],
+          "saturation": 0.5,
+          "avg_flow_rate": 485.8,
+          "avg_stopped_delay": 27.5
         },
         {
           "stage": "S4",
           "approach": "North",
-          "road": "GPO North Road",
+          "road": "Palm Road",
           "lanes": 2,
           "approach_width_m": 7.0,
           "demand_veh_h": 477.1,
-          "demand_pcu_h": 623.0,
+          "demand_pcu": 621.4,
           "recorded_veh_h": 483.4,
           "arrival_match_pct": 98.7,
           "arrivals_veh_h": 451.1,
-          "vehicles_arrived": 52,
+          "vehicles_arrived": 450,
           "throughput_veh_h": 468.4,
-          "throughput_pcu_h": 604.0,
-          "vehicles_discharged": 54,
+          "throughput_pcu": 602.4,
+          "vehicles_discharged": 467,
           "vehicle_mix": {
-            "two_wheeler": 5,
-            "car": 17,
+            "two_wheeler": 43,
+            "car": 147,
             "auto": 0,
-            "bus": 17,
-            "truck": 16
+            "bus": 147,
+            "truck": 139
           },
           "green_s": 26.0,
           "effective_green_s": 26.0,
@@ -726,7 +980,7 @@
           "stage_count": 3,
           "saturation_flow_pcu_h": 5040,
           "simulated_saturation_flow_pcu_h": 2512.0,
-          "capacity_pcu_h": 1092.0,
+          "capacity_pcu": 1084.5,
           "vc_ratio": 0.57,
           "green_utilization_pct": 59.5,
           "green_capacity_used_pct": 59.5,
@@ -741,8 +995,8 @@
           "avg_queued_vehicles": 8.5,
           "queued_beyond_model_edge_max": 0,
           "queued_beyond_model_edge_avg": 0.0,
-          "cycles": 3,
-          "cycle_failures": 1,
+          "cycles": 30,
+          "cycle_failures": 10,
           "cycle_failure_pct": 33.3,
           "vehicles_unable_to_enter": 0,
           "arrivals_on_green_pct": null,
@@ -768,296 +1022,185 @@
           "notes": [
             "15 vehicles had not passed the junction when the run ended: their delay counts until the end of the run (lower bound)",
             "queue reaches the start of the measurement section (or the model edge): arrivals on green not measurable"
-          ]
+          ],
+          "saturation": 0.57,
+          "avg_flow_rate": 451.1,
+          "avg_stopped_delay": 50.5
         }
       ]
     }
   ],
   "corridors": [
     {
-      "corridor_id": "e2239407-5868-4973-9427-a00019902875",
-      "corridor": "Palm Road: Ladies Club Square - GPO Square",
-      "junctions": [
-        {
-          "junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-          "junction": "Ladies Club Square"
-        },
-        {
-          "junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-          "junction": "GPO Square"
-        }
-      ],
       "both_directions": {
-        "vehicles": 20,
-        "travel_time_s": 121.8,
-        "travel_time_index": 2.63,
-        "avg_speed_kmh": 16.2,
-        "avg_delay_s": 75.5,
-        "stopped_delay_s": 56.1,
-        "stops_per_vehicle": 1.4,
-        "total_delay_veh_hours": 0.42,
-        "los": "E",
-        "arrivals_on_green_pct": 52.6,
-        "green_band_s": 16.9,
-        "green_wave_efficiency_pct": 60.5,
+        "los": "D",
+        "vehicles": 167,
+        "travel_time_s": 82.0,
+        "avg_delay_s": 41.9,
+        "avg_speed_kmh": 20.8,
+        "stops_per_vehicle": 0.65,
+        "green_band_s": 13.5,
+        "green_wave_efficiency_pct": 35.0,
+        "vehicle_mix": {
+          "two_wheeler": 8,
+          "car": 59,
+          "auto": 0,
+          "bus": 49,
+          "truck": 51
+        },
         "emissions": {
-          "fuel_l_h": 53.96,
-          "cng_kg_h": 5.93,
-          "co2_kg_h": 156.0,
           "co_g_h": 1062.2,
-          "hc_g_h": 204.6,
           "nox_g_h": 1381.0,
           "pm_g_h": 115.08,
-          "vehicle_km_h": 422.4,
-          "co2_g_per_veh_km": 369.4,
+          "co2_kg_h": 156.0,
+          "fuel_l_h": 53.96,
           "idling_co2_pct": 7.0
-        }
+        },
+        "corridor_pcu": 1135.9,
+        "capacity_pcu": 2208.3,
+        "vc_ratio": 0.51
       },
       "directions": [
         {
           "direction": "eastbound",
-          "from_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-          "from_junction": "Ladies Club Square",
-          "to_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-          "to_junction": "GPO Square",
-          "entry_stage": "S3",
-          "exit_stage": "S3",
-          "length_m": 546.8,
-          "vehicles": 9,
-          "travel_time_s": 131.1,
-          "free_flow_travel_time_s": 46.8,
-          "travel_time_p95_s": null,
-          "travel_time_index": 2.8,
-          "buffer_index": null,
-          "planning_time_index": null,
-          "speed_pct_of_free_flow": 35.7,
-          "avg_speed_kmh": 15.0,
-          "avg_delay_s": 84.3,
-          "stopped_delay_s": 59.2,
-          "stops_per_vehicle": 1.89,
-          "total_delay_veh_hours": 0.21,
-          "los": "E",
-          "arrivals_on_green_pct": null,
+          "los": "D",
+          "vehicles": 73,
+          "travel_time_s": 84.7,
+          "avg_delay_s": 44.2,
+          "avg_speed_kmh": 20.1,
+          "stops_per_vehicle": 1.0,
           "green_band_s": 0.0,
           "green_wave_efficiency_pct": 0.0,
+          "vehicle_mix": {
+            "two_wheeler": 8,
+            "car": 33,
+            "auto": 0,
+            "bus": 24,
+            "truck": 8
+          },
           "emissions": {
-            "fuel_l_h": 23.28,
-            "cng_kg_h": 2.6,
-            "co2_kg_h": 67.5,
             "co_g_h": 456.2,
-            "hc_g_h": 87.5,
             "nox_g_h": 597.0,
             "pm_g_h": 49.48,
-            "vehicle_km_h": 182.3,
-            "co2_g_per_veh_km": 370.0,
+            "co2_kg_h": 67.5,
+            "fuel_l_h": 23.28,
             "idling_co2_pct": 6.3
           },
-          "junctions_passed": [
-            {
-              "junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-              "junction": "Ladies Club Square",
-              "stage": "S3",
-              "vc_ratio": 0.68,
-              "avg_delay_s": 44.3,
-              "los": "D"
-            },
-            {
-              "junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-              "junction": "GPO Square",
-              "stage": "S1",
-              "vc_ratio": 0.43,
-              "avg_delay_s": 38.4,
-              "los": "D"
-            }
-          ],
           "roads": [
             {
-              "from_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-              "from_junction": "Ladies Club Square",
-              "to_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-              "to_junction": "GPO Square",
               "road": "Palm Road",
-              "length_m": 444.0,
+              "from_junction": "Ladies Club Square",
+              "to_junction": "GPO Square",
               "from_stage": "S3",
               "to_stage": "S1",
-              "vehicles": 17,
-              "travel_time_s": 75.3,
-              "free_flow_travel_time_s": 38.0,
-              "travel_time_p95_s": null,
-              "travel_time_index": 1.98,
-              "buffer_index": null,
-              "planning_time_index": null,
-              "speed_pct_of_free_flow": 50.5,
-              "avg_speed_kmh": 21.2,
-              "avg_delay_s": 37.3,
-              "stopped_delay_s": 24.5,
-              "stops_per_vehicle": 0.94,
-              "los": "C",
-              "arrivals_on_green_pct": null,
-              "platoon_ratio": null,
-              "arrival_type": null,
-              "green_band_s": 0.0,
-              "green_wave_efficiency_pct": 0.0,
-              "progression": {
-                "progression_speed_kmh": 42.1,
-                "progression_time_s": 37.9,
-                "ideal_offset_s": 37.9,
-                "actual_offset_s": 85.0,
-                "offset_error_s": 47.1,
-                "green_band_pct_of_cycle": 0.0,
-                "cycles": 2
-              },
-              "queue_storage_m": 413.5,
+              "length_m": 444.0,
+              "los": "D",
+              "avg_delay_s": 42.7,
+              "avg_speed_kmh": 19.8,
               "avg_queue_length_m": 21.5,
               "max_queue_length_m": 87.4,
-              "max_queue_to_storage_ratio": 0.21,
-              "avg_queue_to_storage_ratio": 0.05,
-              "time_queue_over_80pct_storage_pct": 0.0,
-              "emissions": {
-                "fuel_l_h": 23.28,
-                "cng_kg_h": 2.6,
-                "co2_kg_h": 67.5,
-                "co_g_h": 456.2,
-                "hc_g_h": 87.5,
-                "nox_g_h": 597.0,
-                "pm_g_h": 49.48,
-                "vehicle_km_h": 182.3,
-                "co2_g_per_veh_km": 370.0,
-                "idling_co2_pct": 6.3
-              },
-              "notes": [
-                "fewer than 20 vehicles: no travel time percentiles",
-                "too few vehicles or the queue at the downstream junction fills the road: arrivals on green not measurable"
-              ]
+              "progression": {
+                "ideal_offset_s": 37.9,
+                "actual_offset_s": 85.0,
+                "offset_error_s": 47.1
+              }
             }
           ],
-          "notes": [
-            "fewer than 20 vehicles drove the whole corridor in this direction during the window"
-          ]
+          "corridor_pcu": 480.0,
+          "capacity_pcu": 1110.3,
+          "vc_ratio": 0.43
         },
         {
           "direction": "westbound",
-          "from_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-          "from_junction": "GPO Square",
-          "to_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-          "to_junction": "Ladies Club Square",
-          "entry_stage": "S3",
-          "exit_stage": "S3",
-          "length_m": 546.7,
-          "vehicles": 11,
-          "travel_time_s": 114.2,
-          "free_flow_travel_time_s": 45.9,
-          "travel_time_p95_s": null,
-          "travel_time_index": 2.49,
-          "buffer_index": null,
-          "planning_time_index": null,
-          "speed_pct_of_free_flow": 40.2,
-          "avg_speed_kmh": 17.2,
-          "avg_delay_s": 68.3,
-          "stopped_delay_s": 53.5,
-          "stops_per_vehicle": 1.0,
-          "total_delay_veh_hours": 0.21,
           "los": "D",
-          "arrivals_on_green_pct": 52.6,
+          "vehicles": 94,
+          "travel_time_s": 79.7,
+          "avg_delay_s": 40.0,
+          "avg_speed_kmh": 21.4,
+          "stops_per_vehicle": 0.36,
           "green_band_s": 24.5,
-          "green_wave_efficiency_pct": 87.5,
+          "green_wave_efficiency_pct": 63.6,
+          "vehicle_mix": {
+            "two_wheeler": 0,
+            "car": 26,
+            "auto": 0,
+            "bus": 25,
+            "truck": 43
+          },
           "emissions": {
-            "fuel_l_h": 30.68,
-            "cng_kg_h": 3.33,
-            "co2_kg_h": 88.6,
             "co_g_h": 606.0,
-            "hc_g_h": 117.1,
             "nox_g_h": 784.0,
             "pm_g_h": 65.6,
-            "vehicle_km_h": 240.1,
-            "co2_g_per_veh_km": 368.9,
+            "co2_kg_h": 88.6,
+            "fuel_l_h": 30.68,
             "idling_co2_pct": 7.5
           },
-          "junctions_passed": [
-            {
-              "junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-              "junction": "GPO Square",
-              "stage": "S3",
-              "vc_ratio": 0.5,
-              "avg_delay_s": 38.8,
-              "los": "D"
-            },
-            {
-              "junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-              "junction": "Ladies Club Square",
-              "stage": "S1",
-              "vc_ratio": 0.55,
-              "avg_delay_s": 26.4,
-              "los": "C"
-            }
-          ],
           "roads": [
             {
-              "from_junction_id": "4067624e-08c4-4983-90ea-630d5197c667",
-              "from_junction": "GPO Square",
-              "to_junction_id": "50a24db2-5b3c-4884-8904-8f713cfe9a5b",
-              "to_junction": "Ladies Club Square",
               "road": "Palm Road",
-              "length_m": 444.0,
+              "from_junction": "GPO Square",
+              "to_junction": "Ladies Club Square",
               "from_stage": "S3",
               "to_stage": "S1",
-              "vehicles": 38,
-              "travel_time_s": 70.5,
-              "free_flow_travel_time_s": 37.9,
-              "travel_time_p95_s": 139.5,
-              "travel_time_index": 1.86,
-              "buffer_index": 0.98,
-              "planning_time_index": 3.68,
-              "speed_pct_of_free_flow": 53.8,
-              "avg_speed_kmh": 22.7,
-              "avg_delay_s": 32.5,
-              "stopped_delay_s": 24.7,
-              "stops_per_vehicle": 0.55,
-              "los": "C",
-              "arrivals_on_green_pct": 52.6,
-              "platoon_ratio": 2.34,
-              "arrival_type": 6,
-              "green_band_s": 24.5,
-              "green_wave_efficiency_pct": 87.5,
-              "progression": {
-                "progression_speed_kmh": 42.4,
-                "progression_time_s": 37.5,
-                "ideal_offset_s": 37.5,
-                "actual_offset_s": 35.0,
-                "offset_error_s": 2.5,
-                "green_band_pct_of_cycle": 20.4,
-                "cycles": 3
-              },
-              "queue_storage_m": 413.6,
+              "length_m": 444.0,
+              "los": "D",
+              "avg_delay_s": 38.9,
+              "avg_speed_kmh": 21.0,
               "avg_queue_length_m": 25.1,
               "max_queue_length_m": 56.8,
-              "max_queue_to_storage_ratio": 0.14,
-              "avg_queue_to_storage_ratio": 0.06,
-              "time_queue_over_80pct_storage_pct": 0.0,
-              "emissions": {
-                "fuel_l_h": 30.68,
-                "cng_kg_h": 3.33,
-                "co2_kg_h": 88.6,
-                "co_g_h": 606.0,
-                "hc_g_h": 117.1,
-                "nox_g_h": 784.0,
-                "pm_g_h": 65.6,
-                "vehicle_km_h": 240.1,
-                "co2_g_per_veh_km": 368.9,
-                "idling_co2_pct": 7.5
-              },
-              "notes": []
+              "progression": {
+                "ideal_offset_s": 37.5,
+                "actual_offset_s": 35.0,
+                "offset_error_s": 2.5
+              }
             }
           ],
-          "notes": [
-            "fewer than 20 vehicles drove the whole corridor in this direction during the window"
-          ]
+          "corridor_pcu": 655.9,
+          "capacity_pcu": 1098.0,
+          "vc_ratio": 0.6
         }
       ]
     }
   ],
   "warnings": [
     "junction 'Ladies Club Sqaure' taken as Ladies Club Square (by its ATCS junction id)",
-    "only 17:00:00-17:07:20 of the 17:00:00-18:00:00 data was simulated (440 of 3600 s; PTV Vissim Student licence: 600 s per run): the results are rates per hour of that part"
-  ]
+    "only 17:00:00-17:07:20 of the 17:00:00-18:00:00 data was simulated (440 of 3600 s; PTV Vissim Student licence: 600 s per run): the results are rates per hour of that part",
+    "counts, PCU and totals (vehicles, vehicle_mix, *_pcu, total_* hours, stops, distance, cycles) are scaled from the 440 s simulated to the whole 3600 s requested by the recorded vehicles of each approach (network x8.354): estimates, see extrapolation"
+  ],
+  "extrapolation": {
+    "applied": true,
+    "requested_window": {
+      "start": "2026-10-02T17:00:00+05:30",
+      "end": "2026-10-02T18:00:00+05:30",
+      "duration_s": 3600
+    },
+    "simulated_window": {
+      "start": "2026-10-02T17:00:00+05:30",
+      "end": "2026-10-02T17:07:20+05:30",
+      "duration_s": 440
+    },
+    "method": "counts, PCU and totals x (recorded vehicles of the approach in the requested window / in the simulated window), capacity in PCU x (requested / simulated duration); averages, percentages, LOS, per-hour rates, queue lengths and emissions per hour are those of the simulated window",
+    "network_factor": 8.354,
+    "time_ratio": 8.182,
+    "factors": {
+      "Ladies Club Square": {
+        "junction": 8.136,
+        "stages": {
+          "S1": 8.136,
+          "S2": 8.136,
+          "S3": 8.136,
+          "S4": 8.136
+        }
+      },
+      "GPO Square": {
+        "junction": 8.586,
+        "stages": {
+          "S1": 8.518,
+          "S2": 8.655,
+          "S3": 8.518,
+          "S4": 8.655
+        }
+      }
+    }
+  }
 }

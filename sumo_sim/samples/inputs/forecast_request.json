@@ -1,0 +1,11 @@
+{
+ "type": "forecast-request",
+ "forecast_id": "FC-TEST-0001",
+ "request_id": "FREQ-TEST-0001",
+ "corridor_id": "e2239407-5868-4973-9427-a00019902875",
+ "corridor": "Palm Road: Ladies Club Square - GPO Square",
+ "horizon": "30m",
+ "interval": "5",
+ "timestamp": "2026-10-07T19:30:00.000+05:30",
+ "reply_queue": "forecast-response"
+}

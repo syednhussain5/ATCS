@@ -1,0 +1,7 @@
+{
+  "type": "simulation-ack",
+  "scenario_id": "SUMO-TEST-GREENWAVE",
+  "status": "started",
+  "junction_controller_id": "fc687dac-0063-44eb-8c64-075f5fb6407c",
+  "message": "simulation started"
+}

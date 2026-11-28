@@ -672,6 +672,55 @@ function sampleAt(tr, t) {
   const spd = Math.hypot(tr.p[j * 3] - tr.p[i * 3], tr.p[j * 3 + 1] - tr.p[i * 3 + 1]) / 10 * 3.6;
   return [x, y, h0 + dh * a, spd];
 }
+// Display only: Vissim lets some vehicles touch (two-wheelers filtering, vehicles on crossing turning paths of one
+// approach, which do not see each other). Before drawing, vehicles whose drawn bodies overlap are pushed apart along
+// the shortest way out, at most SEP_MAX metres from their simulated position; the results are not changed.
+const SEP_MAX = 1.5, SEP_W = {car: 1.8, two_wheeler: 0.62, auto: 1.3, bus: 2.56, truck: 2.44},
+  SEP_L0 = {car: 4.4, bus: 11, truck: 7.5, auto: 2.9, two_wheeler: 1.9};
+function separateDrawn(list) {
+  const it = list.map(([v, s]) => {
+    const c = SEP_L0[v.c] ? v.c : "car", L0 = SEP_L0[c], a = s[2] * Math.PI / 180;
+    return {s, ox: 0, oy: 0, hl: L0 * Math.min(1.6, Math.max(0.7, (v.L || L0) / L0)) / 2, hw: (SEP_W[c] || 1.8) / 2,
+            c: Math.cos(a), n: Math.sin(a)};
+  });
+  const corners = (b) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) =>
+    [b.s[0] + b.c * b.hl * i - b.n * b.hw * j, b.s[1] + b.n * b.hl * i + b.c * b.hw * j]);
+  const push = (a, b) => {                        // separating-axis test of two rectangles; returns [depth, ax, ay] a -> b
+    const pa = corners(a), pb = corners(b);
+    let best = Infinity, bx = 0, by = 0;
+    for (const [ux, uy] of [[a.c, a.n], [-a.n, a.c], [b.c, b.n], [-b.n, b.c]]) {
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const [x, y] of pa) { const d = x * ux + y * uy; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+      for (const [x, y] of pb) { const d = x * ux + y * uy; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      const o = Math.min(a1, b1) - Math.max(a0, b0);
+      if (o <= 0) return null;
+      if (o < best) { const sg = b0 + b1 >= a0 + a1 ? 1 : -1; best = o; bx = ux * sg; by = uy * sg; }
+    }
+    return [best, bx, by];
+  };
+  const move = (b, dx, dy) => {
+    let nx = b.ox + dx, ny = b.oy + dy; const r = Math.hypot(nx, ny);
+    if (r > SEP_MAX) { nx *= SEP_MAX / r; ny *= SEP_MAX / r; }
+    b.s[0] += nx - b.ox; b.s[1] += ny - b.oy; b.ox = nx; b.oy = ny;
+  };
+  for (let pass = 0; pass < 3; pass++) {
+    const grid = new Map(), key = (x, y) => Math.floor(x / 8) * 100003 + Math.floor(y / 8);
+    it.forEach((b, i) => { const k = key(b.s[0], b.s[1]); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+    let moved = false;
+    it.forEach((b, i) => {
+      const gx = Math.floor(b.s[0] / 8), gy = Math.floor(b.s[1] / 8);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        for (const j of grid.get((gx + dx) * 100003 + gy + dy) || []) {
+          if (j <= i) continue;
+          const o = push(b, it[j]); if (!o) continue;
+          const h = (o[0] + 0.05) / 2;
+          move(b, -o[1] * h, -o[2] * h); move(it[j], o[1] * h, o[2] * h); moved = true;
+        }
+      }
+    });
+    if (!moved) break;
+  }
+}
 let lastVehUpdate = 0;
 function frame(force) {
   if (!map || !SIM || !map.getSource("veh")) return;
@@ -686,10 +735,15 @@ function frame(force) {
   const feats = [];
   let nv = 0, nfl = 0, nflUsed = 0;
   if (V3) V3.begin();
+  const drawn = [];
   for (const v of SIM.vehicles) {
     if (v.fl && v.fl[0] <= t) nflUsed++;
     if (vis.veh === false) continue;
-    const s = sampleAt(v, t); if (!s) continue; nv++;
+    const s = sampleAt(v, t); if (s) drawn.push([v, s]);
+  }
+  separateDrawn(drawn);
+  for (const [v, s] of drawn) {
+    nv++;
     const onSlip = v.fl && vis.fl !== false && t >= v.fl[0] - 0.6 && t <= v.fl[1] + 0.6;
     if (V3) { if (onSlip) nfl++; V3.add(v, s, onSlip); continue; }
     const parts = vehParts(v, s[0], s[1], s[2], v.id);

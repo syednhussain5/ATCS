@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATCS Traffic Replay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#f1f4f8; --card:#ffffff; --card2:#f8fafc; --ink:#0f172a; --ink2:#334155; --muted:#64748b; --line:#e2e8f0;
+  --accent:#2563eb; --accent-soft:#dbeafe; --shadow:0 8px 28px rgba(15,23,42,.14),0 1px 3px rgba(15,23,42,.08);
+  --A:#16a34a; --B:#65a30d; --C:#ca8a04; --D:#ea580c; --E:#dc2626; --F:#7f1d1d;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1220; --card:#111827; --card2:#0f172a; --ink:#e5e7eb; --ink2:#cbd5e1; --muted:#94a3b8; --line:#1f2937;
+    --accent:#60a5fa; --accent-soft:#1e3a5f; --shadow:0 8px 28px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1220; --card:#111827; --card2:#0f172a; --ink:#e5e7eb; --ink2:#cbd5e1; --muted:#94a3b8; --line:#1f2937;
+  --accent:#60a5fa; --accent-soft:#1e3a5f; --shadow:0 8px 28px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font:13px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#map{position:absolute;inset:0;z-index:0;background:#1d2228}
+canvas.layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cv-static{z-index:1} #cv-dyn{z-index:2}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.ui{position:absolute;z-index:10}
+/* header */
+#top{left:16px;top:16px;padding:12px 16px;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px)}
+#top .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2563eb,#0ea5e9);display:grid;place-items:center;flex:none}
+#top h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+#top .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:12px;color:var(--ink2);white-space:nowrap}
+.los{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border-radius:7px;color:#fff;font-weight:700;font-size:12px}
+.los.A{background:var(--A)}.los.B{background:var(--B)}.los.C{background:var(--C)}.los.D{background:var(--D)}.los.E{background:var(--E)}.los.F{background:var(--F)}.los.na{background:#94a3b8}
+/* side panel */
+#panel{left:16px;top:84px;bottom:150px;width:350px;display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;padding:7px 8px;border-radius:9px;cursor:pointer}
+#tabs button.on{background:var(--accent-soft);color:var(--accent)}
+#pbody{overflow:auto;padding:12px;flex:1}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+.kpi .l{color:var(--muted);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:19px;font-weight:700;letter-spacing:-.02em;margin-top:2px;display:flex;align-items:center;gap:8px}
+.kpi .v small{font-size:12px;font-weight:500;color:var(--muted)}
+.sect{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin:14px 2px 8px}
+.jc{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:11px;border:1px solid var(--line);margin-bottom:7px;cursor:pointer;background:var(--card);transition:border-color .15s,background .15s}
+.jc:hover{border-color:var(--accent)} .jc.sel{border-color:var(--accent);background:var(--accent-soft)}
+.jc .nm{font-weight:600} .jc .mt{color:var(--muted);font-size:12px}
+.jc .grow{flex:1;min-width:0}
+table.st{width:100%;border-collapse:collapse;font-size:12px}
+table.st th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;padding:6px 4px;border-bottom:1px solid var(--line)}
+table.st td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.st td.n{text-align:right;font-variant-numeric:tabular-nums}
+.sig{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.spark{width:100%;height:46px;display:block}
+.back{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0;margin-bottom:8px}
+.cor{border:1px solid var(--line);border-radius:11px;padding:10px 11px;margin-bottom:8px}
+.cor .h{font-weight:600;margin-bottom:6px}
+.dir{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-top:1px dashed var(--line);font-size:12px}
+.dir .m{color:var(--muted)}
+/* layers */
+#layers{right:16px;top:16px;padding:12px;width:230px}
+#layers .row{display:flex;align-items:center;justify-content:space-between;padding:5px 2px;color:var(--ink2)}
+#layers select{width:100%;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;margin-bottom:6px}
+.sw{position:relative;width:34px;height:20px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;border-radius:99px;background:#cbd5e1;transition:.2s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked+span{background:var(--accent)} .sw input:checked+span:before{transform:translateX(14px)}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:2px;margin-top:4px}
+.seg button{flex:1;border:0;background:transparent;font:inherit;font-size:12px;color:var(--muted);padding:5px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+#zoom{right:16px;top:300px;display:flex;flex-direction:column;overflow:hidden}
+#zoom button{width:38px;height:38px;border:0;background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+#zoom button+button{border-top:1px solid var(--line)}
+#legend{right:16px;bottom:150px;padding:10px 12px;font-size:12px;color:var(--ink2)}
+#legend .it{display:flex;align-items:center;gap:8px;padding:2px 0}
+#legend i{display:inline-block;border-radius:3px}
+/* player */
+#player{left:382px;right:16px;bottom:30px;padding:10px 14px 12px}
+#prow{display:flex;align-items:center;gap:12px}
+#play{width:40px;height:40px;border-radius:50%;border:0;background:var(--accent);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
+#clock{font-variant-numeric:tabular-nums;min-width:150px}
+#clock b{font-size:17px;letter-spacing:-.01em} #clock div{color:var(--muted);font-size:11px}
+#speeds{display:flex;gap:2px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:2px}
+#speeds button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:5px 8px;border-radius:7px;cursor:pointer}
+#speeds button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#stats{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#gantt{width:100%;height:78px;display:block;margin-top:10px;cursor:pointer;border-radius:8px}
+#vcard{right:262px;top:16px;padding:12px 14px;width:240px;display:none}
+#vcard .h{display:flex;align-items:center;justify-content:space-between;font-weight:700;margin-bottom:6px}
+#vcard .r{display:flex;justify-content:space-between;padding:3px 0;color:var(--ink2)} #vcard .r span:first-child{color:var(--muted)}
+#vcard button{border:0;background:var(--accent-soft);color:var(--accent);font:inherit;font-weight:600;border-radius:8px;padding:6px 10px;cursor:pointer;margin-top:8px}
+#attr{position:absolute;right:16px;bottom:8px;z-index:10;font-size:10px;color:#e2e8f0;text-shadow:0 1px 2px #000}
+#attr a{color:inherit}
+#toggle-panel{display:none}
+@media (max-width: 820px){
+  #panel{top:auto;bottom:0;left:0;right:0;width:auto;height:42vh;border-radius:14px 14px 0 0;display:none}
+  #panel.open{display:flex}
+  #player{left:16px;bottom:30px}
+  #layers{display:none} #legend{display:none} #zoom{top:84px}
+  #toggle-panel{display:block;left:16px;top:84px;padding:8px 12px;border:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+  #stats{display:none} #top .sub{max-width:52vw}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<canvas id="cv-static" class="layer"></canvas>
+<canvas id="cv-dyn" class="layer"></canvas>
+
+<div id="top" class="ui card">
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="2" width="8" height="20" rx="3"/><circle cx="12" cy="7" r="1.4" fill="#fff"/><circle cx="12" cy="12" r="1.4" fill="#fff"/><circle cx="12" cy="17" r="1.4" fill="#fff"/></svg></div>
+  <div style="min-width:0">
+    <h1 id="title">ATCS Traffic Replay</h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+  <span class="chip" id="netlos"></span>
+</div>
+
+<button id="toggle-panel" class="ui card">KPIs</button>
+<aside id="panel" class="ui card">
+  <div id="tabs">
+    <button data-tab="network" class="on">Network</button>
+    <button data-tab="junction">Junction</button>
+    <button data-tab="corridors">Corridors</button>
+  </div>
+  <div id="pbody"></div>
+</aside>
+
+<div id="layers" class="ui card">
+  <select id="basemap"></select>
+  <div class="row">Road model<label class="sw"><input type="checkbox" id="L-road" checked><span></span></label></div>
+  <div class="row">Lane markings<label class="sw"><input type="checkbox" id="L-marks" checked><span></span></label></div>
+  <div class="row">Signals<label class="sw"><input type="checkbox" id="L-signals" checked><span></span></label></div>
+  <div class="row">Queues<label class="sw"><input type="checkbox" id="L-queues" checked><span></span></label></div>
+  <div class="row">Labels<label class="sw"><input type="checkbox" id="L-labels" checked><span></span></label></div>
+  <div class="seg" id="colormode"><button data-m="type" class="on">By class</button><button data-m="speed">By speed</button></div>
+</div>
+<div id="zoom" class="ui card"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">&minus;</button><button id="zfit" title="Whole network" style="font-size:14px">&#x2922;</button></div>
+<div id="legend" class="ui card"></div>
+
+<div id="vcard" class="ui card"></div>
+
+<footer id="player" class="ui card">
+  <div id="prow">
+    <button id="play" title="Play / pause (space)"></button>
+    <div id="clock"><b id="clk">--:--:--</b><div id="clk2"></div></div>
+    <div id="speeds"></div>
+    <div id="stats"></div>
+  </div>
+  <canvas id="gantt"></canvas>
+</footer>
+<div id="attr"></div>
+
+<script id="sim-data" type="application/json">/*__SIM_DATA__*/null</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("sim-data").textContent);
+const F = D.frame, R = D.results || {junctions:[],corridors:[],network:{}};
+const $ = s => document.querySelector(s);
+const toLL = (x, y) => [F.lat0 + y / F.ky, F.lon0 + x / F.kx];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = (v, d = 0) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("en-IN", {maximumFractionDigits: d, minimumFractionDigits: d});
+const losCls = l => l ? l : "na";
+const LOSC = {A:"#16a34a",B:"#65a30d",C:"#ca8a04",D:"#ea580c",E:"#dc2626",F:"#7f1d1d"};
+
+/* ---------------------------------------------------------------- trajectories */
+function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
+const STEP = D.traj.step_s;
+const TX = new Int16Array(b64(D.traj.x)), TY = new Int16Array(b64(D.traj.y));
+const TA = new Uint8Array(b64(D.traj.a)), TV = new Uint8Array(b64(D.traj.v));
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const CAR_COLORS=[["#f4f5f7",28],["#c3c8cf",18],["#7b828c",12],["#23262b",9],["#b3202a",10],["#2457a6",9],["#6e1e2a",5],["#d8cbb0",5],["#3d6b4f",4]];
+function pickW(list,h){let tot=list.reduce((a,b)=>a+b[1],0),x=h%tot;for(const [c,w] of list){if(x<w)return c;x-=w}return list[0][0]}
+const VT = D.vehicle_types;
+const VEH = D.traj.vehicles.map(([id,type,t0,n,off]) => {
+  const h = hash(id);
+  const vt = VT[type] || {length:4.5,width:1.8};
+  let c1, c2;
+  if (type==="car") { c1 = pickW(CAR_COLORS,h); }
+  else if (type==="two_wheeler") { c1 = ["#1f2937","#374151","#7f1d1d","#1e3a8a","#111827"][h%5]; c2 = ["#f8fafc","#ef4444","#facc15","#22c55e","#3b82f6","#111827"][(h>>3)%6]; }
+  else if (type==="auto") { c1 = h%4===0 ? "#2f855a" : "#f2c230"; c2 = "#1b1b1b"; }
+  else if (type==="bus") { c1 = ["#1d5fa8","#c0392b","#d97706"][h%3]; c2 = "#e5e7eb"; }
+  else { c1 = ["#e67e22","#2563eb","#b91c1c","#15803d"][h%4]; c2 = ["#8d6e63","#64748b","#a16207","#365314"][(h>>2)%4]; }
+  return {id, type, t0, n, off, t1: t0 + (n-1)*STEP, L: vt.length, W: vt.width, c1, c2};
+}).sort((a,b) => a.t0 - b.t0);
+const T_END = Math.max(D.meta.end_s, ...VEH.map(v => v.t1));
+function vstate(v, t){
+  if (t < v.t0 || t > v.t1) return null;
+  const f = (t - v.t0) / STEP, i = Math.min(v.n - 1, Math.floor(f)), j = Math.min(v.n - 1, i + 1), u = f - i;
+  const a = v.off + i, b = v.off + j;
+  const x = (TX[a] + (TX[b]-TX[a])*u)/10, y = (TY[a] + (TY[b]-TY[a])*u)/10;
+  let a0 = TA[a]*360/256, a1 = TA[b]*360/256, da = ((a1 - a0 + 540) % 360) - 180;
+  const ang = (a0 + da*u) * Math.PI/180;
+  const spd = (TV[a] + (TV[b]-TV[a])*u)/10;
+  const acc = (TV[b] - TV[a]) / 10 / STEP;
+  const dx = Math.sin(ang), dy = Math.cos(ang);
+  return {x: x - dx*v.L/2, y: y - dy*v.L/2, th: Math.PI/2 - ang, spd, acc, dx, dy};
+}
+
+/* ---------------------------------------------------------------- map adapters */
+const centre = (() => { const js = Object.values(D.junctions); return [js.reduce((a,j)=>a+j.lat,0)/js.length, js.reduce((a,j)=>a+j.lon,0)/js.length]; })();
+const BOUNDS = (() => { let a=[90,180],b=[-90,-180]; for (const l of D.geometry.lanes) for (const [x,y] of l.s){const [la,lo]=toLL(x,y); a=[Math.min(a[0],la),Math.min(a[1],lo)]; b=[Math.max(b[0],la),Math.max(b[1],lo)];} return [a,b]; })();
+
+class LeafletMap {
+  constructor(el){
+    this.kind = "leaflet";
+    this.m = L.map(el, {zoomControl:false, attributionControl:false, zoomSnap:0.25, zoomDelta:0.5, wheelPxPerZoomLevel:100,
+                        maxZoom:21, minZoom:12, zoomAnimation:false, fadeAnimation:true, inertia:true});
+    this.m.fitBounds(BOUNDS, {paddingTopLeft:[380,90], paddingBottomRight:[260,150]});
+    const esri = () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:21});
+    const carto = s => L.tileLayer(`https://{s}.basemaps.cartocdn.com/${s}/{z}/{x}/{y}{r}.png`, {maxNativeZoom:20, maxZoom:21, subdomains:"abcd"});
+    this.bases = {
+      satellite: {name:"Satellite", layer: esri(), attr:'Imagery © Esri, Maxar, Earthstar Geographics', road:"sat"},
+      hybrid: {name:"Satellite + labels", layer: L.layerGroup([esri(), carto("rastertiles/voyager_only_labels")]), attr:'Imagery © Esri, Maxar · labels © OpenStreetMap, © CARTO', road:"sat"},
+      light: {name:"Light map", layer: carto("light_all"), attr:'© OpenStreetMap contributors, © CARTO', road:"light"},
+      streets: {name:"Street map", layer: carto("rastertiles/voyager"), attr:'© OpenStreetMap contributors, © CARTO', road:"light"},
+      dark: {name:"Dark map", layer: carto("dark_all"), attr:'© OpenStreetMap contributors, © CARTO', road:"dark"},
+    };
+  }
+  setBase(k){ if (this.cur) this.m.removeLayer(this.bases[this.cur].layer); this.cur = k; this.bases[k].layer.addTo(this.m); $("#attr").innerHTML = this.bases[k].attr + " · simulation: Eclipse SUMO"; }
+  project(lat, lon){ const p = this.m.latLngToContainerPoint([lat, lon]); return [p.x, p.y]; }
+  zoomBy(d){ this.m.setZoom(this.m.getZoom() + d); }
+  fit(){ this.m.fitBounds(BOUNDS, {paddingTopLeft:[380,90], paddingBottomRight:[260,150]}); }
+  goTo(lat, lon, z){ this.m.setView([lat, lon], z ?? Math.max(this.m.getZoom(), 18.5), {animate:true}); }
+  panTo(lat, lon){ this.m.panTo([lat, lon], {animate:false}); }
+}
+
+class GoogleMap {
+  constructor(el){
+    this.kind = "google";
+    const g = google.maps;
+    this.m = new g.Map(el, {center:{lat:centre[0], lng:centre[1]}, zoom:16, mapTypeId:"satellite", tilt:0, heading:0,
+      disableDefaultUI:true, gestureHandling:"greedy", clickableIcons:false, keyboardShortcuts:false, isFractionalZoomEnabled:true,
+      backgroundColor:"#1d2228", rotateControl:false});
+    this.fit();
+    this.ov = new g.OverlayView(); this.ov.onAdd = () => {}; this.ov.draw = () => {}; this.ov.onRemove = () => {}; this.ov.setMap(this.m);
+    const clean = [{featureType:"poi",stylers:[{visibility:"off"}]},{featureType:"transit",stylers:[{visibility:"off"}]},
+                   {featureType:"road",elementType:"labels.icon",stylers:[{visibility:"off"}]}];
+    const dark = [{elementType:"geometry",stylers:[{color:"#1f2430"}]},{elementType:"labels.text.fill",stylers:[{color:"#8a93a6"}]},
+                  {elementType:"labels.text.stroke",stylers:[{color:"#1f2430"}]},{featureType:"road",elementType:"geometry",stylers:[{color:"#2c3342"}]},
+                  {featureType:"water",stylers:[{color:"#111827"}]},...clean];
+    this.bases = {
+      satellite: {name:"Google satellite", type:"satellite", road:"sat"},
+      hybrid: {name:"Google satellite + labels", type:"hybrid", road:"sat"},
+      light: {name:"Google map (clean)", type:"roadmap", styles:clean, road:"light"},
+      dark: {name:"Google map (dark)", type:"roadmap", styles:dark, road:"dark"},
+    };
+  }
+  setBase(k){ const b = this.bases[k] || this.bases.satellite; this.cur = this.bases[k] ? k : "satellite";
+    this.m.setOptions({mapTypeId:b.type, styles:b.styles || null, tilt:0}); $("#attr").textContent = "Map data © Google · simulation: Eclipse SUMO"; }
+  project(lat, lon){ const p = this.ov.getProjection(); if (!p) return null; const q = p.fromLatLngToContainerPixel(new google.maps.LatLng(lat, lon)); return q ? [q.x, q.y] : null; }
+  zoomBy(d){ this.m.setZoom(this.m.getZoom() + d); }
+  fit(){ const g = google.maps; this.m.fitBounds(new g.LatLngBounds({lat:BOUNDS[0][0],lng:BOUNDS[0][1]},{lat:BOUNDS[1][0],lng:BOUNDS[1][1]}), {left:380, top:90, right:260, bottom:150}); }
+  goTo(lat, lon, z){ this.m.panTo({lat, lng:lon}); this.m.setZoom(z ?? Math.max(this.m.getZoom(), 18.5)); }
+  panTo(lat, lon){ this.m.setCenter({lat, lng:lon}); }
+}
+
+/* ---------------------------------------------------------------- state */
+const S = {t: D.meta.measure[0] - 20, playing: true, speed: 2, color: "type", sel: null, follow: false, jsel: null, tab: "network",
+           layers: {road:true, marks:true, signals:true, queues:true, labels:true}};
+S.t = Math.max(0, S.t);
+let MAP = null, A = null, staticKey = "";
+const cvS = $("#cv-static"), cvD = $("#cv-dyn"), ctxS = cvS.getContext("2d"), ctxD = cvD.getContext("2d");
+let DPR = 1;
+function resize(){ DPR = Math.min(2, window.devicePixelRatio || 1);
+  for (const c of [cvS, cvD]) { c.width = Math.round(innerWidth*DPR); c.height = Math.round(innerHeight*DPR); }
+  staticKey = ""; drawGanttBase(); }
+addEventListener("resize", resize);
+
+function affine(){
+  const O = MAP.project(F.lat0, F.lon0); if (!O) return null;
+  const E = MAP.project(...toLL(100, 0)), N = MAP.project(...toLL(0, 100));
+  if (!E || !N) return null;
+  return {a:(E[0]-O[0])/100, b:(E[1]-O[1])/100, c:(N[0]-O[0])/100, d:(N[1]-O[1])/100, e:O[0], f:O[1]};
+}
+const setT = (ctx, M) => ctx.setTransform(M.a*DPR, M.b*DPR, M.c*DPR, M.d*DPR, M.e*DPR, M.f*DPR);
+const toScreen = (M, x, y) => [M.a*x + M.c*y + M.e, M.b*x + M.d*y + M.f];
+function toWorld(M, sx, sy){ const det = M.a*M.d - M.b*M.c, X = sx - M.e, Y = sy - M.f; return [(M.d*X - M.c*Y)/det, (-M.b*X + M.a*Y)/det]; }
+
+/* ---------------------------------------------------------------- static road model */
+function pathOf(pts){ const p = new Path2D(); pts.forEach(([x,y],i) => i ? p.lineTo(x,y) : p.moveTo(x,y)); return p; }
+const G = D.geometry;
+const laneGroups = {}; for (const l of G.lanes) { const k = l.w.toFixed(1); (laneGroups[k] ||= new Path2D()).addPath(pathOf(l.s)); }
+const intGroups = {}; for (const l of G.internal) { const k = l.w.toFixed(1); (intGroups[k] ||= new Path2D()).addPath(pathOf(l.s)); }
+const junPath = new Path2D(); for (const j of G.junctions) { const p = pathOf(j.p); p.closePath(); junPath.addPath(p); }
+const sepPath = new Path2D(); for (const s of G.separators) sepPath.addPath(pathOf(s));
+const cenPath = new Path2D(); for (const s of G.centre) cenPath.addPath(pathOf(s));
+const ARMS = Object.entries(D.arms).map(([k, a]) => {
+  // stop line set back from the lane ends (zebra in front of it where the junction has one)
+  const back = a.zebra ? 6.0 : 1.2;
+  const st = a.stop.map(([x,y,dx,dy,w]) => ({x: x - dx*back, y: y - dy*back, dx, dy, w, ex:x, ey:y}));
+  // queue path measured from the stop line backwards
+  const P = a.path.slice().reverse(); const cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i-1] + Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]));
+  const s0 = st[0], sN = st[st.length-1];
+  const kerb = {x: s0.x - s0.dy*(s0.w/2 + 1.6), y: s0.y + s0.dx*(s0.w/2 + 1.6)};   // left of travel = kerb side (lane 0)
+  return {key:k, ...a, st, P, cum, kerb, dir:{x:s0.dx, y:s0.dy}};
+});
+const stopPath = new Path2D(), zebraPath = new Path2D();
+for (const a of ARMS) for (const s of a.st) {
+  const nx = -s.dy, ny = s.dx;
+  stopPath.moveTo(s.x + nx*s.w/2, s.y + ny*s.w/2); stopPath.lineTo(s.x - nx*s.w/2, s.y - ny*s.w/2);
+  if (a.zebra) for (let o = -s.w/2 + 0.35; o < s.w/2; o += 1.0) {
+    const cx = s.x + s.dx*3.2 + nx*o, cy = s.y + s.dy*3.2 + ny*o;
+    zebraPath.moveTo(cx - s.dx*1.6, cy - s.dy*1.6); zebraPath.lineTo(cx + s.dx*1.6, cy + s.dy*1.6);
+  }
+}
+function roadTheme(){ const r = MAP?.bases[MAP.cur]?.road || "sat";
+  return r === "light" ? {asph:"#d9dde3", alpha:1, mark:"#ffffff", cen:"#f8fafc", edge:"#c4cad3"} :
+         r === "dark"  ? {asph:"#2a2f38", alpha:1, mark:"#7c8594", cen:"#a3aab6", edge:"#3a404b"} :
+                         {asph:"#3b3f46", alpha:.9, mark:"rgba(255,255,255,.85)", cen:"rgba(255,255,255,.95)", edge:"#2c3036"}; }
+function drawStatic(M){
+  ctxS.setTransform(1,0,0,1,0,0); ctxS.clearRect(0, 0, cvS.width, cvS.height);
+  if (!S.layers.road) return;
+  const th = roadTheme(), px = Math.hypot(M.a, M.b);
+  setT(ctxS, M); ctxS.globalAlpha = th.alpha; ctxS.lineJoin = "round";
+  ctxS.fillStyle = th.asph; ctxS.fill(junPath);
+  ctxS.strokeStyle = th.asph; ctxS.lineCap = "round";
+  for (const [w, p] of Object.entries(intGroups)) { ctxS.lineWidth = +w + 0.15; ctxS.stroke(p); }
+  ctxS.lineCap = "butt";
+  for (const [w, p] of Object.entries(laneGroups)) { ctxS.lineWidth = +w + 0.12; ctxS.stroke(p); }
+  ctxS.globalAlpha = 1;
+  if (S.layers.marks && px > 0.8) {
+    ctxS.strokeStyle = th.mark; ctxS.lineWidth = Math.max(0.13, 0.9/px);
+    ctxS.setLineDash([3, 4.5]); ctxS.stroke(sepPath); ctxS.setLineDash([]);
+    ctxS.strokeStyle = th.cen; ctxS.lineWidth = Math.max(0.16, 1/px); ctxS.stroke(cenPath);
+    ctxS.strokeStyle = th.mark; ctxS.lineWidth = 0.45; ctxS.stroke(stopPath);
+    ctxS.lineWidth = 0.5; ctxS.stroke(zebraPath);
+  }
+}
+
+/* ---------------------------------------------------------------- signals */
+const PLANS = D.plans;
+function sigState(a, t){
+  const p = PLANS[a.junction]; if (!p) return {s:"R", rem:null};
+  let lo = 0, hi = p.length - 1, cur = null;
+  while (lo <= hi) { const m = (lo+hi)>>1; if (p[m][1] <= t) { cur = m; lo = m+1; } else hi = m-1; }
+  if (cur == null) return {s:"R", rem:null};
+  const [st, s0, g, y, e] = p[cur];
+  if (st === a.stage) { if (t < g) return {s:"G", rem:g - t}; if (t < y) return {s:"Y", rem:y - t}; }
+  for (let k = cur + 1; k < p.length; k++) if (p[k][0] === a.stage) return {s:"R", rem:p[k][1] - t};
+  return {s:"R", rem:null};
+}
+const SIGC = {G:"#22c55e", Y:"#f59e0b", R:"#ef4444"};
+
+/* ---------------------------------------------------------------- queues */
+function queueAt(key, t){ const q = D.queue[key]; if (!q || !q.length) return [0,0];
+  const i = clamp(Math.round(t - q[0][0]), 0, q.length - 1); return [q[i][1], q[i][2]]; }
+function subPath(a, len){ const out = [a.P[0]]; for (let i = 1; i < a.P.length; i++) {
+  if (a.cum[i] >= len) { const u = (len - a.cum[i-1]) / (a.cum[i] - a.cum[i-1] || 1);
+    out.push([a.P[i-1][0] + (a.P[i][0]-a.P[i-1][0])*u, a.P[i-1][1] + (a.P[i][1]-a.P[i-1][1])*u]); break; }
+  out.push(a.P[i]); } return out; }
+
+/* ---------------------------------------------------------------- vehicles */
+function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function speedColor(v){ const h = clamp(v / 11, 0, 1) * 125; return `hsl(${h},85%,48%)`; }
+function drawVehicle(ctx, v, s, detail){
+  const L = v.L, W = v.W, byType = S.color === "type";
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.th);
+  const body = byType ? v.c1 : speedColor(s.spd);
+  if (!detail) { ctx.fillStyle = body; ctx.fillRect(-L/2, -W/2, L, W); ctx.restore(); return; }
+  ctx.fillStyle = "rgba(0,0,0,.28)"; rr(ctx, -L/2 + 0.25, -W/2 - 0.3, L, W, 0.4); ctx.fill();
+  const brake = s.spd < 0.3 || s.acc < -1.2;
+  if (v.type === "two_wheeler") {
+    ctx.fillStyle = byType ? v.c1 : body; rr(ctx, -L/2, -0.22, L, 0.44, 0.2); ctx.fill();
+    ctx.fillStyle = "#0b0b0b"; ctx.fillRect(L/2 - 0.35, -0.38, 0.12, 0.76);          // handlebar
+    ctx.fillStyle = "#3f3f46"; ctx.beginPath(); ctx.ellipse(-0.15, 0, 0.3, 0.36, 0, 0, 7); ctx.fill();   // rider shoulders
+    ctx.fillStyle = byType ? v.c2 : "#f8fafc"; ctx.beginPath(); ctx.arc(-0.05, 0, 0.19, 0, 7); ctx.fill();  // helmet
+    if (brake) { ctx.fillStyle = "#ff2a2a"; ctx.fillRect(-L/2 - 0.04, -0.1, 0.1, 0.2); }
+  } else if (v.type === "auto") {
+    ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-L/2, -W/2); ctx.lineTo(L/2 - 0.7, -W/2); ctx.lineTo(L/2, -0.35);
+    ctx.lineTo(L/2, 0.35); ctx.lineTo(L/2 - 0.7, W/2); ctx.lineTo(-L/2, W/2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = v.c2; rr(ctx, -L/2 + 0.15, -W/2 + 0.1, L - 0.95, W - 0.2, 0.35); ctx.fill();
+    if (brake) { ctx.fillStyle = "#ff2a2a"; ctx.fillRect(-L/2 - 0.05, -W/2 + 0.12, 0.1, 0.25); ctx.fillRect(-L/2 - 0.05, W/2 - 0.37, 0.1, 0.25); }
+  } else if (v.type === "bus") {
+    ctx.fillStyle = body; rr(ctx, -L/2, -W/2, L, W, 0.5); ctx.fill();
+    ctx.fillStyle = byType ? v.c2 : "rgba(255,255,255,.75)"; rr(ctx, -L/2 + 1.2, -W/2 + 0.45, L - 2.6, W - 0.9, 0.3); ctx.fill();
+    ctx.fillStyle = "#9ca3af"; ctx.fillRect(-1.2, -0.55, 2.4, 1.1);
+    ctx.fillStyle = "#1f2a37"; ctx.fillRect(L/2 - 0.9, -W/2 + 0.2, 0.55, W - 0.4);
+    if (brake) { ctx.fillStyle = "#ff2a2a"; ctx.fillRect(-L/2 - 0.05, -W/2 + 0.15, 0.12, 0.35); ctx.fillRect(-L/2 - 0.05, W/2 - 0.5, 0.12, 0.35); }
+  } else if (v.type === "truck") {
+    const cab = 2.1;
+    ctx.fillStyle = byType ? v.c2 : body; rr(ctx, -L/2, -W/2, L - cab - 0.25, W, 0.25); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 0.08;
+    for (let x = -L/2 + 1; x < L/2 - cab - 0.5; x += 1.1) { ctx.beginPath(); ctx.moveTo(x, -W/2 + 0.15); ctx.lineTo(x, W/2 - 0.15); ctx.stroke(); }
+    ctx.fillStyle = body; rr(ctx, L/2 - cab, -W/2 + 0.05, cab, W - 0.1, 0.45); ctx.fill();
+    ctx.fillStyle = "#1f2a37"; ctx.fillRect(L/2 - 0.75, -W/2 + 0.25, 0.45, W - 0.5);
+    if (brake) { ctx.fillStyle = "#ff2a2a"; ctx.fillRect(-L/2 - 0.05, -W/2 + 0.15, 0.12, 0.35); ctx.fillRect(-L/2 - 0.05, W/2 - 0.5, 0.12, 0.35); }
+  } else {
+    ctx.fillStyle = body; rr(ctx, -L/2, -W/2, L, W, 0.55); ctx.fill();
+    ctx.fillStyle = "rgba(20,32,48,.82)";
+    rr(ctx, L/2 - 1.55, -W/2 + 0.17, 0.62, W - 0.34, 0.18); ctx.fill();       // windscreen
+    rr(ctx, -L/2 + 0.42, -W/2 + 0.22, 0.42, W - 0.44, 0.15); ctx.fill();      // rear window
+    ctx.fillStyle = "rgba(255,255,255,.16)"; rr(ctx, -L/2 + 0.9, -W/2 + 0.24, L - 2.5, W - 0.48, 0.25); ctx.fill();   // roof shine
+    ctx.fillStyle = "#fff8d6"; ctx.fillRect(L/2 - 0.12, -W/2 + 0.15, 0.1, 0.3); ctx.fillRect(L/2 - 0.12, W/2 - 0.45, 0.1, 0.3);
+    if (brake) { ctx.fillStyle = "#ff2a2a"; ctx.fillRect(-L/2 - 0.03, -W/2 + 0.12, 0.1, 0.34); ctx.fillRect(-L/2 - 0.03, W/2 - 0.46, 0.1, 0.34); }
+  }
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------------- dynamic layer */
+let activeCount = 0;
+function drawDyn(M){
+  const ctx = ctxD, t = S.t, px = Math.hypot(M.a, M.b);
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, cvD.width, cvD.height);
+  setT(ctx, M);
+  if (S.layers.queues) {
+    ctx.lineCap = "butt"; ctx.lineJoin = "round";
+    for (const a of ARMS) { const [q] = queueAt(a.key, t); if (q < 2) continue;
+      ctx.strokeStyle = "rgba(239,68,68,.20)"; ctx.lineWidth = a.width + 0.6; ctx.stroke(pathOf(subPath(a, q + 1))); }
+  }
+  // vehicles
+  const detail = px > 1.6; let n = 0;
+  for (const v of VEH) {
+    if (v.t0 > t) break;
+    if (t > v.t1) continue;
+    const s = vstate(v, t); if (!s) continue;
+    n++;
+    if (!detail) { const sz = Math.max(v.W, 2.4/px), ln = Math.max(v.L, 3.2/px);
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.th); ctx.fillStyle = S.color === "type" ? (v.type==="car" && v.c1 > "#c" ? "#e2e8f0" : v.c1) : speedColor(s.spd);
+      ctx.fillRect(-ln/2, -sz/2, ln, sz); ctx.restore(); }
+    else drawVehicle(ctx, v, s, true);
+    if (S.sel === v) {
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = Math.max(0.3, 2/px); ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(v.L/2 + 1, 10/px), 0, 7); ctx.stroke();
+      if (S.follow) MAP.panTo(...toLL(s.x, s.y));
+    }
+  }
+  activeCount = n;
+  // signals: coloured stop bar + signal head on the kerb side
+  if (S.layers.signals) {
+    for (const a of ARMS) {
+      const st = sigState(a, t), col = SIGC[st.s];
+      ctx.lineCap = "butt";
+      for (const s of a.st) { const nx = -s.dy, ny = s.dx;
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.55, 2.2/px); ctx.beginPath();
+        ctx.moveTo(s.x + nx*s.w/2, s.y + ny*s.w/2); ctx.lineTo(s.x - nx*s.w/2, s.y - ny*s.w/2); ctx.stroke(); }
+      if (px > 1.1) {
+        const k = a.kerb, ang = Math.atan2(a.dir.y, a.dir.x);
+        ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(ang);
+        ctx.fillStyle = "rgba(0,0,0,.35)"; rr(ctx, -0.45, -1.15, 1.0, 2.5, 0.3); ctx.fill();
+        ctx.fillStyle = "#111418"; rr(ctx, -0.55, -1.25, 1.0, 2.5, 0.3); ctx.fill();
+        const lamps = [["R", -0.72], ["Y", 0], ["G", 0.72]];
+        for (const [c, o] of lamps) { ctx.beginPath(); ctx.arc(-0.05, o, 0.3, 0, 7);
+          ctx.fillStyle = st.s === c ? SIGC[c] : "#2a2f36"; ctx.fill(); }
+        if (a.free_left) { ctx.fillStyle = "#22c55e"; ctx.beginPath(); ctx.moveTo(0.9, -1.0); ctx.lineTo(0.9, -0.4); ctx.lineTo(0.45, -0.7); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+  }
+  // screen-space labels
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (S.layers.labels) {
+    ctx.font = "600 12px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle";
+    for (const [name, j] of Object.entries(D.junctions)) {
+      const [sx, sy] = toScreen(M, j.x, j.y);
+      const r = R.junctions.find(x => x.junction === name);
+      const label = name, w = ctx.measureText(label).width + 40;
+      const bx = sx - w/2, by = sy - 46;
+      ctx.fillStyle = S.jsel === name ? "#2563eb" : "rgba(15,23,42,.86)"; rr(ctx, bx, by, w, 24, 12); ctx.fill();
+      ctx.fillStyle = LOSC[r?.los] || "#94a3b8"; rr(ctx, bx + 4, by + 4, 22, 16, 8); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(r?.los || "–", bx + 15, by + 12.5);
+      ctx.textAlign = "left"; ctx.fillText(label, bx + 32, by + 12.5);
+      j._hit = [bx, by, w, 24];
+    }
+    if (px > 2.2) {           // countdown timers next to the signal heads, as on Indian signals
+      ctx.font = "700 11px ui-monospace, Consolas, monospace"; ctx.textAlign = "center";
+      for (const a of ARMS) { const st = sigState(a, t); if (st.rem == null) continue;
+        const [sx, sy] = toScreen(M, a.kerb.x - a.dir.x*2.6, a.kerb.y - a.dir.y*2.6);
+        ctx.fillStyle = "rgba(0,0,0,.78)"; rr(ctx, sx - 13, sy - 8, 26, 16, 4); ctx.fill();
+        ctx.fillStyle = SIGC[st.s]; ctx.fillText(String(Math.ceil(st.rem)).padStart(2, "0"), sx, sy + 0.5); }
+    }
+    if (S.layers.queues && px > 0.9) {
+      ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
+      for (const a of ARMS) { const [q, c] = queueAt(a.key, t); if (q < 15) continue;
+        const p = subPath(a, q + 4), e = p[p.length - 1]; const [sx, sy] = toScreen(M, e[0], e[1]);
+        const txt = `${Math.round(q)} m · ${c} veh`, w = ctx.measureText(txt).width + 14;
+        ctx.fillStyle = "rgba(220,38,38,.92)"; rr(ctx, sx - w/2, sy - 9, w, 18, 9); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.fillText(txt, sx, sy + 0.5); }
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- UI: panel */
+const J_BY = Object.fromEntries(R.junctions.map(j => [j.junction, j]));
+function losBadge(l){ return `<span class="los ${losCls(l)}">${l || "–"}</span>`; }
+function kpi(l, v, unit, extra = ""){ return `<div class="kpi"><div class="l">${l}</div><div class="v">${v}${unit ? ` <small>${unit}</small>` : ""}${extra}</div></div>`; }
+function renderNetwork(){
+  const n = R.network || {}, em = n.emissions || {};
+  const thr = R.junctions.reduce((a, j) => a + (j.throughput_veh_h || 0), 0);
+  let h = `<div class="kpis">
+    ${kpi("Junction delay", fmt(n.junction_avg_delay_s, 1), "s/veh", losBadge(n.junction_los))}
+    ${kpi("Throughput", fmt(thr), "veh/h")}
+    ${kpi("Avg speed", fmt(n.avg_speed_kmh, 1), "km/h")}
+    ${kpi("Stops", fmt(n.stops_per_vehicle, 2), "/veh")}
+    ${kpi("CO₂", fmt(em.co2_kg_h, 0), "kg/h")}
+    ${kpi("Fuel", fmt(em.fuel_l_h, 0), "L/h")}
+  </div>`;
+  h += `<div class="sect">Junctions</div>`;
+  for (const j of R.junctions) h += `<div class="jc ${S.jsel === j.junction ? "sel" : ""}" data-j="${j.junction}">${losBadge(j.los)}
+      <div class="grow"><div class="nm">${j.junction}</div><div class="mt">${fmt(j.avg_delay_s,1)} s delay · v/c ${fmt(j.vc_ratio,2)} · queue ${fmt(j.max_queue_length_m)} m</div></div>
+      <div class="mt" style="text-align:right">${fmt(j.throughput_veh_h)}<br>veh/h</div></div>`;
+  const dq = n.data_quality || {};
+  h += `<div class="sect">Run</div><div class="mt" style="color:var(--muted);font-size:12px;line-height:1.7">
+    ${fmt(n.vehicles_completed)} vehicles completed · ${fmt(n.vehicles_in_network_at_end)} still driving at the end<br>
+    Recorded vehicles matched: boundary <b>${fmt(dq.boundary_match_pct,1)}%</b> · internal <b>${fmt(dq.internal_match_pct,1)}%</b><br>
+    Waiting to enter: ${fmt(n.vehicles_unable_to_enter)}<br>
+    Demand mode: ${D.meta.mode} · ${D.meta.engine}</div>`;
+  return h;
+}
+function renderJunction(){
+  const name = S.jsel || R.junctions[0]?.junction; if (!name) return "No junction";
+  const j = J_BY[name]; if (!j) return "No results for " + name;
+  let h = `<button class="back" data-tab="network">← All junctions</button>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">${losBadge(j.los)}<div><div style="font-weight:700;font-size:15px">${j.junction}</div>
+    <div style="color:var(--muted);font-size:12px">${D.junctions[name]?.code || ''} · cycle ${fmt(j.cycle_s)} s · ${j.cycles} cycles measured</div></div></div>
+    <div class="kpis">${kpi("Delay", fmt(j.avg_delay_s,1), "s/veh")}${kpi("v/c", fmt(j.vc_ratio,2), "")}
+    ${kpi("Throughput", fmt(j.throughput_veh_h), "veh/h")}${kpi("Max queue", fmt(j.max_queue_length_m), "m")}
+    ${kpi("Stops", fmt(j.stops_per_vehicle,2), "/veh")}${kpi("CO₂", fmt(j.emissions?.co2_kg_h,0), "kg/h")}</div>
+    <div class="sect">Stages</div><table class="st"><tr><th>Stage</th><th>Approach</th><th class="n">veh/h</th><th class="n">Delay</th><th>LOS</th><th class="n">v/c</th><th class="n">Q max</th></tr>`;
+  for (const s of j.stages) {
+    const a = ARMS.find(x => x.junction === name && x.stage === s.stage);
+    const st = a ? sigState(a, S.t) : {s:"R"};
+    h += `<tr><td><span class="sig" data-sig="${name}|${s.stage}" style="background:${SIGC[st.s]}"></span><b>${s.stage}</b></td>
+      <td title="${s.road}">${s.approach}${s.free_left ? ' <span style="color:#16a34a" title="free left">↰</span>' : ""}</td>
+      <td class="n">${fmt(s.demand_veh_h)}</td><td class="n">${fmt(s.avg_delay_s,1)}</td><td>${losBadge(s.los)}</td>
+      <td class="n">${fmt(s.vc_ratio,2)}</td><td class="n">${fmt(s.max_queue_length_m)}</td></tr>`;
+  }
+  h += `</table><div class="sect">Back of queue (m)</div>`;
+  for (const s of j.stages) h += `<div style="display:flex;align-items:center;gap:8px"><b style="width:26px">${s.stage}</b><canvas class="spark" data-q="${name}|${s.stage}"></canvas></div>`;
+  return h;
+}
+function renderCorridors(){
+  if (!R.corridors.length) return `<div style="color:var(--muted)">No corridor in this run.</div>`;
+  let h = "";
+  for (const c of R.corridors) {
+    h += `<div class="cor"><div class="h">${c.corridor}</div>`;
+    for (const d of c.directions) h += `<div class="dir"><div><b>${d.direction}</b><div class="m">${fmt(d.vehicles)} vehicles · ${fmt(d.length_m)} m · green wave ${fmt(d.green_wave_efficiency_pct)}%</div></div>
+      <div style="text-align:right">${losBadge(d.los)}<div class="m">${fmt(d.travel_time_s,1)} s · ${fmt(d.avg_speed_kmh,1)} km/h</div></div></div>`;
+    h += `</div>`;
+  }
+  return h;
+}
+function renderPanel(){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === S.tab));
+  $("#pbody").innerHTML = S.tab === "network" ? renderNetwork() : S.tab === "junction" ? renderJunction() : renderCorridors();
+  drawSparks();
+}
+$("#pbody").addEventListener("click", e => {
+  const jc = e.target.closest("[data-j]"); if (jc) { selectJunction(jc.dataset.j, true); return; }
+  const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; renderPanel(); }
+});
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; renderPanel(); });
+function selectJunction(name, zoom){
+  S.jsel = name; S.tab = "junction"; renderPanel(); drawGanttBase();
+  if (zoom) { const j = D.junctions[name]; MAP.goTo(j.lat, j.lon, 18.6); }
+}
+function drawSparks(){
+  document.querySelectorAll("canvas.spark").forEach(c => {
+    const q = D.queue[c.dataset.q] || []; const w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1);
+    c.width = w*r; c.height = h*r; const x = c.getContext("2d"); x.scale(r, r);
+    const mx = Math.max(20, ...q.map(p => p[1])), t1 = T_END;
+    const [m0, m1] = D.meta.measure;
+    x.fillStyle = "rgba(37,99,235,.07)"; x.fillRect(m0/t1*w, 0, (m1-m0)/t1*w, h);
+    x.beginPath(); q.forEach((p, i) => { const X = p[0]/t1*w, Y = h - 2 - p[1]/mx*(h-6); i ? x.lineTo(X, Y) : x.moveTo(X, Y); });
+    x.strokeStyle = "#ef4444"; x.lineWidth = 1.4; x.stroke();
+    x.fillStyle = "#64748b"; x.font = "10px Inter, sans-serif"; x.fillText(Math.round(mx) + " m", 2, 10);
+    c._mx = mx;
+  });
+}
+function updateLive(){
+  document.querySelectorAll("[data-sig]").forEach(el => { const a = ARMS.find(x => x.key === el.dataset.sig); if (a) el.style.background = SIGC[sigState(a, S.t).s]; });
+}
+
+/* ---------------------------------------------------------------- UI: player & gantt */
+const SPEEDS = [0.5, 1, 2, 4, 8, 16];
+$("#speeds").innerHTML = SPEEDS.map(s => `<button data-s="${s}" class="${s === S.speed ? "on" : ""}">${s}×</button>`).join("");
+$("#speeds").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.speed = +b.dataset.s;
+  document.querySelectorAll("#speeds button").forEach(x => x.classList.toggle("on", x === b)); };
+const ICON_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M7 4l13 8-13 8z"/></svg>';
+const ICON_PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+function setPlay(p){ S.playing = p; $("#play").innerHTML = p ? ICON_PAUSE : ICON_PLAY; }
+$("#play").onclick = () => { if (!S.playing && S.t >= T_END - 0.1) S.t = 0; setPlay(!S.playing); };
+addEventListener("keydown", e => { if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); $("#play").click(); }
+  if (e.code === "ArrowRight") S.t = Math.min(T_END, S.t + 10); if (e.code === "ArrowLeft") S.t = Math.max(0, S.t - 10); });
+const gantt = $("#gantt"); let gBase = null;
+function ganttJunction(){ return S.jsel || R.junctions[0]?.junction || Object.keys(D.junctions)[0]; }
+function drawGanttBase(){
+  const w = gantt.clientWidth, h = gantt.clientHeight; if (!w) return;
+  const r = Math.min(2, devicePixelRatio || 1); gantt.width = w*r; gantt.height = h*r;
+  const c = document.createElement("canvas"); c.width = w*r; c.height = h*r; const x = c.getContext("2d"); x.scale(r, r);
+  const name = ganttJunction(), plan = PLANS[name] || [], stages = D.junctions[name]?.stages || [];
+  const left = 64, top = 16, rh = Math.max(9, (h - top - 4) / Math.max(1, stages.length)), W = w - left - 6;
+  const X = t => left + t / T_END * W;
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  x.fillStyle = dark ? "#0f172a" : "#f8fafc"; x.fillRect(0, 0, w, h);
+  const [m0, m1] = D.meta.measure; x.fillStyle = "rgba(37,99,235,.10)"; x.fillRect(X(m0), 0, X(m1) - X(m0), h);
+  x.font = "600 10px Inter, sans-serif"; x.fillStyle = "#64748b"; x.textBaseline = "middle";
+  x.fillText(name.length > 11 ? name.slice(0, 10) + "…" : name, 6, 8);
+  x.fillStyle = "#2563eb"; x.fillText("measured window", X(m0) + 4, 8);
+  stages.forEach((s, i) => {
+    const y = top + i*rh; x.fillStyle = "#64748b"; x.fillText(s, 8, y + rh/2);
+    x.fillStyle = dark ? "#3f1d1d" : "#fde2e2"; x.fillRect(left, y + 1, W, rh - 2);
+    for (const [st, a, g, yy, b] of plan) if (st === s) {
+      x.fillStyle = "#22c55e"; x.fillRect(X(a), y + 1, Math.max(1, X(g) - X(a)), rh - 2);
+      x.fillStyle = "#f59e0b"; x.fillRect(X(g), y + 1, Math.max(1, X(yy) - X(g)), rh - 2);
+    }
+  });
+  gBase = c;
+}
+function drawGantt(){
+  if (!gBase) return; const x = gantt.getContext("2d"), r = Math.min(2, devicePixelRatio || 1);
+  x.setTransform(1,0,0,1,0,0); x.drawImage(gBase, 0, 0); x.scale(r, r);
+  const w = gantt.clientWidth, left = 64, W = w - left - 6, X = left + S.t / T_END * W;
+  x.strokeStyle = "#0f172a"; x.lineWidth = 2; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, gantt.clientHeight); x.stroke();
+  x.fillStyle = "#0f172a"; x.beginPath(); x.arc(X, 4, 4, 0, 7); x.fill();
+}
+let scrubbing = false;
+function seek(e){ const rc = gantt.getBoundingClientRect(), left = 64, W = rc.width - left - 6; S.t = clamp((e.clientX - rc.left - left) / W, 0, 1) * T_END; }
+gantt.addEventListener("pointerdown", e => { scrubbing = true; gantt.setPointerCapture(e.pointerId); seek(e); });
+gantt.addEventListener("pointermove", e => { if (scrubbing) seek(e); });
+gantt.addEventListener("pointerup", () => scrubbing = false);
+
+/* ---------------------------------------------------------------- layers, legend */
+["road","marks","signals","queues","labels"].forEach(k => $("#L-" + k).onchange = e => { S.layers[k] = e.target.checked; staticKey = ""; });
+$("#colormode").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.color = b.dataset.m;
+  document.querySelectorAll("#colormode button").forEach(x => x.classList.toggle("on", x === b)); renderLegend(); };
+function renderLegend(){
+  const it = (c, w, h, l) => `<div class="it"><i style="background:${c};width:${w}px;height:${h}px"></i>${l}</div>`;
+  const counts = {}; for (const v of VEH) counts[v.type] = (counts[v.type] || 0) + 1;
+  $("#legend").innerHTML = S.color === "type"
+    ? it("#e5e7eb", 18, 9, `Car <span style="color:var(--muted)">${fmt(counts.car||0)}</span>`) + it("#1f2937", 10, 5, `Two-wheeler <span style="color:var(--muted)">${fmt(counts.two_wheeler||0)}</span>`)
+      + it("#f2c230", 13, 8, "Auto-rickshaw") + it("#1d5fa8", 26, 10, `Bus <span style="color:var(--muted)">${fmt(counts.bus||0)}</span>`) + it("#e67e22", 22, 10, `Truck <span style="color:var(--muted)">${fmt(counts.truck||0)}</span>`)
+    : `<div style="margin-bottom:4px;color:var(--muted)">Speed (km/h)</div><div style="width:150px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(0,85%,48%),hsl(60,85%,48%),hsl(125,85%,48%))"></div>
+       <div style="display:flex;justify-content:space-between;width:150px;color:var(--muted);font-size:11px"><span>0</span><span>20</span><span>40</span></div>`;
+}
+
+/* ---------------------------------------------------------------- vehicle card / picking */
+function showCard(){
+  const v = S.sel, el = $("#vcard"); if (!v) { el.style.display = "none"; return; }
+  const s = vstate(v, S.t); const [code, stage] = v.id.split("_");
+  const jn = Object.values(D.junctions).find(j => j.code === code);
+  const kind = /w$/.test(v.id) ? "warm-up copy" : /d$/.test(v.id) ? "mid-block hand-over" : "recorded by ATCS";
+  el.style.display = "block";
+  el.innerHTML = `<div class="h"><span>${{car:"Car",two_wheeler:"Two-wheeler",auto:"Auto-rickshaw",bus:"Bus",truck:"Truck"}[v.type] || v.type}</span>
+    <span style="cursor:pointer;color:var(--muted)" id="vclose">✕</span></div>
+    <div class="r"><span>Vehicle</span><span>${v.id.split("_").slice(2).join("_")}</span></div>
+    <div class="r"><span>Entered at</span><span>${jn ? jn.name : code} ${stage}</span></div>
+    <div class="r"><span>Source</span><span>${kind}</span></div>
+    <div class="r"><span>Speed</span><span>${s ? fmt(s.spd*3.6, 1) + " km/h" : "left the network"}</span></div>
+    <div class="r"><span>In network</span><span>${fmtTime(D.meta.T0_ms + v.t0*1000)}–${fmtTime(D.meta.T0_ms + v.t1*1000)}</span></div>
+    <button id="vfollow">${S.follow ? "Stop following" : "Follow vehicle"}</button>`;
+  $("#vclose").onclick = () => { S.sel = null; S.follow = false; showCard(); };
+  $("#vfollow").onclick = () => { S.follow = !S.follow; showCard(); };
+}
+function pick(sx, sy){
+  if (!A) return;
+  for (const [name, j] of Object.entries(D.junctions)) { const h = j._hit;
+    if (h && sx >= h[0] && sx <= h[0] + h[2] && sy >= h[1] && sy <= h[1] + h[3]) { selectJunction(name, true); return; } }
+  const [wx, wy] = toWorld(A, sx, sy), px = Math.hypot(A.a, A.b); let best = null, bd = Math.max(3, 14/px);
+  for (const v of VEH) { if (v.t0 > S.t) break; if (S.t > v.t1) continue; const s = vstate(v, S.t);
+    const d = Math.hypot(s.x - wx, s.y - wy) - v.L/3; if (d < bd) { bd = d; best = v; } }
+  S.sel = best; if (!best) S.follow = false; showCard();
+}
+let down = null;
+const mapEl = $("#map");
+mapEl.addEventListener("pointerdown", e => down = [e.clientX, e.clientY], true);
+mapEl.addEventListener("pointerup", e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) pick(e.clientX, e.clientY); down = null; }, true);
+
+/* ---------------------------------------------------------------- clock / stats */
+const fmtTime = ms => new Date(ms).toLocaleTimeString("en-IN", {hour12:false, timeZone:"Asia/Kolkata"});
+const fmtDate = ms => new Date(ms).toLocaleDateString("en-IN", {day:"numeric", month:"short", year:"numeric", timeZone:"Asia/Kolkata"});
+function updateClock(){
+  const ms = D.meta.T0_ms + S.t*1000, [m0, m1] = D.meta.measure;
+  $("#clk").textContent = fmtTime(ms);
+  $("#clk2").textContent = `${fmtDate(ms)} · t = ${S.t.toFixed(0)} s` + (S.t < m0 ? " · warm-up" : S.t > m1 ? " · run-out" : "");
+  let queued = 0; for (const a of ARMS) queued += queueAt(a.key, S.t)[1];
+  $("#stats").innerHTML = `<span class="chip">🚗 ${fmt(activeCount)} vehicles</span><span class="chip">⏸ ${fmt(queued)} queued</span>`;
+}
+
+/* ---------------------------------------------------------------- main loop */
+let last = performance.now(), tick = 0;
+function frame(now){
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (S.playing && !scrubbing) { S.t += dt * S.speed; if (S.t >= T_END) { S.t = T_END; setPlay(false); } }
+  A = affine();
+  if (A) {
+    const key = [A.a, A.b, A.c, A.d, A.e, A.f].map(v => v.toFixed(3)).join() + MAP.cur + JSON.stringify(S.layers);
+    if (key !== staticKey) { drawStatic(A); staticKey = key; }
+    drawDyn(A);
+  }
+  drawGantt();
+  if ((tick++ & 7) === 0) { updateClock(); updateLive(); if (S.sel) showCard(); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------------------------------------------------------------- boot */
+let looping = false;
+function boot(kind){
+  const el = $("#map");
+  MAP = kind === "google" ? new GoogleMap(el) : new LeafletMap(el);
+  staticKey = "";
+  const sel = $("#basemap");
+  sel.innerHTML = Object.entries(MAP.bases).map(([k, b]) => `<option value="${k}">${b.name}</option>`).join("");
+  const def = MAP.bases[D.map.default_basemap] ? D.map.default_basemap : "satellite";
+  sel.value = def; MAP.setBase(def);
+  sel.onchange = () => { MAP.setBase(sel.value); staticKey = ""; };
+  $("#zin").onclick = () => MAP.zoomBy(0.5); $("#zout").onclick = () => MAP.zoomBy(-0.5); $("#zfit").onclick = () => MAP.fit();
+  resize(); renderPanel(); renderLegend();
+  if (!looping) { looping = true; setPlay(true); requestAnimationFrame(frame); }
+}
+(function init(){
+  const m = D.meta, n = R.network || {};
+  $("#title").textContent = m.title;
+  const ws = Object.values(m.windows || {});
+  const t0 = Math.min(...ws.map(w => w.window_start_ms)), t1 = Math.max(...ws.map(w => w.window_end_ms));
+  $("#subtitle").textContent = `${Object.keys(D.junctions).length} junctions · ATCS data ${fmtDate(t0)}, ${fmtTime(t0)}–${fmtTime(t1)} IST · ${(m.recorded_vehicles || 0).toLocaleString("en-IN")} recorded vehicles`;
+  $("#netlos").innerHTML = `Network ${losBadge(n.junction_los)} ${fmt(n.junction_avg_delay_s,1)} s`;
+  $("#toggle-panel").onclick = () => $("#panel").classList.toggle("open");
+  const key = D.map.google_key;
+  if (key) {
+    let done = false;
+    window.gm_authFailure = () => {          // invalid / restricted key: fall back to Esri / Carto
+      console.warn("Google Maps key rejected - using Esri / Carto basemaps"); done = true;
+      const old = $("#map"), fresh = old.cloneNode(false); old.replaceWith(fresh); boot("leaflet");
+      fresh.addEventListener("pointerdown", e => down = [e.clientX, e.clientY], true);
+      fresh.addEventListener("pointerup", e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) pick(e.clientX, e.clientY); down = null; }, true);
+    };
+    window.__gmReady = () => { if (!done) { done = true; boot("google"); } };
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=__gmReady&v=weekly`;
+    s.async = true; s.onerror = () => { if (!done) { done = true; boot("leaflet"); } };
+    document.head.appendChild(s);
+  } else boot("leaflet");
+})();
+</script>
+</body>
+</html>

@@ -1014,7 +1014,9 @@ class VissimModelBuilder:
                         f"(windows were captured up to {real_gap:.0f} s apart); vehicles and stage timings "
                         "of a junction stay exactly aligned with each other")
         elif mode == "replay":
-            warmup = float(sim_cfg.get("warmup_s", 60))
+            # flow demand (the forecasts): vehicles start at the model's edge, so measuring waits until the
+            # roads are full (_flow_warmup); other demand modes keep simulation.warmup_s
+            warmup = self._flow_warmup(summaries, sim_cfg, cfg)
             eval_s = float(sim_cfg.get("duration_s", (t1 - t0) / 1000.0))
         else:
             warmup = float(sim_cfg.get("warmup_s", 60))
@@ -1431,6 +1433,19 @@ class VissimModelBuilder:
                     else:
                         fl = list(range(n_in - k + 1, n_in + 1))
                         tl = list(range(n_out - k + 1, n_out + 1))
+                    if ncfg.get("turn_lane_discipline", False) and n_in > 1 and tt != "through":
+                        # Turns only from their own side of the approach: near-side turns from the kerb-side half
+                        # of the lanes, far-side turns from the median-side half (straight-on from every lane).
+                        # With every lane carrying every turn, a car turning from the far lane cut across one
+                        # going straight from the near lane; vehicles on different connectors do not see each
+                        # other, so they drove through each other in the junction box.
+                        m = max(1, min(n_in // 2, n_out))
+                        kerb = (tt == near)              # LHT: kerb side = left = high Vissim lane numbers
+                        if kerb == L.lht:
+                            fl = list(range(n_in - m + 1, n_in + 1))
+                            tl = list(range(n_out - m + 1, n_out + 1))
+                        else:
+                            fl, tl = list(range(1, m + 1)), list(range(1, m + 1))
                     no = 10000 + L.jidx[name] * 100 + int(sa[1:]) * 10 + int(sb[1:])
                     st_a = j["stages"][sa]
                     free_left = (st_a.get("free_left") and st_a.get("free_left_to_stage") == sb and tt == near
@@ -1978,6 +1993,31 @@ class VissimModelBuilder:
                 windows["PED"] = (round(cycle, 1), round(cycle + w, 1))
                 cycle += w
         return round(cycle, 1), offset, windows, order
+
+    def _flow_warmup(self, summaries, sim_cfg, cfg):
+        """Warm-up (s) of a run whose vehicles Vissim generates from hourly volumes ('flow' demand: the forecasts).
+        They start at the model's edge, so measuring waits until the roads are full: the longest drive in from the
+        edge + one signal cycle (the wait for green at the first junction) + the longest drive between two junctions
+        + a margin (vissim_config.json demand.flow_warmup_margin_s), at most demand.flow_max_warmup_s and never less
+        than simulation.warmup_s. With 60 s the roads between junctions were still filling during the first ~2
+        minutes measured, so forecast runs came out 2-7 % low at junctions and up to 18 % low on roads between them.
+        Other demand modes: simulation.warmup_s, as before."""
+        base = float(sim_cfg.get("warmup_s", 60))
+        if self.demand_mode != "flow":
+            return base
+        dcfg = cfg.get("demand") or {}
+        secs = lambda lk: lk["length"] / max(1.0, lk.get("speed_kmh", 40) / 3.6)      # noqa: E731
+        edge = max([secs(lk) for lk in self.links.values() if lk.get("kind") == "external_in"] or [0.0])
+        trip = max([secs(lk) for lk in self.links.values() if lk.get("kind") == "internal"] or [0.0])
+        cyc = max([self._cycle_s(s) for s in summaries.values()] or [0.0])
+        margin = float(dcfg.get("flow_warmup_margin_s", 10))
+        cap = float(dcfg.get("flow_max_warmup_s", 220))
+        warmup = float(math.ceil(min(cap, max(base, edge + cyc + trip + margin))))
+        self.manifest["notes"].append(
+            f"Warm-up {warmup:.0f} s (flow demand: the roads fill before measuring starts): longest drive in from the "
+            f"model edge {edge:.0f} s + signal cycle {cyc:.0f} s + longest drive between junctions {trip:.0f} s + "
+            f"margin {margin:.0f} s (at most {cap:.0f} s)")
+        return warmup
 
     def _cycle_s(self, summary):
         """Typical signal cycle of a junction: median start-to-start time of its first stage in the recorded data."""

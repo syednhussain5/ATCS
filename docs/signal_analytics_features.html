@@ -1,0 +1,613 @@
+<title>Signal Analytics Features</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; each feature is a text/figure pair that stacks on phones. Palette borrows signal-head green/amber/red as semantics, signal-blue as accent. */
+:root{
+  --bg:#f3f6f8; --surface:#ffffff; --ink:#15202b; --muted:#5b6875; --line:#dbe2e8; --grid:#e7ecf0;
+  --accent:#1d5ea8; --accent-soft:#a9c4e6; --bar:#c9d3dc; --road:#c3ccd4;
+  --good:#2b8a55; --warn:#d0921a; --bad:#cc3d3d; --ped:#7a58c8;
+  --s0:#c53737; --s1:#e06b2b; --s2:#e2b02a; --s3:#8dbd48; --s4:#2c9858;
+  --c1:#1d5ea8; --c2:#cc3d3d; --c3:#d0921a; --c4:#2b8a55;
+  --gband:rgba(43,138,85,.16); --rband:rgba(204,61,61,.09); --yband:rgba(208,146,26,.18);
+  --display:"Archivo","Segoe UI",system-ui,sans-serif;
+  --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1317; --surface:#151c22; --ink:#e5ecf1; --muted:#97a5b1; --line:#27323b; --grid:#222c34;
+  --accent:#6aa6ff; --accent-soft:#2f4e78; --bar:#34414c; --road:#3a4752;
+  --good:#4cc27f; --warn:#f0b443; --bad:#ff6d6d; --ped:#a98dff;
+  --s0:#ff5c5c; --s1:#ff8c45; --s2:#f2c94c; --s3:#a6d65f; --s4:#43c178;
+  --c1:#6aa6ff; --c2:#ff6d6d; --c3:#f0b443; --c4:#4cc27f;
+  --gband:rgba(76,194,127,.18); --rband:rgba(255,109,109,.10); --yband:rgba(240,180,67,.18);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1317; --surface:#151c22; --ink:#e5ecf1; --muted:#97a5b1; --line:#27323b; --grid:#222c34;
+  --accent:#6aa6ff; --accent-soft:#2f4e78; --bar:#34414c; --road:#3a4752;
+  --good:#4cc27f; --warn:#f0b443; --bad:#ff6d6d; --ped:#a98dff;
+  --s0:#ff5c5c; --s1:#ff8c45; --s2:#f2c94c; --s3:#a6d65f; --s4:#43c178;
+  --c1:#6aa6ff; --c2:#ff6d6d; --c3:#f0b443; --c4:#4cc27f;
+  --gband:rgba(76,194,127,.18); --rband:rgba(255,109,109,.10); --yband:rgba(240,180,67,.18);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4.4vw,44px);font-weight:800;letter-spacing:-.01em;line-height:1.1}
+h2{font-size:22px;font-weight:800;margin-top:56px;padding-bottom:10px;border-bottom:2px solid var(--ink);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+h2 small{font:500 13px var(--sans);color:var(--muted)}
+h3{font-size:19px;font-weight:600;line-height:1.25}
+p{margin:0;max-width:65ch}
+.lede{color:var(--muted);font-size:17px;margin-top:12px;max-width:70ch}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.signal{display:inline-flex;gap:5px;vertical-align:middle;margin-right:8px}
+.signal i{width:10px;height:10px;border-radius:50%;display:block}
+.signal i:nth-child(1){background:var(--bad)}.signal i:nth-child(2){background:var(--warn)}.signal i:nth-child(3){background:var(--good)}
+.note{margin-top:18px;font-size:13px;color:var(--muted);border-left:3px solid var(--line);padding-left:12px;max-width:80ch}
+
+/* summary table */
+.tbl-wrap{overflow-x:auto;margin-top:22px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line)}
+td a:hover,td a:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+
+.chip{display:inline-block;font:500 11.5px var(--mono);padding:2px 8px;border-radius:3px;white-space:nowrap;border:1px solid currentColor}
+.chip.have{color:var(--good)} .chip.build{color:var(--accent)} .chip.field{color:var(--warn)} .chip.sep{color:var(--ped)}
+
+/* feature */
+.feat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding-block:34px;border-bottom:1px solid var(--line);scroll-margin-top:20px}
+.feat:last-child{border-bottom:0}
+.txt{display:flex;flex-direction:column;gap:12px;min-width:0}
+.txt .src{font:500 11.5px var(--mono);color:var(--muted)}
+dl{margin:0;display:grid;gap:10px}
+dt{font:500 11px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+dd{margin:2px 0 0}
+dd.ours{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+figure{margin:0;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px;align-self:start}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:12.5px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font:500 12px var(--mono);color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{width:12px;height:12px;border-radius:2px;display:inline-block}
+
+/* svg styling via tokens */
+.lbl{fill:var(--muted);font:500 12px var(--mono)}
+.lbl-ink{fill:var(--ink)}
+.ttl{fill:var(--ink);font:600 13px var(--sans)}
+.ax{stroke:var(--muted);stroke-width:1}
+.grid{stroke:var(--grid);stroke-width:1}
+.f-good{fill:var(--good)}.f-warn{fill:var(--warn)}.f-bad{fill:var(--bad)}.f-ped{fill:var(--ped)}.f-acc{fill:var(--accent)}.f-soft{fill:var(--accent-soft)}.f-bar{fill:var(--bar)}.f-surf{fill:var(--surface)}.f-ink{fill:var(--ink)}.f-road{fill:var(--road)}
+.k0{fill:var(--s0)}.k1{fill:var(--s1)}.k2{fill:var(--s2)}.k3{fill:var(--s3)}.k4{fill:var(--s4)}
+.r0{stroke:var(--s0)}.r1{stroke:var(--s1)}.r2{stroke:var(--s2)}.r3{stroke:var(--s3)}.r4{stroke:var(--s4)}
+.gband{fill:var(--gband)}.rband{fill:var(--rband)}.yband{fill:var(--yband)}
+.road{stroke:var(--road);stroke-linecap:round;fill:none}
+.ln{fill:none;stroke-width:2.2;stroke-linejoin:round}
+.ln.c1{stroke:var(--c1)}.ln.c2{stroke:var(--c2)}.ln.c3{stroke:var(--c3)}.ln.c4{stroke:var(--c4)}.ln.acc{stroke:var(--accent)}
+.dash{stroke:var(--muted);stroke-dasharray:4 4;fill:none}
+.area{fill:var(--accent);opacity:.12}
+.ring{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3}
+
+/* HTML widgets */
+.tmc td,.tmc th{text-align:center;font:500 13px var(--mono)}
+.tmc td:first-child,.tmc th:first-child{text-align:left;font-family:var(--sans)}
+.alerts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.alerts li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;border:1px solid var(--line);border-left-width:4px;border-radius:4px;font-size:13.5px}
+.alerts li.crit{border-left-color:var(--bad)} .alerts li.warn{border-left-color:var(--warn)} .alerts li.info{border-left-color:var(--accent)}
+.alerts .sev{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;padding-top:2px}
+.alerts li.crit .sev{color:var(--bad)} .alerts li.warn .sev{color:var(--warn)} .alerts li.info .sev{color:var(--accent)}
+.alerts time{font:500 11.5px var(--mono);color:var(--muted);white-space:nowrap}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.flow span{padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+.flow em{font-style:normal;color:var(--muted)}
+.mini td,.mini th{font-size:12.5px;padding:6px 8px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpis div{border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.kpis b{display:block;font:600 18px var(--mono)}
+.kpis span{font-size:12px;color:var(--muted)}
+
+@media (max-width:860px){.feat{grid-template-columns:minmax(0,1fr);gap:18px}}
+@media (max-width:480px){.kpis{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow"><span class="signal"><i></i><i></i><i></i></span>Nagpur ATCS · notes from the Iteris ClearGuide / ClearAsset demo</div>
+  <h1 style="margin-top:10px">Signal analytics features, explained with examples</h1>
+  <p class="lede">Every feature shown in the three demo videos: what it measures, how to read the chart, a worked example on our Nagpur corridors, and where it fits in our ATCS. The charts use made-up example numbers so the pattern is easy to see; they aren't measurements.</p>
+</header>
+
+<h2>Summary <small>status in our ATCS today</small></h2>
+<div class="legend" style="margin-top:12px">
+  <span><span class="chip have">Have</span> already in our Vissim results</span>
+  <span><span class="chip build">Build</span> can compute from Vissim data we already have</span>
+  <span><span class="chip field">Field data</span> needs real controller or camera logs</span>
+  <span><span class="chip sep">Separate system</span> outside the simulator</span>
+</div>
+<div class="tbl-wrap">
+<table>
+<thead><tr><th>Feature</th><th>Question it answers</th><th>Our ATCS</th></tr></thead>
+<tbody>
+<tr><td><a href="#bottleneck">Bottleneck detection</a></td><td>Where is a queue forming right now, and is it growing?</td><td><span class="chip have">Have</span> queue lengths; map view to build</td></tr>
+<tr><td><a href="#route">Route travel time</a></td><td>How long does A→B take at each hour of the day?</td><td><span class="chip have">Have</span> corridor travel time and TTI</td></tr>
+<tr><td><a href="#contour">Speed contour plot</a></td><td>Where and when does congestion start, and how far does it spread back?</td><td><span class="chip build">Build</span></td></tr>
+<tr><td><a href="#trends">Signal trends</a></td><td>Which approach of a junction is worst, and at what time?</td><td><span class="chip have">Have</span> delay, LOS, AOG</td></tr>
+<tr><td><a href="#diagram">Intersection diagram</a></td><td>Which turning movement suffers most?</td><td><span class="chip build">Build</span> UI only</td></tr>
+<tr><td><a href="#aog">Arrivals on green by plan</a></td><td>Does each timing plan keep platoons arriving on green?</td><td><span class="chip have">Have</span> AOG; group by plan</td></tr>
+<tr><td><a href="#termination">Phase termination</a></td><td>Do stages end because traffic cleared, or because time ran out?</td><td><span class="chip build">Build</span> <span class="chip field">Field data</span></td></tr>
+<tr><td><a href="#purdue">Purdue coordination diagram</a></td><td>Is the green wave actually working?</td><td><span class="chip build">Build</span></td></tr>
+<tr><td><a href="#splitfail">Split failures</a></td><td>How many cycles leave cars behind at the end of green?</td><td><span class="chip build">Build</span></td></tr>
+<tr><td><a href="#wait">Wait time</a></td><td>How long did people really wait at the red?</td><td><span class="chip build">Build</span></td></tr>
+<tr><td><a href="#priority">Bus and emergency priority</a></td><td>How much time does priority save, and what does it cost cross traffic?</td><td><span class="chip build">Build</span> demo exists</td></tr>
+<tr><td><a href="#tmc">Turning movement counts</a></td><td>How many vehicles make each movement, by class?</td><td><span class="chip have">Have</span> ATCS input data</td></tr>
+<tr><td><a href="#rlr">Red-light running</a></td><td>How many vehicles enter on red, and in which plan?</td><td><span class="chip field">Field data</span></td></tr>
+<tr><td><a href="#alerts">Alerts</a></td><td>Tell me when something goes wrong so I don't have to read charts.</td><td><span class="chip build">Build</span></td></tr>
+<tr><td><a href="#nms">Network monitoring (NMS)</a></td><td>Which controllers, cameras and detectors are down?</td><td><span class="chip sep">Separate system</span></td></tr>
+<tr><td><a href="#assets">Asset register and maintenance</a></td><td>What is installed where, and when is it due for service?</td><td><span class="chip sep">Separate system</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Corridor and network <small>video 1 · from vehicle GPS speeds</small></h2>
+
+<article class="feat" id="bottleneck">
+  <div class="txt">
+    <h3>Bottleneck detection</h3>
+    <p>The map colours every road segment by its current speed. When a segment stays slow and the slow stretch keeps getting longer, the system marks it as a bottleneck. It covers the small feeder streets too, not just the main roads.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Green is free flow, red is crawling. The circled stretch is a queue that is growing.</dd>
+      <dt>Example</dt><dd>At 17:50 on West High Court Road, the last 340 m before Ladies Club Square is crawling below 10 km/h, and the queue has been growing since 17:40. Anyone who works on signals at Ladies Club Square needs to know about it.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip have">Have</span> Vissim already gives <code>avg_queue_length_m</code> and <code>max_queue_length_m</code> per approach. What's missing is the map view and a "growing for 10 minutes" rule.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-bottleneck" role="img" aria-label="Corridor map coloured by speed with a bottleneck circled before Ladies Club Square"></svg>
+    <div class="legend"><span><b class="k0" style="background:var(--s0)"></b>&lt;10 km/h</span><span><b style="background:var(--s1)"></b>10–20</span><span><b style="background:var(--s2)"></b>20–28</span><span><b style="background:var(--s3)"></b>28–35</span><span><b style="background:var(--s4)"></b>&gt;35</span></div>
+    <figcaption>Example: West High Court Road, eastbound, 17:50.</figcaption></figure>
+</article>
+
+<article class="feat" id="route">
+  <div class="txt">
+    <h3>Route travel time over the day</h3>
+    <p>You draw a route on the map and get its average speed and travel time for every 15 minutes, midnight to midnight. The peaks show when the corridor struggles and how bad it gets compared with free flow.</p>
+    <dl>
+      <dt>How to read it</dt><dd>The dashed line is free-flow time (2.8 km at 40 km/h is 4.2 min). The gap between it and the curve is the delay drivers pay.</dd>
+      <dt>Example</dt><dd>Ahinsa Chowk → Mohd Rafi Square takes about 6 min at midday and around 14 min at 18:15. That's 3.4 times free flow, so the evening peak is where retiming pays off most.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip have">Have</span> each 5-minute <code>corridor-performance</code> message has travel time, travel time index and buffer index. Saving them and plotting the day is all that's needed.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-route" role="img" aria-label="Line chart of route travel time across 24 hours with an evening peak"></svg>
+    <figcaption>Example: Ahinsa Chowk → Mohd Rafi Square, 2.8 km.</figcaption></figure>
+</article>
+
+<article class="feat" id="contour">
+  <div class="txt">
+    <h3>Speed contour plot (time × distance)</h3>
+    <p>The same route turned into a heat map: distance along the route goes up, time of day goes across. Every cell is the speed at that place and time, so a queue shows up as a red band.</p>
+    <dl>
+      <dt>How to read it</dt><dd>A red band that starts at a junction line and widens downward is a queue spilling back from that signal. Its height is the queue length; its width is how long it lasts.</dd>
+      <dt>Example</dt><dd>The evening queue at Ladies Club Square (1.1 km) reaches back almost 1 km toward Ahinsa Chowk from 17:00 to 19:30. Mohd Rafi Square has a shorter, milder queue. Fix Ladies Club first.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> Vissim link segments give speed per 100 m every 5 minutes. Store them per corridor and draw this grid.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-contour" role="img" aria-label="Heat map of speed by time of day and distance along the route"></svg>
+    <div class="legend"><span><b style="background:var(--s0)"></b>&lt;10 km/h</span><span><b style="background:var(--s1)"></b>10–20</span><span><b style="background:var(--s2)"></b>20–28</span><span><b style="background:var(--s3)"></b>28–35</span><span><b style="background:var(--s4)"></b>&gt;35</span></div>
+    <figcaption>Example: West High Court Road, 15-minute × 100 m cells.</figcaption></figure>
+</article>
+
+<h2>Signal performance <small>video 2 · from GPS traces and high-resolution controller logs</small></h2>
+<p class="note">ClearGuide gets these two ways. From vehicle GPS traces it works on any signal, even one without a smart controller. From ATSPM controller logs (every detector and signal event at 1/10-second resolution) it needs ATC controllers. In our ATCS, Vissim plays the role of the controller log: it records every vehicle and every signal change.</p>
+
+<article class="feat" id="trends">
+  <div class="txt">
+    <h3>Signal trends: control delay by approach</h3>
+    <p>Control delay is the extra time a vehicle loses because of the signal: slowing down, waiting and speeding up again. The chart plots it hour by hour for each approach over a month, so recurring problems stand out from one-off bad days.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Dashed lines are the HCM level-of-service limits: above 55 s is LOS E, above 80 s is LOS F. An approach that stays low while others climb has spare green time.</dd>
+      <dt>Example</dt><dd>At Ladies Club Square three approaches reach LOS E or F from 17:00 to 19:00. West stays near 25 s, so a few seconds of its green can move to North and East. The video's Los Angeles example drew the same conclusion.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip have">Have</span> <code>avg_delay_s</code> and LOS per approach every 5 minutes. Add a monthly hour-of-day chart.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-trends" role="img" aria-label="Line chart of control delay by hour for four approaches with LOS thresholds"></svg>
+    <div class="legend"><span><b style="background:var(--c1)"></b>North</span><span><b style="background:var(--c2)"></b>East</span><span><b style="background:var(--c3)"></b>South</span><span><b style="background:var(--c4)"></b>West</span></div>
+    <figcaption>Example: Ladies Club Square, weekday average 06:00–20:00.</figcaption></figure>
+</article>
+
+<article class="feat" id="diagram">
+  <div class="txt">
+    <h3>Intersection diagram</h3>
+    <p>The same delay numbers drawn on the junction itself, one box per turning movement. A traffic engineer sees in a few seconds which movement needs attention, without reading a busy chart.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Each arm shows the movements of traffic arriving from that side. Red is over 55 s, amber 35–55 s, green under 35 s.</dd>
+      <dt>Example</dt><dd>At Ladies Club Square, the right turn from the east (88 s) and from the south (71 s) are worst. In Indian left-hand traffic, the right turn crosses opposing flow, so it needs a protected stage or a longer one.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> UI only. We already have per-movement delay; draw it on the junction layout in the network editor.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-diagram" role="img" aria-label="Junction diagram with delay per turning movement"></svg>
+    <div class="legend"><span><b style="background:var(--good)"></b>&lt;35 s</span><span><b style="background:var(--warn)"></b>35–55 s</span><span><b style="background:var(--bad)"></b>&gt;55 s</span></div>
+    <figcaption>Example: Ladies Club Square, 17:00–19:00 average delay per movement.</figcaption></figure>
+</article>
+
+<article class="feat" id="aog">
+  <div class="txt">
+    <h3>Arrivals on green vs. volume, by timing plan</h3>
+    <p>Arrivals on green (AOG) is the share of vehicles that reach the stop line while their signal is green. Shading the day by timing plan shows whether each plan keeps the corridor flowing.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Bars are traffic volume and the line is AOG %. If AOG drops sharply when a plan starts, that plan's offsets don't match the traffic.</dd>
+      <dt>Example</dt><dd>AOG on Palm Road holds at 60–70% in the morning and midday plans. It falls to about 38% in the evening plan, exactly when volume peaks, so the evening offsets should be rebuilt for the evening platoon.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip have">Have</span> AOG per approach every 5 minutes. Tag each window with the active plan and group by it.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-aog" role="img" aria-label="Volume bars and arrivals-on-green line by time of day, shaded by timing plan"></svg>
+    <div class="legend"><span><b style="background:var(--bar)"></b>Volume (veh / 30 min)</span><span><b style="background:var(--accent)"></b>Arrivals on green %</span></div>
+    <figcaption>Example: Palm Road through movement at GPO Square.</figcaption></figure>
+</article>
+
+<article class="feat" id="termination">
+  <div class="txt">
+    <h3>Phase termination: gap-out, max-out, force-off</h3>
+    <p>Each time a stage's green ends, the controller records why. <b>Gap-out</b>: traffic stopped coming, which is healthy. <b>Max-out</b>: the maximum green ran out while cars were still arriving, so the stage is too short. <b>Force-off</b>: coordination cut the stage to keep the cycle on time.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Each tick is one cycle. Rows full of red mean the stage is starved. A block of purple with constant pedestrian calls points to a fault, not to traffic.</dd>
+      <dt>Example from the video</dt><dd>A pedestrian push button got stuck. The controller kept serving the walk phase every cycle, so the main stages kept maxing out and drivers waited longer. The chart revealed a maintenance fault, and the same chart later confirmed the repair worked.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> from Vissim signal-change records to check our own plans. <span class="chip field">Field data</span> finding real faults like a stuck button needs controller logs.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-term" role="img" aria-label="Phase termination chart: ticks per cycle per stage coloured by reason"></svg>
+    <div class="legend"><span><b style="background:var(--good)"></b>Gap-out</span><span><b style="background:var(--bad)"></b>Max-out</span><span><b style="background:var(--warn)"></b>Force-off</span><span><b style="background:var(--ped)"></b>Pedestrian call</span></div>
+    <figcaption>Example: 120 s cycle, 06:00–22:00. Stuck button on stage 2 from 11:00 to 16:00.</figcaption></figure>
+</article>
+
+<article class="feat" id="purdue">
+  <div class="txt">
+    <h3>Purdue coordination diagram</h3>
+    <p>Each dot is one vehicle. Its horizontal position is the time of day, and its height is how many seconds into the cycle it reached the stop line. The green band is when its signal is green. It's the standard way to check a green wave.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Dots spread evenly top to bottom mean random arrivals: no coordination. Dots bunched inside the green band mean platoons from the upstream signal arrive on green. <b>Platoon ratio</b> = AOG ÷ (green ÷ cycle). About 1 is random, above 1.5 is good progression.</dd>
+      <dt>Example</dt><dd>Left: East High Court Road before tuning, with 41% on green and platoon ratio 1.0, so not coordinated. Right: after setting offsets for 40 km/h from Raja Rani Square, about 80% arrive on green, platoon ratio around 1.9.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> we already compute AOG and platoon ratio, and Vissim has every vehicle's arrival time. This is the clearest proof that our two-way green wave works.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-purdue" role="img" aria-label="Two Purdue coordination diagrams, uncoordinated and coordinated"></svg>
+    <div class="legend"><span><b style="background:var(--good)"></b>Arrived on green</span><span><b style="background:var(--bad)"></b>Arrived on red</span><span><b style="background:var(--gband)"></b>Green window</span></div>
+    <figcaption>Example: 120 s cycle, green 60–110 s into the cycle, 07:00–09:00.</figcaption></figure>
+</article>
+
+<article class="feat" id="splitfail">
+  <div class="txt">
+    <h3>Split failures</h3>
+    <p>A split failure is a cycle where the queue didn't clear before the green ended, so some vehicles wait through a second red. It is the most direct sign that a stage is too short.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Each bar is one cycle: how many vehicles were left behind when green ended. Zero (a small green tick) is good. Several failures in a row means the queue is building cycle by cycle.</dd>
+      <dt>Example</dt><dd>On the north approach of GPO Square, 9 of 30 evening cycles fail. Up to 9 cars are left over, and the failures come in a row from 17:50. Add green here, or take it from the approach in the <a href="#trends">trends chart</a> that has time to spare.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> Vissim knows the queue at the end of every green. Count the cycles where it is above zero and publish <code>split_failure_pct</code> per approach.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-split" role="img" aria-label="Bar chart of vehicles left behind at end of green per cycle"></svg>
+    <figcaption>Example: GPO Square north approach, 30 cycles of 120 s, 17:00–18:00.</figcaption></figure>
+</article>
+
+<article class="feat" id="wait">
+  <div class="txt">
+    <h3>Wait time per movement</h3>
+    <p>The average and longest wait at the red for each movement. Traffic police and the public understand it straight away, and it settles complaints with data.</p>
+    <dl>
+      <dt>How to read it</dt><dd>The pale bar is the average wait; the dark bar is the worst wait in the period. A worst case far above the average means some cycles skip or starve that movement.</dd>
+      <dt>Example</dt><dd>Someone complains they waited three minutes to turn right from the south at Ladies Club Square. The chart shows a maximum of 182 s on that movement, so the complaint is right and the right-turn stage needs fixing.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> we already measure <code>stopped_delay_s</code>. Add the per-movement maximum alongside the average.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-wait" role="img" aria-label="Grouped bars of average and maximum wait time for eight movements"></svg>
+    <div class="legend"><span><b style="background:var(--accent-soft)"></b>Average wait</span><span><b style="background:var(--accent)"></b>Longest wait</span></div>
+    <figcaption>Example: Ladies Club Square, evening peak. NB = from the south, L = left, R = right.</figcaption></figure>
+</article>
+
+<h2>Priority, counts and safety <small>video 2</small></h2>
+
+<article class="feat" id="priority">
+  <div class="txt">
+    <h3>Bus priority and emergency preemption reports</h3>
+    <p>With transit signal priority, a bus or ambulance approaching the junction asks for green: the controller extends the current green or brings the next one forward. The report measures how often priority was requested, how much time it saved and what it cost the cross street.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Top row: the normal cycle. The bus arrives 4 s after green ends and waits for the next green. Bottom row: green is extended by 12 s, so the bus passes and the cross street gets a shorter green.</dd>
+      <dt>Example</dt><dd>A city bus on Palm Road arriving at 44 s into the cycle saves 76 s of waiting. The cross street loses 12 s once. An ambulance gets the same treatment with a higher priority level.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> our <code>priority_demo</code> already compares runs with and without priority in Vissim. Add these KPIs (requests, time saved, cross-street cost) to the scenario response.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-priority" role="img" aria-label="Two signal timelines, normal and with green extension for a bus"></svg>
+    <div class="kpis"><div><b>76 s → 0 s</b><span>bus wait at the stop line</span></div><div><b>+12 s</b><span>cross-street red, one cycle</span></div><div><b>1 of 1</b><span>priority requests served</span></div></div>
+    <figcaption>Example: Palm Road at GPO Square, one 120 s cycle.</figcaption></figure>
+</article>
+
+<article class="feat" id="tmc">
+  <div class="txt">
+    <h3>Turning movement counts</h3>
+    <p>Vehicles per hour for every movement at a junction, split by class. It is the basic input for any timing design, and ClearGuide derives it from detector logs.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Rows are where traffic comes from, columns are where it goes. Darker cells carry more traffic.</dd>
+      <dt>Example</dt><dd>Through traffic from the north on Palm Road (1,240 veh/h) dominates GPO Square, and two-wheelers make up most of it. The right turn from the east (410 veh/h) is large enough to justify its own stage.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip have">Have</span> the ATCS already sends <code>vehicle_count</code> per stage and vehicle class to the Vissim worker. Show it as this table.</dd>
+    </dl>
+  </div>
+  <figure>
+    <div class="tbl-wrap" style="margin-top:0"><table class="tmc" id="t-tmc"></table></div>
+    <figcaption>Example: GPO Square, 17:00–18:00, vehicles per hour.</figcaption></figure>
+</article>
+
+<article class="feat" id="rlr">
+  <div class="txt">
+    <h3>Red-light running (clearance interval activity)</h3>
+    <p>For every vehicle crossing the stop line near the end of green, the chart records how many seconds after red began it entered. Vehicles entering on yellow are normal. Entering on red is a violation, and well after red is the dangerous case.</p>
+    <dl>
+      <dt>How to read it</dt><dd>Below 0 is yellow, above 0 is red. Large dots high on the chart are the risky entries. Bunched dots in one plan suggest the yellow or all-red time is too short for that plan's speeds.</dd>
+      <dt>Example from the video</dt><dd>One junction had 86 red-light runners in a day, 40 of them in a single plan. Some controllers can respond by holding the cross street's red a little longer when a fast vehicle is detected in the red clearance.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip field">Field data</span> Vissim drivers mostly obey the signal, so real counts need controller detector logs or cameras. Vissim can still test whether a longer all-red is enough.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-rlr" role="img" aria-label="Scatter of vehicle entries relative to start of red across the day"></svg>
+    <div class="legend"><span><b style="background:var(--yband)"></b>Yellow</span><span><b style="background:var(--rband)"></b>Red</span><span><b style="background:var(--bad)"></b>Entered &gt;1 s after red</span></div>
+    <figcaption>Example: one approach over one day.</figcaption></figure>
+</article>
+
+<h2>Operations <small>video 2 (alerts) and video 3 (ClearAsset)</small></h2>
+
+<article class="feat" id="alerts">
+  <div class="txt">
+    <h3>Alerts</h3>
+    <p>Every chart above can raise an alert when a threshold is crossed. Operators read the alert list, and open a chart only when there's a reason to.</p>
+    <dl>
+      <dt>How it works</dt><dd>Each rule watches one metric: split failures above 30% for 3 windows, AOG drop after a plan change, constant pedestrian calls, or a queue spilling back into the upstream junction.</dd>
+      <dt>Example</dt><dd>The list on the right is what an operator might see on a Nagpur evening.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip build">Build</span> check our 5-minute junction and corridor results against rules and publish to a new <code>atcs_alerts</code> queue.</dd>
+    </dl>
+  </div>
+  <figure>
+    <ul class="alerts">
+      <li class="crit"><span class="sev">Critical</span><span>Queue from Ladies Club Square reached Ahinsa Chowk (spillback, 880 m)</span><time>17:52</time></li>
+      <li class="crit"><span class="sev">Critical</span><span>GPO Square north: split failures 38% for 3 windows in a row</span><time>17:45</time></li>
+      <li class="warn"><span class="sev">Warning</span><span>Palm Road AOG fell from 64% to 39% after the evening plan started</span><time>16:05</time></li>
+      <li class="warn"><span class="sev">Warning</span><span>Raja Rani Square stage 2: pedestrian call every cycle for 2 h, button may be stuck</span><time>13:10</time></li>
+      <li class="info"><span class="sev">Info</span><span>West High Court Road travel time 2.9× free flow</span><time>18:10</time></li>
+    </ul>
+    <figcaption>Example alert list, evening peak.</figcaption></figure>
+</article>
+
+<article class="feat" id="nms">
+  <div class="txt">
+    <h3>Network monitoring (NMS)</h3>
+    <p>ClearAsset's monitoring is built on Icinga, an open-source fork of Nagios. It checks every field device all the time. When one goes down it opens a maintenance ticket by itself and sends it to the contractor responsible.</p>
+    <dl>
+      <dt>Check levels</dt><dd><b>Ping</b> (up/down only), <b>port/service</b> (is the software answering), <b>SNMP</b> (switch and power health), <b>NTCIP</b> (signal-controller standard: is it running its plan, any faults). Signal analytics alerts can feed in too, so the NMS knows when a device is up but not working properly.</dd>
+      <dt>Example</dt><dd>For 90 junctions with about 5 devices each, that's roughly 450 devices. The grid shows each junction's devices; one controller, three cameras and a UPS are down.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip sep">Separate system</span> the tender asks for an NMS. It sits beside the ATCS, not in the simulator. Icinga is a proven base if we build our own.</dd>
+    </dl>
+  </div>
+  <figure><svg id="c-nms" role="img" aria-label="Status grid of devices for 90 junctions"></svg>
+    <div class="legend"><span><b style="background:var(--good)"></b>Up</span><span><b style="background:var(--warn)"></b>Degraded</span><span><b style="background:var(--bad)"></b>Down, ticket open</span></div>
+    <div class="flow"><span>Device stops replying</span><em>→</em><span>Icinga check fails 3 times</span><em>→</em><span>Ticket opened, priority set</span><em>→</em><span>Sent to field contractor</span><em>→</em><span>Repair logged: parts, labour, notes</span><em>→</em><span>Check passes, ticket closed</span></div>
+    <figcaption>Example: 90 junctions, 5 device types.</figcaption></figure>
+</article>
+
+<article class="feat" id="assets">
+  <div class="txt">
+    <h3>Asset register and preventive maintenance</h3>
+    <p>One database of every device: location, junction, IP address, model, install date, maintenance contract. The NMS, the ATCS and other systems read from it, so a change is made once. Preventive maintenance work orders are created on schedule, with no spreadsheet.</p>
+    <dl>
+      <dt>Why it matters</dt><dd>If a camera's IP address changes, you update it in the register and the NMS and ATCS pick it up. Otherwise someone has to change it in three systems and will miss one.</dd>
+      <dt>Example</dt><dd>VDOT (Virginia, USA) keeps about 67,000 records in ClearAsset and monitors 15,000 of them. For Nagpur it would be about 450 devices.</dd>
+      <dt>For our ATCS</dt><dd class="ours"><span class="chip sep">Separate system</span> the tender may not ask for asset management, but any NMS needs a device list. Our <code>junction_info.json</code> is a starting point for it.</dd>
+    </dl>
+  </div>
+  <figure>
+    <div class="tbl-wrap" style="margin-top:0"><table class="mini">
+      <thead><tr><th>Device</th><th>Junction</th><th>IP</th><th>Monitored</th><th>Next service</th></tr></thead>
+      <tbody>
+        <tr><td>Signal controller</td><td>GPO Square</td><td>10.20.4.11</td><td>NTCIP</td><td>every 6 months · Mar 2027</td></tr>
+        <tr><td>ANPR camera, north</td><td>GPO Square</td><td>10.20.4.21</td><td>Ping + port</td><td>every 12 months · Aug 2027</td></tr>
+        <tr><td>Vehicle detector, east</td><td>Raja Rani Square</td><td>10.20.7.31</td><td>SNMP</td><td>every 6 months · Jan 2027</td></tr>
+        <tr><td>UPS</td><td>Ahinsa Chowk</td><td>10.20.1.41</td><td>SNMP</td><td>every 12 months · Dec 2026</td></tr>
+      </tbody></table></div>
+    <figcaption>Example register rows. The IP addresses are made up.</figcaption></figure>
+</article>
+
+<p class="note">The demo also made clear that ClearGuide only reads controller data and never changes timings. Our tender needs three parts: controllers, ATCS software that changes timings, and analytics. The Vissim worker already closes part of that loop, because it tests a timing change before it goes to the junction.</p>
+</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function tx(p,x,y,s,a){const t=el('text',Object.assign({x,y,class:'lbl'},a||{}),p);t.textContent=s;return t}
+function sc(d0,d1,r0,r1){return v=>r0+(v-d0)*(r1-r0)/(d1-d0)}
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function g(x,m,s){return Math.exp(-((x-m)**2)/(2*s*s))}
+function svg(id,W,H){const s=document.getElementById(id);s.setAttribute('viewBox',`0 0 ${W} ${H}`);return s}
+const hh=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+function axX(s,x,y0,ticks,fmt){ticks.forEach(v=>{el('line',{x1:x(v),x2:x(v),y1:y0,y2:y0+4,class:'ax'},s);tx(s,x(v),y0+17,fmt(v),{'text-anchor':'middle'})})}
+function axY(s,y,x0,x1,ticks,fmt,right){ticks.forEach(v=>{el('line',{x1:x0,x2:x1,y1:y(v),y2:y(v),class:'grid'},s);tx(s,right?x1+6:x0-6,y(v)+4,fmt(v),{'text-anchor':right?'start':'end'})})}
+function bucket(v){return v<10?0:v<20?1:v<28?2:v<35?3:4}
+
+/* 1 bottleneck map */
+(function(){const s=svg('c-bottleneck',640,240);
+  const A=[50,160],B=[310,115],C=[590,145];
+  [[A,[50,40],[50,225]],[B,[310,30],[310,215]],[C,[590,50],[590,228]]].forEach(([n,p,q])=>el('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'road','stroke-width':8},s));
+  el('line',{x1:180,y1:137,x2:200,y2:220,class:'road','stroke-width':6},s);
+  el('line',{x1:450,y1:130,x2:440,y2:40,class:'road','stroke-width':6},s);
+  function seg(p,q,ks){const n=ks.length;for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;el('line',{x1:p[0]+(q[0]-p[0])*a,y1:p[1]+(q[1]-p[1])*a,x2:p[0]+(q[0]-p[0])*b,y2:p[1]+(q[1]-p[1])*b,class:'road r'+ks[i],'stroke-width':12,'stroke-linecap':'butt'},s)}}
+  seg(A,B,[4,4,3,2,1,0,0,0]); seg(B,C,[4,4,4,3,3,2,1,1]);
+  seg([310,30],[310,105],[3,2,1]); seg([590,228],[590,155],[4,3,2]);
+  const bx=A[0]+(B[0]-A[0])*0.8, by=A[1]+(B[1]-A[1])*0.8;
+  el('ellipse',{cx:bx,cy:by,rx:52,ry:24,class:'ring',transform:`rotate(-10 ${bx} ${by})`},s);
+  el('line',{x1:bx-20,y1:by-24,x2:150,y2:62,class:'ax'},s);
+  tx(s,40,46,'Bottleneck: 340 m queue',{class:'ttl'});
+  tx(s,40,64,'below 10 km/h, growing since 17:40');
+  const cx=B[0]+(C[0]-B[0])*0.9, cy=B[1]+(C[1]-B[1])*0.9;
+  el('circle',{cx,cy,r:18,class:'ring'},s); tx(s,cx-10,cy+40,'slow, 120 m',{'text-anchor':'middle'});
+  [[A,'Ahinsa Chowk'],[B,'Ladies Club Sq'],[C,'Mohd Rafi Sq']].forEach(([n,l],i)=>{el('circle',{cx:n[0],cy:n[1],r:9,class:'f-surf',stroke:'currentColor','stroke-width':2.5,style:'color:var(--ink)'},s);tx(s,n[0]+(i==2?-14:14),n[1]+(i==1?-18:28),l,{class:'lbl lbl-ink','text-anchor':i==2?'end':'start'})});
+  tx(s,630,232,'direction of travel →',{'text-anchor':'end'});
+})();
+
+/* 2 route travel time */
+(function(){const W=640,H=250,m={l:46,r:18,t:18,b:32},s=svg('c-route',W,H);
+  const x=sc(0,24,m.l,W-m.r),y=sc(0,16,H-m.b,m.t),r=rng(7);
+  axY(s,y,m.l,W-m.r,[0,4,8,12,16],v=>v+' min');
+  axX(s,x,H-m.b,[0,3,6,9,12,15,18,21,24],v=>String(v).padStart(2,'0')+':00');
+  const pts=[];for(let h=0;h<=24.001;h+=0.25){const t=4.5+1.2*g(h,13,4)+3.2*g(h,9.6,1.1)+8.2*g(h,18.2,1.25)+(r()-.5)*.5-(h<5.5||h>22.5?0.25:0);pts.push([h,t])}
+  el('path',{d:'M'+pts.map(p=>x(p[0])+','+y(p[1])).join('L')+`L${x(24)},${y(0)}L${x(0)},${y(0)}Z`,class:'area'},s);
+  el('path',{d:'M'+pts.map(p=>x(p[0])+','+y(p[1])).join('L'),class:'ln acc'},s);
+  el('line',{x1:x(0),x2:x(24),y1:y(4.2),y2:y(4.2),class:'dash'},s);
+  tx(s,x(0.3),y(4.2)+16,'free flow 4.2 min');
+  const mx=pts.reduce((a,b)=>b[1]>a[1]?b:a);
+  el('circle',{cx:x(mx[0]),cy:y(mx[1]),r:5,class:'f-acc'},s);
+  tx(s,x(mx[0])-10,y(mx[1])-4,`${hh(mx[0])} · ${mx[1].toFixed(1)} min (${(mx[1]/4.2).toFixed(1)}× free flow)`,{class:'lbl lbl-ink','text-anchor':'end'});
+})();
+
+/* 3 contour */
+(function(){const W=640,H=270,m={l:52,r:110,t:10,b:32},s=svg('c-contour',W,H);
+  const cols=96,rows=28,cw=(W-m.l-m.r)/cols,rh=(H-m.t-m.b)/rows,r=rng(11);
+  const J=[[1.1,1],[2.4,0.65]];
+  function spd(d,h){let v=40;J.forEach(([p,w])=>{const I=w*(0.7*g(h,9.6,0.9)+1.0*g(h,18.2,1.15));const L=0.95*I;if(L>0.05&&d<=p&&d>p-L){const f=(d-(p-L))/L;v=Math.min(v,40-35*I*(0.3+0.7*f))}});return Math.max(4,v+(r()-.5)*4)}
+  for(let c=0;c<cols;c++)for(let k=0;k<rows;k++){const h=(c+.5)/4,d=(k+.5)/10;el('rect',{x:m.l+c*cw,y:H-m.b-(k+1)*rh,width:cw+.4,height:rh+.4,class:'k'+bucket(spd(d,h))},s)}
+  const x=sc(0,24,m.l,W-m.r),y=sc(0,2.8,H-m.b,m.t);
+  axX(s,x,H-m.b,[0,6,12,18,24],v=>String(v).padStart(2,'0')+':00');
+  [0,0.5,1,1.5,2,2.5].forEach(v=>tx(s,m.l-6,y(v)+4,v.toFixed(1)+' km',{'text-anchor':'end'}));
+  [[0,'Ahinsa Chowk'],[1.1,'Ladies Club Sq'],[2.4,'Mohd Rafi Sq']].forEach(([d,l])=>{el('line',{x1:m.l,x2:W-m.r+4,y1:y(d),y2:y(d),class:'ax','stroke-dasharray':'2 3'},s);tx(s,W-m.r+8,y(d)+4,l,{class:'lbl lbl-ink'})});
+})();
+
+/* 4 signal trends */
+(function(){const W=640,H=260,m={l:44,r:60,t:14,b:32},s=svg('c-trends',W,H);
+  const x=sc(6,20,m.l,W-m.r),y=sc(0,110,H-m.b,m.t);
+  axY(s,y,m.l,W-m.r,[0,20,40,60,80,100],v=>v+'s');
+  axX(s,x,H-m.b,[6,8,10,12,14,16,18,20],v=>String(v).padStart(2,'0')+':00');
+  [[35,'LOS D'],[55,'LOS E'],[80,'LOS F']].forEach(([v,l])=>{el('line',{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),class:'dash'},s);tx(s,W-m.r+6,y(v)+4,l,{class:'lbl lbl-ink'})});
+  const D=[['c1',h=>24+18*g(h,9.5,1)+62*g(h,18,1.3)],['c2',h=>22+14*g(h,9.5,1)+70*g(h,18.3,1.2)],['c3',h=>20+22*g(h,9.2,1.1)+46*g(h,17.8,1.4)],['c4',h=>15+6*g(h,9.5,1)+10*g(h,18,1.4)]];
+  D.forEach(([c,f],i)=>{const r=rng(20+i),p=[];for(let h=6;h<=20.001;h+=0.5)p.push([h,f(h)+(r()-.5)*4]);el('path',{d:'M'+p.map(q=>x(q[0])+','+y(q[1])).join('L'),class:'ln '+c},s)});
+  tx(s,x(18.1),y(14),'West stays low: spare green',{'text-anchor':'middle',class:'lbl lbl-ink'});
+})();
+
+/* 5 intersection diagram */
+(function(){const W=440,H=440,s=svg('c-diagram',W,H),a=160,b=280;
+  el('rect',{x:0,y:a,width:W,height:b-a,class:'f-road'},s);el('rect',{x:a,y:0,width:b-a,height:H,class:'f-road'},s);
+  tx(s,W/2,H/2-4,'Ladies Club',{'text-anchor':'middle',class:'lbl lbl-ink'});tx(s,W/2,H/2+12,'Square',{'text-anchor':'middle',class:'lbl lbl-ink'});
+  const cls=v=>v<35?'f-good':v<=55?'f-warn':'f-bad';
+  function chip(cx,cy,label,v){el('rect',{x:cx-50,y:cy-13,width:100,height:26,rx:3,class:cls(v)},s);tx(s,cx,cy+4,`${label} ${v} s`,{'text-anchor':'middle',class:'lbl',style:'fill:#fff;font-weight:600'})}
+  const N={Left:34,Through:62,Right:18},So={Left:21,Through:58,Right:71},E={Left:15,Through:49,Right:88},Wd={Left:12,Through:24,Right:28};
+  ['Left','Through','Right'].forEach((k,i)=>{chip(W/2,28+i*42,k,N[k]);chip(W/2,H-28-i*42,k,So[k])});
+  ['Left','Through','Right'].forEach((k,i)=>{chip(372,a+22+i*38,k,E[k]);chip(68,b-22-i*38,k,Wd[k])});
+  tx(s,W/2+66,16,'from North',{class:'lbl'});tx(s,W/2+66,H-6,'from South',{class:'lbl'});
+  tx(s,W-8,a-8,'from East',{'text-anchor':'end'});tx(s,8,b+18,'from West');
+})();
+
+/* 6 AOG by plan */
+(function(){const W=640,H=270,m={l:46,r:46,t:30,b:32},s=svg('c-aog',W,H);
+  const x=sc(0,24,m.l,W-m.r),yv=sc(0,1600,H-m.b,m.t),ya=sc(0,100,H-m.b,m.t),r=rng(5);
+  const P=[[0,6,'Night',56],[6,11,'AM peak',68],[11,16,'Midday',62],[16,21,'PM peak',38],[21,24,'Night',56]];
+  P.forEach(([a,b,l],i)=>{if(i%2)el('rect',{x:x(a),y:m.t,width:x(b)-x(a),height:H-m.b-m.t,class:'f-bar',opacity:.25},s);tx(s,(x(a)+x(b))/2,m.t-10,l,{'text-anchor':'middle',class:'lbl lbl-ink'})});
+  axY(s,yv,m.l,W-m.r,[0,400,800,1200,1600],v=>v);
+  [0,25,50,75,100].forEach(v=>tx(s,W-m.r+6,ya(v)+4,v+'%'));
+  axX(s,x,H-m.b,[0,6,11,16,21,24],v=>String(v).padStart(2,'0')+':00');
+  const bw=(x(0.5)-x(0))*0.75,pts=[];
+  for(let i=0;i<48;i++){const h=i/2+.25,v=120+650*g(h,9.5,1.3)+950*g(h,18,1.5)+300*g(h,13.5,2)+(r()-.5)*60;el('rect',{x:x(h)-bw/2,y:yv(v),width:bw,height:yv(0)-yv(v),class:'f-bar'},s);const pl=P.find(p=>h>=p[0]&&h<p[1]);pts.push([h,pl[3]+(r()-.5)*10])}
+  el('path',{d:'M'+pts.map(p=>x(p[0])+','+ya(p[1])).join('L'),class:'ln acc'},s);
+  pts.forEach(p=>el('circle',{cx:x(p[0]),cy:ya(p[1]),r:2.2,class:'f-acc'},s));
+  tx(s,x(18.5),ya(26),'AOG ~38% in PM plan',{'text-anchor':'middle',class:'lbl lbl-ink'});
+})();
+
+/* 7 phase termination */
+(function(){const W=640,H=230,m={l:76,r:14,t:12,b:32},s=svg('c-term',W,H);
+  const x=sc(6,22,m.l,W-m.r),rows=['Stage 1','Stage 2','Stage 3','Stage 4','Ped calls'],rh=(H-m.t-m.b)/rows.length,r=rng(3);
+  rows.forEach((l,i)=>{tx(s,m.l-8,m.t+i*rh+rh/2+4,l,{'text-anchor':'end',class:'lbl lbl-ink'});el('line',{x1:m.l,x2:W-m.r,y1:m.t+(i+1)*rh,y2:m.t+(i+1)*rh,class:'grid'},s)});
+  axX(s,x,H-m.b,[6,9,12,15,18,21],v=>String(v).padStart(2,'0')+':00');
+  el('rect',{x:x(11),y:m.t-2,width:x(16)-x(11),height:H-m.b-m.t+2,class:'ring'},s);
+  const w=Math.max(1,(x(22)-x(6))/480*0.9);
+  for(let c=0;c<480;c++){const h=6+c/30,peak=Math.max(g(h,9.5,1),g(h,18,1.3));
+    for(let st=0;st<4;st++){let k;const u=r();
+      if(st===1&&h>=11&&h<16)k='f-ped';else if(u<0.12+0.6*peak*(st===0||st===2?1:.4))k='f-bad';else if(u<0.22+0.6*peak)k='f-warn';else k='f-good';
+      el('rect',{x:x(h),y:m.t+st*rh+6,width:w,height:rh-12,class:k},s)}
+    if((h>=11&&h<16)||r()<0.08)el('rect',{x:x(h),y:m.t+4*rh+6,width:w,height:rh-12,class:'f-ped'},s)}
+})();
+
+/* 8 Purdue */
+(function(){const W=660,H=290,s=svg('c-purdue',W,H),pw=262,top=40,bot=H-34;
+  [[48,false,'Not coordinated'],[386,true,'Coordinated']].forEach(([x0,co,title],pi)=>{
+    const x=sc(7,9,x0,x0+pw),y=sc(0,120,bot,top),r=rng(pi?99:42);
+    el('rect',{x:x0,y:top,width:pw,height:bot-top,class:'rband'},s);
+    el('rect',{x:x0,y:y(110),width:pw,height:y(60)-y(110),class:'gband'},s);
+    let on=0,n=0;
+    for(let c=0;c<60;c++){const t0=7+c*120/3600;const k=12+Math.floor(r()*6);for(let i=0;i<k;i++){let sec;if(co&&r()<0.82){sec=78+ (r()+r()+r()-1.5)*22}else sec=r()*120;sec=Math.max(0,Math.min(119.9,sec));const g1=sec>=60&&sec<110;on+=g1;n++;el('circle',{cx:x(t0+(r()*0.9)*120/3600),cy:y(sec),r:1.7,class:g1?'f-good':'f-bad'},s)}}
+    const aog=on/n,pr=aog/(50/120);
+    tx(s,x0,top-22,title,{class:'ttl'});tx(s,x0,top-6,`AOG ${Math.round(aog*100)}% · platoon ratio ${pr.toFixed(2)}`);
+    axX(s,x,bot,[7,8,9],v=>'0'+v+':00');
+    if(!pi)[0,30,60,90,120].forEach(v=>tx(s,x0-6,y(v)+4,v+'s',{'text-anchor':'end'}));
+  });
+})();
+
+/* 9 split failures */
+(function(){const W=640,H=240,m={l:40,r:14,t:30,b:32},s=svg('c-split',W,H);
+  const x=sc(0,30,m.l,W-m.r),y=sc(0,10,H-m.b,m.t),r=rng(8);
+  axY(s,y,m.l,W-m.r,[0,2,4,6,8,10],v=>v);
+  const v=[0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,4,6,9,7,3].slice(0,30);
+  v.splice(8,1,0);v[12]=0;v[24]=2;v[25]=5;v[26]=7;v[27]=9;v[28]=6;v[29]=3;v[5]=1;v[18]=2;
+  let fails=0;const bw=(x(1)-x(0))*0.7;
+  v.forEach((q,i)=>{if(q>0){fails++;el('rect',{x:x(i+.5)-bw/2,y:y(q),width:bw,height:y(0)-y(q),class:'f-bad'},s)}else el('rect',{x:x(i+.5)-bw/2,y:y(0)-3,width:bw,height:3,class:'f-good'},s)});
+  [0,5,10,15,20,25,30].forEach(c=>{el('line',{x1:x(c),x2:x(c),y1:H-m.b,y2:H-m.b+4,class:'ax'},s);tx(s,x(c),H-m.b+17,hh(17+c*2/60),{'text-anchor':'middle'})});
+  tx(s,m.l,16,`${fails} of 30 cycles failed (${Math.round(fails/30*100)}%). Vehicles left behind when green ended`,{class:'ttl'});
+  tx(s,x(27),y(9.6),'failing in a row',{'text-anchor':'end',class:'lbl lbl-ink'});
+})();
+
+/* 10 wait time */
+(function(){const W=640,H=250,m={l:44,r:14,t:16,b:32},s=svg('c-wait',W,H);
+  const D=[['NB-T',38,96],['NB-R',61,182],['SB-T',41,102],['SB-R',52,134],['EB-T',33,88],['EB-R',58,151],['WB-T',22,64],['WB-R',29,79]];
+  const x=sc(0,D.length,m.l,W-m.r),y=sc(0,200,H-m.b,m.t),bw=(x(1)-x(0))*0.32;
+  axY(s,y,m.l,W-m.r,[0,50,100,150,200],v=>v+'s');
+  D.forEach(([l,a,mx],i)=>{const cx=x(i+.5);el('rect',{x:cx-bw-1,y:y(a),width:bw,height:y(0)-y(a),class:'f-soft'},s);el('rect',{x:cx+1,y:y(mx),width:bw,height:y(0)-y(mx),class:'f-acc'},s);tx(s,cx,H-m.b+17,l,{'text-anchor':'middle'});if(i===1){tx(s,cx+bw+6,y(mx)+4,'182 s: the complaint was right',{class:'lbl lbl-ink'})}});
+})();
+
+/* 11 priority */
+(function(){const W=640,H=200,m={l:118,r:14},s=svg('c-priority',W,H);
+  const x=sc(0,130,m.l,W-m.r);
+  function row(y0,label,segs,busX,note){tx(s,m.l-10,y0+18,label,{'text-anchor':'end',class:'lbl lbl-ink'});segs.forEach(([a,b,k])=>el('rect',{x:x(a),y:y0,width:x(b)-x(a),height:28,class:k},s));
+    el('line',{x1:x(44),x2:x(44),y1:y0-8,y2:y0+36,class:'ax'},s);
+    el('rect',{x:x(44)-14,y:y0-24,width:28,height:16,rx:3,class:'f-ink'},s);tx(s,x(44),y0-12,'BUS',{'text-anchor':'middle',style:'fill:var(--surface);font-size:10px;font-weight:600'});
+    if(busX)el('line',{x1:x(44),x2:x(busX),y1:y0+44,y2:y0+44,stroke:'var(--bad)','stroke-width':3},s);
+    tx(s,x(busX||44)+6,y0+48,note,{class:'lbl lbl-ink'})}
+  row(40,'Normal',[[0,40,'f-good'],[40,43,'f-warn'],[43,120,'f-bad'],[120,130,'f-good']],120,'bus waits 76 s');
+  row(124,'With priority',[[0,52,'f-good'],[52,55,'f-warn'],[55,120,'f-bad'],[120,130,'f-good']],0,'bus passes on extended green (+12 s)');
+  [0,30,60,90,120].forEach(v=>tx(s,x(v),H-2,v+'s',{'text-anchor':'middle'}));
+  tx(s,x(0),18,'Palm Road signal for the bus',{class:'lbl'});
+})();
+
+/* 12 TMC table */
+(function(){const t=document.getElementById('t-tmc');
+  const R=[['From North (Palm Rd)',[180,1240,260,'62% 2W']],['From South',[150,980,220,'58% 2W']],['From East',[120,640,410,'51% 2W']],['From West',[90,520,170,'55% 2W']]];
+  const mx=1240;let h='<thead><tr><th>Approach</th><th>Left</th><th>Through</th><th>Right</th><th>Two-wheelers</th></tr></thead><tbody>';
+  R.forEach(([l,v])=>{h+=`<tr><td>${l}</td>`+v.slice(0,3).map(n=>`<td style="background:color-mix(in srgb, var(--accent) ${Math.round(n/mx*55)}%, transparent)">${n.toLocaleString('en-IN')}</td>`).join('')+`<td>${v[3]}</td></tr>`});
+  t.innerHTML=h+'</tbody>';
+})();
+
+/* 13 red-light running */
+(function(){const W=640,H=250,m={l:52,r:14,t:26,b:32},s=svg('c-rlr',W,H);
+  const x=sc(6,22,m.l,W-m.r),y=sc(-3.5,4,H-m.b,m.t),r=rng(17);
+  el('rect',{x:m.l,y:y(0),width:W-m.l-m.r,height:y(-3.5)-y(0),class:'yband'},s);
+  el('rect',{x:m.l,y:y(4),width:W-m.l-m.r,height:y(0)-y(4),class:'rband'},s);
+  axY(s,y,m.l,W-m.r,[-3,-2,-1,0,1,2,3,4],v=>(v>0?'+':'')+v+'s');
+  axX(s,x,H-m.b,[6,9,12,15,18,21],v=>String(v).padStart(2,'0')+':00');
+  const th=()=>{for(;;){const h=6+r()*16;if(r()<0.3+0.7*Math.max(g(h,9.5,1.2),g(h,18.2,1.3)))return h}};
+  let red=0,pm=0,late=0;
+  for(let i=0;i<380;i++)el('circle',{cx:x(th()),cy:y(-r()*3),r:1.6,class:'f-acc',opacity:.45},s);
+  for(let i=0;i<86;i++){let h=th();if(i<40)h=16+r()*5;const sec=i%6===0?1+r()*2.8:r()*1;red++;if(h>=16&&h<21)pm++;if(sec>1)late++;el('circle',{cx:x(h),cy:y(sec),r:sec>1?3.6:2,class:sec>1?'f-bad':'f-warn'},s)}
+  tx(s,m.l,16,`${red} red entries, ${pm} of them in the PM plan, ${late} more than 1 s into red`,{class:'ttl'});
+  tx(s,m.l+6,y(-3.2),'yellow',{});tx(s,m.l+6,y(3.6),'red',{});
+})();
+
+/* 15 NMS grid */
+(function(){const W=640,H=160,m={l:92,r:6,t:8,b:24},s=svg('c-nms',W,H);
+  const rows=['Controller','Cameras','Detectors','UPS / power','Switch'],cw=(W-m.l-m.r)/90,rh=(H-m.t-m.b)/rows.length;
+  const down={'0,17':1,'1,33':1,'1,34':1,'1,71':1,'3,55':1},warn={'2,8':1,'2,62':1,'4,40':1,'1,12':1,'3,80':1};
+  rows.forEach((l,i)=>{tx(s,m.l-8,m.t+i*rh+rh/2+4,l,{'text-anchor':'end',class:'lbl lbl-ink'});
+    for(let j=0;j<90;j++){const k=i+','+j;el('rect',{x:m.l+j*cw+.6,y:m.t+i*rh+2,width:cw-1.2,height:rh-4,class:down[k]?'f-bad':warn[k]?'f-warn':'f-good',opacity:down[k]||warn[k]?1:.55},s)}});
+  [1,30,60,90].forEach(j=>tx(s,m.l+(j-.5)*cw,H-6,'J'+j,{'text-anchor':'middle'}));
+})();
+</script>

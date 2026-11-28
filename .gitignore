@@ -53,9 +53,7 @@ vissim_models/
 # Results saved by vissim_result_receiver.py
 vissim_results/
 
-# Local Claude Code settings
+# Local Claude Code settings and tool logs
 .claude/
-
-# Generated demo runs and outputs
-priority_demo/runs/
-priority_demo/vissim_demo/output/
+.playwright-mcp/
+Claude outputs/

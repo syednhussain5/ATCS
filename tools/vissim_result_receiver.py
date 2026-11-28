@@ -18,7 +18,7 @@ Saved per run (folder = request_id, or scenario_id):
     report.html               run report: inputs, outputs, every junction / stage / corridor parameter
     viewer.json               the replay message without the file data (expires_at)
 The replay pages come from the viewer queue and are deleted here when their message expires (the worker's
-queue_worker.viewer.keep_hours, 2 h); the results stay (--keep-days: deleted after that many days).
+queue_worker.viewer.keep_hours, 24 h); the results stay (--keep-days: deleted after that many days).
 Web server: /  list of results, /latest  newest visualization, /api/results  the list as JSON,
             /<request_id>/network_editor.html  one result (embed it in the ATCS UI with an <iframe>),
             /health  200 while the RabbitMQ connection is up (503 otherwise).

@@ -12,7 +12,7 @@ echo  simulation_data             5-minute data  -^> junction_performance_queue 
 echo  simulation_scenario         scenarios      -^> simulation_scenario_response
 echo  simulation-forecast         forecasts      -^> forecast-response
 echo  vissim_simulation_request   direct runs    -^> vissim_simulation_response
-echo  every run                   3D replay      -^> vissim_simulation_viewer (deleted after 2 h)
+echo  every run                   3D replay      -^> vissim_simulation_viewer (deleted after 24 h)
 echo  Keep this window open; Vissim opens and closes for every run.
 echo  (start_worker_background.bat runs it minimized with a log file)
 echo ======================================================================

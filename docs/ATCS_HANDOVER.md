@@ -29,7 +29,7 @@ The Vissim worker must be the only reader of these four queues (RabbitMQ gives e
 | `simulation_scenario_response` | `scenario-simulation` | every scenario | scenario | `samples/simulation_scenario_response.json` |
 | `forecast-response` | `forecast-simulation` | every forecast slot | corridor (3 per slot; `failed` for a corridor whose junctions did not all send the slot) | `samples/forecast-response.json` |
 | `vissim_simulation_response` | `vissim-simulation-result` | every direct request | request | same blocks as a scenario |
-| `vissim_simulation_viewer` | `vissim-simulation-viewer` | every run | run: 3D replay HTML (gzip + base64) with `request_id`, `corridor_id` and `corridors`, deleted after 2 h | `samples/vissim_simulation_viewer.json` |
+| `vissim_simulation_viewer` | `vissim-simulation-viewer` | every run | run: 3D replay HTML (gzip + base64) with `request_id`, `corridor_id` and `corridors`, deleted after 24 h | `samples/vissim_simulation_viewer.json` |
 
 `vissim_simulation_viewer` and `vissim_simulation_response` are read by the result receiver on 10.11.50.113. Do not
 read them from the ATCS application as well: use the receiver's web pages (below) instead.
@@ -91,7 +91,7 @@ Result receiver: `http://10.11.50.113:8780`
 | `/api/results` | the list as JSON: per run its `request_id`, `corridor_id` and `corridors` (ATCS ids), `replay_until` and the page addresses (`urls`) |
 | `/health` | `{"status": "ok"}` while the receiver is connected to RabbitMQ |
 
-Pages are kept for 2 hours. The viewing browser needs internet access for the map tiles.
+Pages are kept for 24 hours. The viewing browser needs internet access for the map tiles.
 
 ## Open points on the ATCS side
 
